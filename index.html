@@ -1287,7 +1287,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v99</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v100</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1451,7 +1451,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v99 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v100 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8410,6 +8410,24 @@ const Geo={ ult:null, PARES:[[33,133],[362,263],[133,362],[1,168],[98,327],[61,2
 setInterval(()=>Geo.tick(),900);
 /* Habla (la boca) ya usa el mismo modelo: que lo cargue aunque haya una sola persona */
 const _ht161=Habla.tick.bind(Habla); Habla.tick=function(){ if(this.estado==='off'&&Vista.estado==='listo'&&Modo.robot()&&(Faces.now||[]).length){ this.cargar(); return; } return _ht161(); };
+
+/* =====================================================================
+   162. RECONOCER LA VOZ OTRA VEZ (en directo, también en el móvil)
+   La llamada en directo ya tiene el micro abierto: Mor escucha esa misma
+   señal para sacar la «huella» de la voz de cada uno (sin abrir otro micro,
+   que era lo que le dejaba sordo). Al terminar cada frase sabe quién ha
+   hablado por la cara y por la voz, y lo apunta en la ficha de esa persona.
+   ===================================================================== */
+const VozDirecto={ src:null, iv:null,
+  enganchar(){ if(!Live.on||!Live.mic||this.src) return; try{ const an=AC.createAnalyser(); an.fftSize=1024; this.src=AC.createMediaStreamSource(Live.mic); this.src.connect(an);
+      Object.assign(Vida.voz,{ctx:AC,an,ok:true,buf:new Float32Array(an.frequencyBinCount),acc:null,n:0}); clearInterval(this.iv); this.iv=setInterval(()=>Vida.oirVoz(),60); Diag.ap('voz','escuchando huellas de voz en directo'); }catch(e){ Diag.ap('voz-error',e.message); } },
+  soltar(){ if(!this.src) return; try{ this.src.disconnect(); }catch(e){} this.src=null; clearInterval(this.iv); this.iv=null; Vida.voz.ok=false; Vida.voz.tried=false; } };
+setInterval(()=>{ if(Live.on&&Live.mic&&Modo.robot()) VozDirecto.enganchar(); else VozDirecto.soltar(); },2000);
+let _hablaba162='';
+const _done162=Live.turnDone.bind(Live); Live.turnDone=function(){ const u=this.inT.trim();
+  if(u&&Modo.robot()){ let q=null; try{ const porBoca=(Faces.now||[]).filter(n=>n&&n!=='desconocido').length>=2?Habla.quien():null; q=porBoca||Vida.quienHabla(); }catch(e){}
+    if(q){ Vida.ultimoQuien={n:q,at:Date.now()}; if(q!==_hablaba162){ _hablaba162=q; this.note('te está hablando '+q); } Diag.ap('quién habla',q); } }
+  return _done162(); };
 
 /* =====================================================================
    15. DESPERTAR
