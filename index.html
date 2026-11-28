@@ -1287,7 +1287,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v98</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v99</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1451,7 +1451,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v98 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v99 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -1794,9 +1794,11 @@ const Faces={api:null,state:'off',people:[],seen:{},now:[],busyDet:false,last:0,
     if(!Cam.on||this.state!=='ready'||(!this.people.length&&!(typeof Modo!=='undefined'&&Modo.robot()))||this.busyDet||document.hidden) return;
     if(Date.now()-this.last<(MOVIL?5000:3000)) return; this.last=Date.now(); this.busyDet=true;
     try{
-      const r=await this.describe($('video')); const names=[];
-      for(const f of (r||[])){ const p=this.match(f.descriptor); names.push(p?p.name:'desconocido'); }
-      this.now=names; try{ const vw=$('video').videoWidth||640; this.cajas=(r||[]).map((f,i)=>({n:names[i],x:(f.detection.box.x+f.detection.box.width/2)/vw,at:Date.now()})); }catch(e){}
+      const r0=await this.describe($('video')); const names=[], r=[]; const vw=$('video').videoWidth||640, prev=this.cajas||[];
+      for(const f of (r0||[])){ const x=(f.detection.box.x+f.detection.box.width/2)/vw, q=this.calidad?this.calidad(f):{ok:true};
+        if(!q.ok){ const c=prev.find(c=>c.n&&c.n!=='desconocido'&&Math.abs(c.x-x)<.12&&Date.now()-c.at<20000); if(c){ names.push(c.n); r.push(f); } continue; }
+        let p=this.match(f.descriptor); if(typeof Geo!=='undefined') p=Geo.decidir(f,x,p); names.push(p?p.name:'desconocido'); r.push(f); }
+      this.now=names; try{ this.cajas=r.map((f,i)=>({n:names[i],x:(f.detection.box.x+f.detection.box.width/2)/vw,at:Date.now()})); }catch(e){}
       for(const n of names){ if(n==='desconocido') continue; const p=this.people.find(x=>x.name===n);
         if(!this.seen[n]||Date.now()-this.seen[n]>15*60000){ const first=!this.seen[n]; this.seen[n]=Date.now();
           if(Live.on) Live.note(`ahora mismo ves por la cámara a ${n}${p&&p.rel?' ('+p.rel+')':''}`);
@@ -6798,7 +6800,7 @@ Vida.quieto=localStorage.getItem('mor_quieto')==='1';
 const _desc128=Faces.describe.bind(Faces); Faces.describe=async function(src){ const r=await _desc128(src); this._ult=r||[];
   /* afina las caras conocidas con muestras nuevas */
   for(const f of r||[]){ let best=null,bd=1; for(const p of this.people) for(const d of p.descs){ let s=0; for(let i=0;i<128;i++){ const x=f.descriptor[i]-d[i]; s+=x*x; } const dist=Math.sqrt(s); if(dist<bd){ bd=dist; best=p; } }
-    if(best&&bd>.3&&bd<.47&&best.descs.length<30&&Date.now()-(best._af||0)>60000){ best._af=Date.now(); best.descs.push(Array.from(f.descriptor)); DB.put('people',best); } }
+    if(best&&bd>.3&&bd<.45&&Date.now()-(best._af||0)>60000&&(!this.calidad||this.calidad(f).buena)){ best._af=Date.now(); if(best.descs.length>=30) best.descs.splice(5,1); best.descs.push(Array.from(f.descriptor)); DB.put('people',best); } }
   return r; };
 /* cada pocos segundos, en modo robot */
 setInterval(()=>{ if(!Modo.robot()) return; Vida.iniciarVoz(); Vida.vigilarTick();
@@ -8369,6 +8371,45 @@ LO QUE PERCIBES Y CÓMO LO USAS:
 - Obstáculos: si algo te impide pasar, dilo simple («hay ropa en medio, la rodeo»), sin dramas.
 - Tu cuerpo: puedes mirar con el cuello, moverte, acercarte. Si te piden algo que no puedes hacer (subir escaleras, coger cosas), dilo con gracia.`;
 const _sys160=systemPrompt; systemPrompt=function(){ const b=_sys160.apply(this,arguments); if(!Modo.robot()) return b; return b+ESTILO_ROBOT; };
+
+/* =====================================================================
+   161. RECONOCER POR LA CARA, NO POR EL PELO NI LA ROPA
+   - Solo cuenta caras buenas: cerca, de frente, nítidas. Una cara de lado
+     o lejos no cambia quién es ni se usa para aprender.
+   - Además de la «huella» de la cara, mide la forma de la cara en 3D
+     (distancias entre ojos, nariz, boca, pómulos, mandíbula, frente-
+     barbilla): no cambia con el peinado, la ropa, las gafas de sol fuera
+     ni la luz. Cuando la huella duda entre dos personas, decide la forma.
+   - Va renovando las muestras de cada cara (guarda las 5 primeras).
+   ===================================================================== */
+Faces.calidad=function(f){ try{ const b=f.detection.box, vw=$('video').videoWidth||640, sc=f.detection.score||1; const L=f.landmarks.positions;
+    const media=(a,z)=>{ let x=0,y=0; for(let i=a;i<=z;i++){ x+=L[i].x; y+=L[i].y; } const n=z-a+1; return {x:x/n,y:y/n}; };
+    const ojoI=media(36,41), ojoD=media(42,47), nariz=L[30], dx=ojoD.x-ojoI.x, dy=Math.abs(ojoD.y-ojoI.y);
+    const giro=dx>0?(nariz.x-ojoI.x)/dx:.5, frontal=giro>.3&&giro<.7&&dy/Math.max(1,dx)<.25, grande=Math.min(b.width,b.height)>=vw*.1;
+    return {ok:grande&&sc>=.55&&giro>.18&&giro<.82, buena:grande&&sc>=.7&&frontal, frontal}; }catch(e){ return {ok:true,buena:false}; } };
+/* ---- forma de la cara en 3D (MediaPipe) ---- */
+const Geo={ ult:null, PARES:[[33,133],[362,263],[133,362],[1,168],[98,327],[61,291],[234,454],[172,397],[10,152],[168,1],[1,152],[33,61],[263,291],[105,334],[4,0]],
+  vec(lm){ const d=(a,b)=>Math.hypot(lm[a].x-lm[b].x,lm[a].y-lm[b].y,(lm[a].z-lm[b].z)); const io=d(33,263)||1; return this.PARES.map(([a,b])=>d(a,b)/io); },
+  dif(a,b){ let s=0; for(let i=0;i<a.length;i++) s+=Math.abs(a[i]-b[i])/Math.max(.05,(a[i]+b[i])/2); return s/a.length; },
+  media(p){ const G=p.geo||[]; if(G.length<3) return null; return G[0].map((_,i)=>G.reduce((s,g)=>s+g[i],0)/G.length); },
+  tick(){ if(!Modo.robot()||!Cam.on||document.hidden||!(Faces.now||[]).length) return; if(Habla.estado==='off'&&Vista.estado==='listo'){ Habla.cargar(); return; } if(Habla.estado!=='listo') return;
+    const v=$('video'); if(!v.videoWidth) return; let t=performance.now(); if(t<=Vista.ts) t=Vista.ts+1; Vista.ts=t; let r; try{ r=Habla.fl.detectForVideo(v,t); }catch(e){ return; }
+    this.ult={at:Date.now(),caras:(r.faceLandmarks||[]).map(lm=>({x:lm.reduce((a,p)=>a+p.x,0)/lm.length,v:this.vec(lm)}))};
+    /* aprender la forma de quien está claro */
+    for(const c of (Faces.cajas||[])){ if(!c.n||c.n==='desconocido'||Date.now()-c.at>3000) continue; const g=this.ult.caras.find(k=>Math.abs(k.x-c.x)<.1); if(!g) continue;
+      const p=Faces.people.find(x=>x.name===c.n); if(!p||!p._seguro||Date.now()-p._seguro>4000||Date.now()-(p._geoAt||0)<30000) continue; p._geoAt=Date.now(); p.geo=[...(p.geo||[]),g.v].slice(-20); DB.put('people',p); } },
+  /* la huella dice p (o nada): si duda, decide la forma */
+  decidir(f,x,p){ const d=desc=>{ const sc=[]; for(const q of Faces.people){ let m=9; for(const dd of q.descs){ let s=0; for(let i=0;i<128;i++){ const z=desc[i]-dd[i]; s+=z*z; } m=Math.min(m,Math.sqrt(s)); } sc.push([q,m]); } return sc.sort((a,b)=>a[1]-b[1]); };
+    const sc=d(f.descriptor); if(!sc.length) return p; const [p1,d1]=sc[0], d2=sc[1]?sc[1][1]:9;
+    if(p&&d1<.4&&d2-d1>.06){ p._seguro=Date.now(); return p; }   /* clarísimo */
+    const g=this.ult&&Date.now()-this.ult.at<2500?this.ult.caras.find(k=>Math.abs(k.x-x)<.1):null; if(!g) return p;
+    const cand=sc.filter(([q,dd])=>dd<.6).slice(0,3).map(([q,dd])=>{ const m=this.media(q); return m?[q,dd,this.dif(g.v,m)]:null; }).filter(Boolean);
+    if(!cand.length) return p; cand.sort((a,b)=>a[2]-b[2]); const [q,dd,ge]=cand[0];
+    if(ge<.06&&dd<.58){ if(!p||p!==q) Diag.ap('caras','la forma de la cara dice '+q.name+' (huella '+dd.toFixed(2)+', forma '+ge.toFixed(3)+')'); return q; }
+    return p; } };
+setInterval(()=>Geo.tick(),900);
+/* Habla (la boca) ya usa el mismo modelo: que lo cargue aunque haya una sola persona */
+const _ht161=Habla.tick.bind(Habla); Habla.tick=function(){ if(this.estado==='off'&&Vista.estado==='listo'&&Modo.robot()&&(Faces.now||[]).length){ this.cargar(); return; } return _ht161(); };
 
 /* =====================================================================
    15. DESPERTAR
