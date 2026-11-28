@@ -1287,7 +1287,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v95</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v96</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1451,7 +1451,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v95 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v96 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -6687,7 +6687,7 @@ const Mapa={ sitios:[], actual:null, novedad:0, cv:document.createElement('canva
     if(++this.novedad<2) return; this.novedad=0; this.ocupado=true;
     try{ const img=this.foto(), n=await this.nombrar(img), id='s'+Date.now().toString(36);
       const S={id,tipo:n.tipo,nombre:n.nombre,foto:img,fps:[f],con:[],at:Date.now(),visto:Date.now()}; this.sitios.push(S); this.unir(this.actual,id); this.actual=id; this.guardar();
-      /* en silencio: no avisa de los sitios nuevos */ }
+      Aprende.sitioNuevo(S); }
     finally{ this.ocupado=false; } },
   aqui(){ return this.sitios.find(s=>s.id===this.actual)||null; },
   renombrar(nombre){ const s=this.aqui(); if(!s) return false; s.nombre=nombre; s.fijo=true; this.guardar(); return true; },
@@ -8275,6 +8275,62 @@ setInterval(()=>{ if(Live.on&&Ears.running){ try{ Ears.rec&&Ears.rec.abort(); }c
 const _run157=Ears.run.bind(Ears); Ears.run=function(){ if(Live.on) return; return _run157(); };
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) setTimeout(()=>Directo.arrancar(),800); });
 CMDS.splice(2,0,['/directo','Modo robot: conversación en directo de Gemini (encender o apagar)',()=>{ const off=localStorage.getItem('mor_directo')!=='0'; localStorage.setItem('mor_directo',off?'0':'1'); if(off&&Live.on) Live.stop(); toast('Conversación en directo '+(off?'apagada':'encendida')); }]);
+
+/* =====================================================================
+   158. APRENDE SOLO: SITIOS NUEVOS, CARAS QUE SE LE OLVIDAN Y SIN REPETIR
+   - Sitio nuevo: si hay alguien, pregunta una vez «¿cómo se llama este
+     sitio?» y se queda con lo que le digas («la cocina», «el cuarto de
+     Guille»).
+   - «Soy yo, Guille, ¿no me recuerdas?»: te mira otra vez, guarda fotos
+     nuevas de tu cara y ya te reconoce. Si no dices quién eres, lo pregunta.
+   - Persona nueva: pregunta el nombre y lo aprende (también en directo).
+   - No repite «hola» ni «adiós»: a cada uno le saluda como mucho una vez
+     cada 3 horas, y nada de despedirse dos veces seguidas.
+   ===================================================================== */
+const Aprende={ pendSitio:null, pregSitio:{},
+  sitioNuevo(S){ this.pendSitio={id:S.id,at:Date.now(),preguntado:false,sugerido:S.nombre}; this.preguntar(); },
+  preguntar(){ const P=this.pendSitio; if(!P||P.preguntado||busy||Voice.playing||!Modo.robot()) return; if(Date.now()-P.at>30*60000){ this.pendSitio=null; return; }
+    if(!(Faces.now||[]).length) return; P.preguntado=true; P.at=Date.now(); Robot.decir(rnd([`Este sitio es nuevo para mí. ¿Cómo se llama?`,`Aquí no había estado nunca. ¿Qué sitio es este?`]),'curioso'); },
+  /* lo que le dicen: devuelve una respuesta si lo ha resuelto él */
+  async oir(t,enDirecto){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim(), W=n.split(' ');
+    /* nombre del sitio nuevo */
+    const P=this.pendSitio; if(P&&P.preguntado&&Date.now()-P.at<3*60000&&W.length<=7){ let nom=t.replace(/[¿?¡!.]/g,'').trim().replace(/^(pues\s+|mira\s+|es\s+|esto es\s+|aqu[ií] es\s+|estamos en\s+|se llama\s+|el sitio es\s+|esto se llama\s+)+/i,'').trim();
+      if(nom&&nom.length<=40&&!/^(no|nada|ni idea|no se|no sé)$/i.test(nom)){ const s=Mapa.sitios.find(x=>x.id===P.id); if(s){ s.nombre=nom; s.fijo=true; Mapa.guardar(); } this.pendSitio=null; Diag.ap('aprende','sitio: '+nom); return enDirecto?null:rnd(['¡Apuntado!','Vale, ya lo sé.']); } }
+    /* «soy yo, X, ¿no me recuerdas?» */
+    const reco=/\b(soy yo|que soy|pero si soy|no me (reconoces|recuerdas|conoces)|no te acuerdas de mi|ya me conoces)\b/.test(n);
+    if(reco){ let N=null; const m=t.match(/soy(?:\s+yo)?[,\s]+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,19})/)||t.match(/([A-ZÁÉÍÓÚÑ][a-záéíóúñ]{1,19})[,\s]+(?:no me|que soy)/); if(m&&!NO_NOMBRE.test(m[1])) N=m[1]; if(!N){ const q=Vida.nombreDe(t); if(q) N=q; }
+      if(!N){ Quien.pend={at:Date.now()}; return enDirecto?null:'¡Perdona! ¿Quién eres?'; }
+      const ok=await this.reaprender(N); return enDirecto?null:(ok?rnd([`¡Perdona, ${N}! Ya me quedo contigo.`,`¡Ay, ${N}, claro! Ya no se me olvida.`]):`Perdona, ${N}, no te veo bien la cara. Ponte delante de mí, con luz.`); }
+    /* en directo, las respuestas de nombre las aprende él (sin hablar: ya contesta la llamada) */
+    if(enDirecto){ const N=Vida.nombreDe(t);
+      if(N&&Vida.pendiente&&Date.now()-Vida.pendiente.at<300000){ const nn=N[0].toUpperCase()+N.slice(1).toLowerCase(); await Vida.aprender(nn); Diag.ap('aprende','cara nueva: '+nn); }
+      else if(N&&Quien.pend&&Date.now()-Quien.pend.at<150000){ const nn=N[0].toUpperCase()+N.slice(1).toLowerCase(); Quien.pend=null; Quien.sesion={n:nn,hasta:Date.now()+15*60000}; Vida.ultimoQuien={n:nn,at:Date.now()}; Personas.ficha(nn,true); if((Faces.now||[]).includes('desconocido')) await this.reaprender(nn); } }
+    return null; },
+  /* volver a aprender la cara de alguien con fotos nuevas */
+  async reaprender(N){ if(!Cam.on||!(await Faces.load())) return false; const ds=[];
+    for(let k=0;k<6&&ds.length<4;k++){ await sleep(450); const r=await Faces.describe($('video')); if(r&&r.length){ const f=r.slice().sort((a,b)=>b.detection.box.area-a.detection.box.area)[0]; ds.push(Array.from(f.descriptor)); } }
+    if(ds.length<2) return false; let p=Faces.people.find(x=>Vida.norm(x.name)===Vida.norm(N));
+    if(p){ p.descs=[...p.descs,...ds].slice(-30); await DB.put('people',p); } else { p={id:'p'+Date.now(),name:N,rel:'',descs:ds,at:Date.now()}; await DB.put('people',p); Faces.people.push(p); Personas.ficha(N,true); }
+    Faces.now=(Faces.now||[]).map(x=>x==='desconocido'?N:x); Vida.ultimoQuien={n:N,at:Date.now()}; Diag.ap('aprende','cara de '+N+' otra vez ('+ds.length+' fotos)'); if(Live.on&&Live.model) Live.note('acabas de volver a aprender la cara de '+N+'; ya le reconoces'); return true; } };
+setInterval(()=>Aprende.preguntar(),5000);
+const _send158=send; send=async function(text,opts={}){ const t=String(text||''); if(Modo.robot()&&t&&!(opts&&opts.event)){ const r=await Aprende.oir(t,false); if(r){ logChat('u',t); MEM.history.push({r:'u',t,at:Date.now()}); MEM.history.push({r:'m',t:r,at:Date.now()}); Casa.decir(r,'feliz'); return; } }
+  return _send158(text,opts); };
+const _done158=Live.turnDone.bind(Live); Live.turnDone=function(){ const u=this.inT.trim(); if(u&&Modo.robot()) Aprende.oir(u,true).catch(()=>{}); return _done158(); };
+/* ---- no repetir saludos ni despedidas ---- */
+const Saludos={ L(){ try{ return JSON.parse(localStorage.getItem('mor_saludos')||'{}'); }catch(e){ return {}; } }, poner(k){ const L=this.L(); L[k]=Date.now(); localStorage.setItem('mor_saludos',JSON.stringify(L)); },
+  hace(k){ return Date.now()-(this.L()[k]||0); } };
+const _decir158=Robot.decir; Robot.decir=function(t,e){ const s=String(t||''), n=Vida.norm(s);
+  const saludo=/^[¡\s]*(hola+|hey|holi|buenas|buenos dias|buenas tardes|buenas noches)\b/.test(n), adios=/^[¡\s]*(adios|hasta luego|hasta manana|chao|nos vemos)\b/.test(n);
+  if(saludo||adios){ const quien=(Faces.people||[]).map(p=>p.name).find(x=>n.includes(Vida.norm(x)))||'_', k=(adios?'adios:':'hola:')+quien;
+    const corto=s.replace(/^[^!.?]*[!.?]\s*/,'').trim();   /* lo que va después del saludo */
+    if(Robot._repe(k,adios?20*60000:(quien==='_'?20*60000:3*3600000))){ if(corto&&corto.length>3) return _decir158.call(Robot,corto,e); Diag.ap('saludo','no repito: '+s.slice(0,40)); return; }
+    Saludos.poner(k); }
+  return _decir158.call(Robot,t,e); };
+Robot._repe=function(k,ms){ return Saludos.hace(k)<ms; };
+/* el saludo al verte, como mucho cada 3 horas */
+const _send158b=send; send=async function(text,opts={}){ if(!text&&opts&&opts.event){ const m=String(opts.event).match(/^(?:VES POR LA CÁMARA A|PRIMERA VEZ QUE VES HOY A) ([^.(]+?)(?: \(|\.| Y )/); if(m){ const n=TT(m[1]); if(Saludos.hace('hola:'+n)<3*3600000){ Diag.ap('saludo','ya saludé a '+n); return; } } } return _send158b(text,opts); };
+/* la llamada en directo también sin repetir */
+const _sys158=systemPrompt; systemPrompt=function(){ const b=_sys158.apply(this,arguments); if(!Modo.robot()) return b; return b+`\nNO REPITAS SALUDOS NI DESPEDIDAS: si ya has saludado hoy a alguien, no vuelvas a decir «hola» cuando reaparece; ve directo a lo que haya que decir. Si alguien nuevo aparece, pregúntale cómo se llama. Si no reconoces a alguien que dice que le conoces, pídele perdón y dile que se ponga delante para verle bien.`; };
 
 /* =====================================================================
    15. DESPERTAR
