@@ -1287,7 +1287,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v94</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v95</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1451,7 +1451,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v94 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v95 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8229,8 +8229,9 @@ LIVE_TOOLS[0].functionDeclarations.push(
   {name:'recordar_a_persona',description:'A una hora, buscar a una persona de la familia y recordarle algo',parameters:{type:'OBJECT',properties:{persona:{type:'STRING'},fecha_hora:{type:'STRING',description:'AAAA-MM-DD HH:MM'},texto:{type:'STRING'}},required:['persona','fecha_hora','texto']}},
   {name:'guardar_donde',description:'Apunta dónde se ha dejado una cosa',parameters:{type:'OBJECT',properties:{cosa:{type:'STRING'},donde:{type:'STRING'}},required:['cosa','donde']}},
   {name:'donde_esta',description:'Dice dónde se dejó o se vio una cosa (llaves, gafas…)',parameters:{type:'OBJECT',properties:{cosa:{type:'STRING'}},required:['cosa']}},
-  {name:'mandar_mensaje',description:'Mandar un mensaje a alguien de la familia (le llega por Mor)',parameters:{type:'OBJECT',properties:{para:{type:'STRING'},texto:{type:'STRING'}},required:['para','texto']}});
-const _tools157=Live.tools.bind(Live); Live.tools=async function(calls){ const mias=[], resto=[]; for(const c of calls) (/^(lista_compra|recordar_a_persona|guardar_donde|donde_esta|mandar_mensaje)$/.test(c.name)?mias:resto).push(c);
+  {name:'mandar_mensaje',description:'Mandar un mensaje a alguien de la familia (le llega por Mor)',parameters:{type:'OBJECT',properties:{para:{type:'STRING'},texto:{type:'STRING'}},required:['para','texto']}},
+  {name:'que_hora_es',description:'Hora y fecha exactas de ahora. Úsala SIEMPRE antes de decir la hora o el día.',parameters:{type:'OBJECT',properties:{}}});
+const _tools157=Live.tools.bind(Live); Live.tools=async function(calls){ const mias=[], resto=[]; for(const c of calls) (/^(lista_compra|recordar_a_persona|guardar_donde|donde_esta|mandar_mensaje|que_hora_es)$/.test(c.name)?mias:resto).push(c);
   const out=[]; for(const c of mias){ const a=c.args||{}; let r={ok:true};
     try{ if(c.name==='lista_compra'){ const L=Casa.compra(), ac=Vida.norm(a.accion||'');
         if(/anad|pon|apunt/.test(ac)){ const n=Casa.items(a.cosas||'').filter(x=>!L.some(y=>Vida.norm(y.t)===Vida.norm(x))); n.forEach(x=>L.push({t:x,quien:Personas.quien()||'',at:Date.now()})); r={ok:true,lista:L.map(x=>x.t)}; }
@@ -8241,7 +8242,8 @@ const _tools157=Live.tools.bind(Live); Live.tools=async function(calls){ const m
       else if(c.name==='donde_esta'){ const k=Vida.norm(a.cosa).trim(), C=Casa.cosas(), h=C[k]||Object.values(C).find(x=>Vida.norm(x.cosa).includes(k)||k.includes(Vida.norm(x.cosa).trim()));
         const vis=Escena.log().filter(x=>Date.now()-x.at<48*3600000&&(x.objetos||[]).some(o=>Vida.norm(o).includes(k))).slice(-3).map(x=>Escena.texto(x));
         r=h?{dicho:`${h.donde} (lo dijo ${h.quien||'alguien'}, ${Casa.hace(h.at)})`,visto:vis}:{visto:vis.length?vis:'no lo he visto'}; }
-      else if(c.name==='mandar_mensaje'){ await Mas.mandar(a.para,a.texto); } }
+      else if(c.name==='mandar_mensaje'){ await Mas.mandar(a.para,a.texto); }
+      else if(c.name==='que_hora_es'){ r={hora:Reflejos.hora(),fecha:new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}; } }
     catch(e){ r={ok:false,error:e.message}; } out.push({id:c.id,name:c.name,response:r}); }
   if(out.length&&this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({toolResponse:{functionResponses:out}}));
   if(resto.length) return _tools157(resto); };
@@ -8256,7 +8258,7 @@ const _send157=send; send=async function(text,opts={}){ if(Live.on&&Live.model&&
 Live.videoLoop=function(){};
 const _con157=Live.connect.bind(Live); Live.connect=function(i){ const WS=window.WebSocket; const self=this;
   window.WebSocket=function(u){ const w=new WS(u); const send0=w.send.bind(w); w.send=function(d){ try{ const j=JSON.parse(d); if(j.setup&&Modo.robot()){ j.setup.contextWindowCompression={slidingWindow:{}}; j.setup.realtimeInputConfig={automaticActivityDetection:{prefixPaddingMs:200,silenceDurationMs:600}};
-        j.setup.systemInstruction={parts:[{text:(systemPrompt('\n'+Agenda.forPrompt())+`\nESTÁS EN UNA CONVERSACIÓN DE VOZ EN DIRECTO con la familia, por el altavoz del robot. Español de España, natural y cercano, frases cortas. No uses etiquetas ni corchetes ni emociones entre corchetes: todo lo que dices se oye. Para apuntar, recordar, temporizadores, la lista de la compra, dónde están las cosas, mensajes, el tiempo o buscar en internet USA LAS HERRAMIENTAS; nunca digas que lo has hecho sin usarlas. Las líneas «(nota del sistema…)» no las ha dicho nadie: haz lo que piden.`).replace(/FORMATO:[^\n]*\n/,'').replace(/ETIQUETAS[\s\S]*?sin poner la etiqueta\./,'')+(()=>{ const H=MEM.history.filter(h=>h.at&&Date.now()-h.at<3*3600e3).slice(-8); return H.length?'\nLO ÚLTIMO QUE HABÉIS HABLADO (por si la llamada se cortó): '+H.map(h=>(h.r==='u'?'Persona':'Tú')+': '+String(h.t).slice(0,160)).join(' | '):''; })()}]}; d=JSON.stringify(j); }
+        j.setup.systemInstruction={parts:[{text:(systemPrompt('\n'+Agenda.forPrompt())+`\nESTÁS EN UNA CONVERSACIÓN DE VOZ EN DIRECTO con la familia, por el altavoz del robot. Español de España, natural y cercano, frases cortas. No uses etiquetas ni corchetes ni emociones entre corchetes: todo lo que dices se oye. Para la hora y el día, apuntar, recordar, temporizadores, la lista de la compra, dónde están las cosas, mensajes, el tiempo o buscar en internet USA LAS HERRAMIENTAS; nunca digas que lo has hecho sin usarlas. Las líneas «(nota del sistema…)» no las ha dicho nadie: haz lo que piden.`).replace(/FORMATO:[^\n]*\n/,'').replace(/ETIQUETAS[\s\S]*?sin poner la etiqueta\./,'')+(()=>{ const H=MEM.history.filter(h=>h.at&&Date.now()-h.at<3*3600e3).slice(-8); return H.length?'\nLO ÚLTIMO QUE HABÉIS HABLADO (por si la llamada se cortó): '+H.map(h=>(h.r==='u'?'Persona':'Tú')+': '+String(h.t).slice(0,160)).join(' | '):''; })()}]}; d=JSON.stringify(j); }
         if(j.clientContent&&Modo.robot()&&/acaba de empezar la llamada/.test(JSON.stringify(j))) return; }catch(e){} return send0(d); }; return w; };
   window.WebSocket.prototype=WS.prototype; Object.assign(window.WebSocket,{OPEN:1,CLOSED:3,CONNECTING:0,CLOSING:2});
   try{ return _con157(i); } finally{ window.WebSocket=WS; } };
