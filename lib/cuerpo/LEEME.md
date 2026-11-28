@@ -1,47 +1,32 @@
-# Cuerpo de M.O.R. (4 ruedas, tipo tanque)
+# Cuerpo de M.O.R.
 
-El móvil va delante, con la pantalla (los ojos) y la cámara de delante mirando hacia donde avanza.
-El móvil es el cerebro; la placa ESP32 solo mueve las ruedas y mide la distancia a lo que tiene delante.
+Montaje del **montaje visual**: tupper de ~12×12 cm, 2 motores N20 en las ruedas traseras, 2 ruedas libres delante, servo MG90S de cuello con la pinza del móvil, HC-SR04 delante y power bank de 10.000 mAh al fondo.
 
-## Piezas (unos 35–45 € en total)
-| Pieza | Para qué |
+- `mor_cuerpo.ino`: programa de la placa (ESP32 DevKit V1 de 30 pines).
+- `CONTRATO.md`: cómo hablan la mente (app de Mor) y el cuerpo. Lo que tenga que programar otra persona o IA, que siga ese contrato.
+
+## Conexiones (las del montaje visual)
+| Pieza | Va a |
 |---|---|
-| Chasis 4WD con 4 motores TT y ruedas (kit de Arduino) | el cuerpo |
-| ESP32 DevKit V1 (o similar) | habla con el móvil por Bluetooth y mueve los motores |
-| Puente de motores TB6612FNG | da fuerza a los motores (los dos de cada lado juntos) |
-| Sensor de distancia HC-SR04 | ve obstáculos delante |
-| 2 baterías 18650 + portapilas con interruptor (7,4 V) | energía de los motores |
-| Regulador de 5 V (LM2596 o un mini step-down) | alimenta la ESP32 desde la batería |
-| Resistencias 100 kΩ y 33 kΩ | medir la batería |
-| Resistencias 1 kΩ y 2 kΩ | bajar a 3,3 V la señal ECHO del sensor |
-| Soporte de móvil (tipo coche) atornillado delante | sujetar a Mor |
-| Cables dupont | conexiones |
-
-El móvil usa su propia batería (o una powerbank pequeña).
-
-## Conexiones
-| ESP32 | va a |
-|---|---|
-| 25, 26 | TB6612 AIN1, AIN2 |
-| 27 | TB6612 PWMA |
-| 33, 32 | TB6612 BIN1, BIN2 |
-| 13 | TB6612 PWMB |
-| 4 | TB6612 STBY |
-| 5 | HC-SR04 TRIG |
-| 18 | HC-SR04 ECHO (con el divisor 1 kΩ / 2 kΩ) |
-| 34 | punto medio del divisor 100 kΩ (a la batería +) / 33 kΩ (a GND) |
-| VIN / 5V | salida del regulador de 5 V |
-| GND | GND común de todo |
-
-TB6612: A01/A02 a los dos motores de la izquierda (en paralelo), B01/B02 a los dos de la derecha, VM a la batería (7,4 V), VCC a 3,3 V de la ESP32.
+| DRV8833 IN1 / IN2 | GPIO26 / GPIO27 (motor izquierdo en OUT1/OUT2) |
+| DRV8833 IN3 / IN4 | GPIO25 / GPIO33 (motor derecho en OUT3/OUT4) |
+| DRV8833 VCC (VM) / GND | VIN / GND |
+| Servo marrón / rojo / naranja | GND / VIN / GPIO18 |
+| HC-SR04 VCC / GND / TRIG | VIN / GND / GPIO5 |
+| HC-SR04 ECHO | 1 kΩ → GPIO19, y 2 kΩ de GPIO19 a GND |
+| Condensador 470–1000 µF | VIN (+) y GND (−, la franja) |
+| Power bank | USB del ESP32 |
 
 ## Programar la placa
-1. Instala Arduino IDE y añade la placa «esp32 by Espressif» (Gestor de placas).
-2. Abre `mor_cuerpo.ino`, elige «ESP32 Dev Module» y súbelo.
-3. En Mor (modo robot): menú ⚙ → «Conectar el cuerpo» → elige **MOR-CUERPO**.
-4. En modo IA, `/cuerpo` tiene botones para probar adelante, atrás y giros. Si una rueda gira al revés, cambia sus dos cables o marca «invertir» en ese panel.
+1. Arduino IDE → Gestor de placas → «esp32 by Espressif» → elegir «ESP32 Dev Module».
+2. Abrir `mor_cuerpo.ino` y subirlo. No necesita librerías extra.
+3. En Mor (modo robot): ⚙ → «Conectar el cuerpo» → **MOR-CUERPO**.
+4. En modo IA, `/cuerpo`: botones para probar adelante, atrás y giros, e «invertir» si una rueda va al revés.
 
-## Seguridad
-- Si el móvil deja de mandar órdenes 0,6 s, el cuerpo se para solo.
-- Mor se para si ve un obstáculo a menos de 20 cm, si lo levantan o vuelcan, o si le dices «Mor, quieto».
-- Velocidad máxima limitada al 60 % desde Mor.
+## Pruebas, pieza a pieza
+1. Ruedas en el aire: adelante y atrás en `/cuerpo`. Si un lado gira al revés: «invertir».
+2. Cuello: ponte delante y muévete; debe seguirte. Si va al lado contrario: «gira al lado contrario».
+3. Sensor: avanza hacia la mano; a menos de 15 cm se para solo.
+4. Seguridad: con las ruedas moviéndose, cierra Mor en el móvil; en menos de 1 s se para.
+
+> No se ha podido compilar aquí (sin placa ni Arduino). Si al subirlo da un error, pega el mensaje.

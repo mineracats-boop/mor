@@ -1287,7 +1287,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v96</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v97</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1451,7 +1451,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v96 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v97 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -7984,7 +7984,7 @@ const Cuerpo={ dev:null, rx:null, on:false, dist:400, mv:0, l:0, r:0, hasta:0, m
       this.dev.addEventListener('gattserverdisconnected',()=>{ this.on=false; Diag.ap('cuerpo','desconectado'); Casa.decir('He perdido la conexión con mis ruedas.','triste'); });
       const g=await this.dev.gatt.connect(), sv=await g.getPrimaryService(S); this.rx=await sv.getCharacteristic('6e400002-b5a3-f393-e0a9-e50e24dcca9e');
       const tx=await sv.getCharacteristic('6e400003-b5a3-f393-e0a9-e50e24dcca9e'); await tx.startNotifications(); let b='';
-      tx.addEventListener('characteristicvaluechanged',e=>{ b+=new TextDecoder().decode(e.target.value); let i; while((i=b.indexOf('\n'))>=0){ const l=b.slice(0,i); b=b.slice(i+1); if(l[0]==='D') this.dist=+l.split(',')[1]||400; if(l[0]==='V') this.mv=+l.split(',')[1]||0; } });
+      tx.addEventListener('characteristicvaluechanged',e=>{ b+=new TextDecoder().decode(e.target.value); let i; while((i=b.indexOf('\n'))>=0){ const l=b.slice(0,i); b=b.slice(i+1); if(l[0]==='D') this.dist=+l.split(',')[1]||400; if(l[0]==='V') this.mv=+l.split(',')[1]||0; if(l.startsWith('E,')) Diag.ap('cuerpo',l.slice(2)); } });
       this.on=true; localStorage.setItem('mor_cuerpo','1'); Diag.ap('cuerpo','conectado'); Casa.decir('¡Ruedas listas!','feliz'); }
     catch(e){ Diag.ap('cuerpo-error',e.message); if(!/cancel/i.test(e.message)) Casa.decir('No he podido conectar con mis ruedas.','triste'); } },
   async enviar(s){ if(!this.on||!this.rx) return; if(this._env) return; this._env=true; try{ await this.rx.writeValueWithoutResponse(new TextEncoder().encode(s+'\n')); }catch(e){} finally{ this._env=false; } },
@@ -8331,6 +8331,17 @@ Robot._repe=function(k,ms){ return Saludos.hace(k)<ms; };
 const _send158b=send; send=async function(text,opts={}){ if(!text&&opts&&opts.event){ const m=String(opts.event).match(/^(?:VES POR LA CÁMARA A|PRIMERA VEZ QUE VES HOY A) ([^.(]+?)(?: \(|\.| Y )/); if(m){ const n=TT(m[1]); if(Saludos.hace('hola:'+n)<3*3600000){ Diag.ap('saludo','ya saludé a '+n); return; } } } return _send158b(text,opts); };
 /* la llamada en directo también sin repetir */
 const _sys158=systemPrompt; systemPrompt=function(){ const b=_sys158.apply(this,arguments); if(!Modo.robot()) return b; return b+`\nNO REPITAS SALUDOS NI DESPEDIDAS: si ya has saludado hoy a alguien, no vuelvas a decir «hola» cuando reaparece; ve directo a lo que haya que decir. Si alguien nuevo aparece, pregúntale cómo se llama. Si no reconoces a alguien que dice que le conoces, pídele perdón y dile que se ponga delante para verle bien.`; };
+
+/* 159. EL CUELLO (servo): mira a la persona que tiene delante; al moverse el cuerpo, al centro */
+const Cuello={ ang:90, ult:0, env:90,
+  tick(){ if(!Cuerpo.on) return; const P=Vista.persona, I=Cuerpo.inv(); let obj=90;
+    const moviendo=Cuerpo.l||Cuerpo.r||Cuerpo.modo;
+    if(!moviendo&&P&&Date.now()-P.at<1500){ const err=(P.x-.5)*(I.giro?-1:1); obj=Math.max(20,Math.min(160,this.ang-err*40)); }   /* poco a poco hacia la persona */
+    else if(moviendo||!P||Date.now()-(P&&P.at||0)>8000) obj=90;
+    this.ang+= (obj-this.ang)*.35; const a=Math.round(this.ang); if(Math.abs(a-this.env)>=3&&Date.now()-this.ult>180){ this.ult=Date.now(); this.env=a; Cuerpo.enviar('C,'+a); } } };
+setInterval(()=>Cuello.tick(),200);
+/* «ven»: si la persona está a un lado (cuello girado), el cuerpo gira hacia ella */
+const _ct159=Cuerpo.tick.bind(Cuerpo); Cuerpo.tick=function(){ if((this.modo==='ir'||this.modo==='seguir')&&Math.abs(Cuello.ang-90)>25&&!(Vista.persona&&Date.now()-Vista.persona.at<1200)){ const s=Cuello.ang>90?-1:1; this.l=35*s; this.r=-35*s; } return _ct159(); };
 
 /* =====================================================================
    15. DESPERTAR

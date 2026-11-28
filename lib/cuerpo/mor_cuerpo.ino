@@ -1,62 +1,88 @@
 /* =====================================================================
-   M.O.R. — CUERPO (ESP32 + 4 ruedas tipo tanque)
-   El móvil (Mor) manda órdenes por Bluetooth (BLE, servicio UART de Nordic):
-     "M,izq,der\n"  velocidad de cada lado, de -100 a 100
-     "S\n"          parar
-     "P\n"          sigo aquí (si no llega nada en 0,6 s, se para solo)
-   El cuerpo contesta cada 150 ms:
-     "D,cm\n"       distancia al obstáculo de delante (sensor HC-SR04)
-     "V,mV\n"       voltaje de la batería
-   Placa: ESP32 DevKit (núcleo Arduino-ESP32 2.x o 3.x).
-   Puente de motores: TB6612FNG (izquierda = canal A, derecha = canal B).
+   M.O.R. — CUERPO  (ESP32 DevKit V1 30 pines + DRV8833 + 2 motores N20
+                     + servo MG90S del cuello + HC-SR04 + power bank)
+   Habla con la mente (la app de Mor en Chrome de Android) por Bluetooth
+   BLE con el servicio UART de Nordic. Contrato completo: CONTRATO.md
+     mente → cuerpo:  "M,izq,der\n"  (-100..100)   "S\n" parar
+                      "C,grados\n"   cuello 0..180 (90 = de frente)
+                      "P\n"          sigo aquí
+     cuerpo → mente:  "D,cm\n" cada 150 ms   "E,obstaculo\n"   "E,hola\n"
+   Seguridad propia: sin órdenes 0,6 s → para; si se pierde la conexión →
+   para y cuello al centro; si va hacia delante y hay algo a < 15 cm → no
+   avanza (sí puede ir marcha atrás o girar).
+   Núcleo Arduino-ESP32 2.x o 3.x. Sin librerías extra.
    ===================================================================== */
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <BLE2902.h>
 
-// ---- pines (cámbialos si cableas distinto) ----
-const int AIN1 = 25, AIN2 = 26, PWMA = 27;   // motores izquierdos
-const int BIN1 = 33, BIN2 = 32, PWMB = 13;   // motores derechos
-const int STBY = 4;                          // TB6612 en marcha
-const int TRIG = 5, ECHO = 18;               // HC-SR04 (ECHO con divisor a 3,3 V)
-const int BAT  = 34;                         // batería con divisor 100k / 33k
-const int VEL_MAX = 255;                     // baja este número si va demasiado rápido
+// ---- pines (los del montaje visual) ----
+const int IN1 = 26, IN2 = 27;   // motor izquierdo (DRV8833 OUT1/OUT2)
+const int IN3 = 25, IN4 = 33;   // motor derecho   (DRV8833 OUT3/OUT4)
+const int SERVO = 18;           // servo del cuello (cable naranja)
+const int TRIG = 5, ECHO = 19;  // HC-SR04 (ECHO con divisor 1k / 2k)
+const int VEL_MAX = 255;        // bájalo si va demasiado rápido
+const int FRENO_CM = 15;        // no avanza si hay algo más cerca que esto
 
 #define SERVICIO "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-#define RX_UUID  "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   // el móvil escribe aquí
-#define TX_UUID  "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   // el cuerpo avisa por aquí
+#define RX_UUID  "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+#define TX_UUID  "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 
 BLECharacteristic *tx;
 volatile bool conectado = false;
 volatile unsigned long ultimaOrden = 0;
 String buf = "";
+int velI = 0, velD = 0;     // lo último que pidió la mente
+long dist = 400;
+bool avisadoObs = false;
 
-void motor(int in1, int in2, int pwm, int v) {          // v de -100 a 100
+// ---- servo con LEDC (50 Hz) ----
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+void servoIniciar() { ledcAttach(SERVO, 50, 14); }
+void servoEscribir(int duty) { ledcWrite(SERVO, duty); }
+#else
+const int CANAL_SERVO = 7;
+void servoIniciar() { ledcSetup(CANAL_SERVO, 50, 14); ledcAttachPin(SERVO, CANAL_SERVO); }
+void servoEscribir(int duty) { ledcWrite(CANAL_SERVO, duty); }
+#endif
+void cuello(int grados) {
+  grados = constrain(grados, 0, 180);
+  long us = map(grados, 0, 180, 500, 2400);          // MG90S: 0,5–2,4 ms
+  servoEscribir((int)(us * 16384L / 20000L));          // 14 bits en 20 ms
+}
+
+// ---- motores con DRV8833 (PWM en las entradas) ----
+void motor(int a, int b, int v) {                       // v de -100 a 100
   v = constrain(v, -100, 100);
   int d = map(abs(v), 0, 100, 0, VEL_MAX);
-  digitalWrite(in1, v > 0 ? HIGH : LOW);
-  digitalWrite(in2, v < 0 ? HIGH : LOW);
-  analogWrite(pwm, v == 0 ? 0 : d);
+  if (v > 0)      { analogWrite(a, d); analogWrite(b, 0); }
+  else if (v < 0) { analogWrite(a, 0); analogWrite(b, d); }
+  else            { analogWrite(a, 0); analogWrite(b, 0); }
 }
-void mover(int izq, int der) { motor(AIN1, AIN2, PWMA, izq); motor(BIN1, BIN2, PWMB, der); }
-void parar() { mover(0, 0); }
+void aplicar() {
+  int i = velI, d = velD;
+  if (dist < FRENO_CM && i > 0 && d > 0) { i = 0; d = 0; }   // no avanzar contra un obstáculo
+  motor(IN1, IN2, i); motor(IN3, IN4, d);
+}
+void parar() { velI = velD = 0; aplicar(); }
+
+void enviar(const String &s) { if (!conectado) return; tx->setValue((uint8_t*)s.c_str(), s.length()); tx->notify(); }
 
 void orden(String s) {
   s.trim(); if (!s.length()) return;
   ultimaOrden = millis();
-  if (s[0] == 'S') { parar(); return; }
-  if (s[0] == 'P') return;
-  if (s[0] == 'M') {
-    int a = s.indexOf(','), b = s.indexOf(',', a + 1);
-    if (a < 0 || b < 0) return;
-    mover(s.substring(a + 1, b).toInt(), s.substring(b + 1).toInt());
-  }
+  char c = s[0];
+  if (c == 'S') { parar(); return; }
+  if (c == 'P') return;
+  int a = s.indexOf(','), b = s.indexOf(',', a + 1);
+  if (c == 'M' && a > 0 && b > a) { velI = s.substring(a + 1, b).toInt(); velD = s.substring(b + 1).toInt(); aplicar(); return; }
+  if (c == 'C' && a > 0) { cuello(s.substring(a + 1).toInt()); return; }
 }
 
 class Conexion : public BLEServerCallbacks {
-  void onConnect(BLEServer *s) { conectado = true; }
-  void onDisconnect(BLEServer *s) { conectado = false; parar(); delay(200); s->getAdvertising()->start(); }
+  void onConnect(BLEServer *s) { conectado = true; ultimaOrden = millis(); }
+  void onDisconnect(BLEServer *s) { conectado = false; parar(); cuello(90); delay(200); s->getAdvertising()->start(); }
 };
 class Recibir : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *c) {
@@ -66,19 +92,17 @@ class Recibir : public BLECharacteristicCallbacks {
   }
 };
 
-long distancia() {
+long medir() {
   digitalWrite(TRIG, LOW); delayMicroseconds(2);
   digitalWrite(TRIG, HIGH); delayMicroseconds(10); digitalWrite(TRIG, LOW);
-  long t = pulseIn(ECHO, HIGH, 25000);        // como mucho ~4 m
+  long t = pulseIn(ECHO, HIGH, 25000);
   return t ? t / 58 : 400;
 }
 
 void setup() {
-  pinMode(AIN1, OUTPUT); pinMode(AIN2, OUTPUT); pinMode(PWMA, OUTPUT);
-  pinMode(BIN1, OUTPUT); pinMode(BIN2, OUTPUT); pinMode(PWMB, OUTPUT);
-  pinMode(STBY, OUTPUT); digitalWrite(STBY, HIGH);
+  pinMode(IN1, OUTPUT); pinMode(IN2, OUTPUT); pinMode(IN3, OUTPUT); pinMode(IN4, OUTPUT);
   pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
-  parar();
+  servoIniciar(); cuello(90); parar();
   BLEDevice::init("MOR-CUERPO");
   BLEServer *srv = BLEDevice::createServer(); srv->setCallbacks(new Conexion());
   BLEService *svc = srv->createService(SERVICIO);
@@ -89,15 +113,13 @@ void setup() {
   BLEAdvertising *ad = BLEDevice::getAdvertising(); ad->addServiceUUID(SERVICIO); ad->setScanResponse(true); BLEDevice::startAdvertising();
 }
 
-unsigned long ultAviso = 0;
+unsigned long ultMedida = 0;
 void loop() {
-  if (millis() - ultimaOrden > 600) parar();          // seguridad: sin órdenes, quieto
-  if (conectado && millis() - ultAviso > 150) {
-    ultAviso = millis();
-    long d = distancia();
-    long mv = (long)(analogReadMilliVolts(BAT) * (133.0 / 33.0));
-    String s = "D," + String(d) + "\nV," + String(mv) + "\n";
-    tx->setValue((uint8_t*)s.c_str(), s.length()); tx->notify();
+  if (millis() - ultimaOrden > 600 && (velI || velD)) parar();     // sin órdenes: quieto
+  if (millis() - ultMedida > 150) {
+    ultMedida = millis(); dist = medir(); aplicar();
+    if (dist < FRENO_CM && velI > 0 && velD > 0) { if (!avisadoObs) { enviar("E,obstaculo\n"); avisadoObs = true; } } else avisadoObs = false;
+    enviar("D," + String(dist) + "\n");
   }
-  delay(10);
+  delay(5);
 }
