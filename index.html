@@ -1287,7 +1287,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v93</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v94</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1451,7 +1451,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v93 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v94 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -5587,7 +5587,7 @@ send=async function(text,opts={}){ opts=opts||{}; if(text&&!opts.event&&!busy){ 
       showSub(m,text); toast(m,6000); } }
   return r; };
 /* una sola voz: la conversación en directo de Gemini habla con otra voz, así que no se usa */
-Live.start=async function(){ toast('Mor habla siempre con su voz: usa el micrófono normal (HABLA)',4000); return false; }; try{ $('bLive').style.display='none'; }catch(e){}
+Live._startOrig=Live.start; Live.start=async function(o){ if(typeof Modo!=='undefined'&&Modo.robot()) return Live._startOrig.call(Live,o||{}); toast('Mor habla siempre con su voz: usa el micrófono normal (HABLA)',4000); return false; }; try{ $('bLive').style.display='none'; }catch(e){}
 /* micrófono: solo en el modo conversación (no se enciende solo al abrir Mor) */
 if(MEM.listen&&!document.body.classList.contains('vozFull')){ MEM.listen=false; saveMem(); }
 const _modoVoz108=modoVoz; modoVoz=function(on){ _modoVoz108(on); if(!on&&Ears.on&&!(typeof Live!=='undefined'&&Live.on)) Ears.stop(); };
@@ -8208,6 +8208,71 @@ addEventListener('online',()=>{ if(MorNube.listo&&!MorNube.ws) MorNube.conectar(
 const _ps156=Prov.stream.bind(Prov); Prov.stream=async function(p,body,onText){ if(p.id!=='groq') return _ps156(p,body,onText); let dentro=false, buf='';
   const r=await _ps156(p,body,t=>{ buf+=t; let out=''; while(buf){ if(dentro){ const i=buf.indexOf('</think>'); if(i<0){ buf=buf.slice(-8); return; } buf=buf.slice(i+8); dentro=false; } else { const i=buf.indexOf('<think>'); if(i<0){ const k=buf.lastIndexOf('<'); if(k>=0&&buf.length-k<8){ out+=buf.slice(0,k); buf=buf.slice(k); } else { out+=buf; buf=''; } break; } out+=buf.slice(0,i); buf=buf.slice(i+7); dentro=true; } } if(out) onText(out); });
   return typeof r==='string'?r.replace(/<think>[\s\S]*?<\/think>/g,''):r; };
+
+/* =====================================================================
+   157. MOR EN DIRECTO (como al principio): CONVERSACIÓN DE VOZ DE GEMINI
+   En modo robot, Mor habla con la conversación en directo de Gemini, la
+   que funcionaba tan bien al principio: oye, piensa y habla todo a la
+   vez, se le puede interrumpir, no se oye a sí mismo y responde al
+   instante. Una sola voz: la de la llamada (también para sus frases
+   hechas). Sigue sabiendo quién eres, tu ficha, la agenda, la lista de
+   la compra, los recordatorios y dónde están las cosas.
+   Si la llamada no se puede (sin cupo o sin internet), vuelve solo al
+   oído y la voz de antes, y lo reintenta cada pocos minutos.
+   ===================================================================== */
+const Directo={ quiere(){ return Modo.robot()&&!!GEMINI_KEY&&localStorage.getItem('mor_directo')!=='0'; }, fallos:0, ultIntento:0,
+  async arrancar(){ if(Live.on||!this.quiere()||!awake||document.hidden) return; if(Date.now()-this.ultIntento<(this.fallos?Math.min(300000,30000*this.fallos):3000)) return; this.ultIntento=Date.now();
+    Diag.ap('directo','conectando'); try{ await Live._startOrig.call(Live,{}); }catch(e){ Diag.ap('directo-error',e.message); } } };
+/* herramientas de casa también en directo */
+LIVE_TOOLS[0].functionDeclarations.push(
+  {name:'lista_compra',description:'Lista de la compra de la familia: añadir, quitar, ver o vaciar',parameters:{type:'OBJECT',properties:{accion:{type:'STRING',description:'añadir | quitar | ver | vaciar'},cosas:{type:'STRING',description:'cosas separadas por comas'}},required:['accion']}},
+  {name:'recordar_a_persona',description:'A una hora, buscar a una persona de la familia y recordarle algo',parameters:{type:'OBJECT',properties:{persona:{type:'STRING'},fecha_hora:{type:'STRING',description:'AAAA-MM-DD HH:MM'},texto:{type:'STRING'}},required:['persona','fecha_hora','texto']}},
+  {name:'guardar_donde',description:'Apunta dónde se ha dejado una cosa',parameters:{type:'OBJECT',properties:{cosa:{type:'STRING'},donde:{type:'STRING'}},required:['cosa','donde']}},
+  {name:'donde_esta',description:'Dice dónde se dejó o se vio una cosa (llaves, gafas…)',parameters:{type:'OBJECT',properties:{cosa:{type:'STRING'}},required:['cosa']}},
+  {name:'mandar_mensaje',description:'Mandar un mensaje a alguien de la familia (le llega por Mor)',parameters:{type:'OBJECT',properties:{para:{type:'STRING'},texto:{type:'STRING'}},required:['para','texto']}});
+const _tools157=Live.tools.bind(Live); Live.tools=async function(calls){ const mias=[], resto=[]; for(const c of calls) (/^(lista_compra|recordar_a_persona|guardar_donde|donde_esta|mandar_mensaje)$/.test(c.name)?mias:resto).push(c);
+  const out=[]; for(const c of mias){ const a=c.args||{}; let r={ok:true};
+    try{ if(c.name==='lista_compra'){ const L=Casa.compra(), ac=Vida.norm(a.accion||'');
+        if(/anad|pon|apunt/.test(ac)){ const n=Casa.items(a.cosas||'').filter(x=>!L.some(y=>Vida.norm(y.t)===Vida.norm(x))); n.forEach(x=>L.push({t:x,quien:Personas.quien()||'',at:Date.now()})); r={ok:true,lista:L.map(x=>x.t)}; }
+        else if(/quit|borr|compr/.test(ac)&&a.cosas){ const f=Casa.items(a.cosas).map(Vida.norm); MEM.compra=L.filter(x=>!f.some(y=>Vida.norm(x.t).includes(y))); r={ok:true,lista:MEM.compra.map(x=>x.t)}; }
+        else if(/vac/.test(ac)){ MEM.compra=[]; r={ok:true}; } else r={lista:L.map(x=>x.t)}; saveMem(); }
+      else if(c.name==='recordar_a_persona'){ const d=parseFecha(a.fecha_hora); if(!d) r={ok:false,motivo:'fecha no válida'}; else { Casa.avisos().push({para:a.persona,txt:a.texto,at:d.getTime(),de:Personas.quien()||'',hecho:false}); saveMem(); } }
+      else if(c.name==='guardar_donde'){ Casa.cosas()[Vida.norm(a.cosa).trim()]={cosa:a.cosa,donde:a.donde,quien:Personas.quien()||'',at:Date.now()}; saveMem(); }
+      else if(c.name==='donde_esta'){ const k=Vida.norm(a.cosa).trim(), C=Casa.cosas(), h=C[k]||Object.values(C).find(x=>Vida.norm(x.cosa).includes(k)||k.includes(Vida.norm(x.cosa).trim()));
+        const vis=Escena.log().filter(x=>Date.now()-x.at<48*3600000&&(x.objetos||[]).some(o=>Vida.norm(o).includes(k))).slice(-3).map(x=>Escena.texto(x));
+        r=h?{dicho:`${h.donde} (lo dijo ${h.quien||'alguien'}, ${Casa.hace(h.at)})`,visto:vis}:{visto:vis.length?vis:'no lo he visto'}; }
+      else if(c.name==='mandar_mensaje'){ await Mas.mandar(a.para,a.texto); } }
+    catch(e){ r={ok:false,error:e.message}; } out.push({id:c.id,name:c.name,response:r}); }
+  if(out.length&&this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({toolResponse:{functionResponses:out}}));
+  if(resto.length) return _tools157(resto); };
+/* decir algo con la voz de la llamada */
+Live.decir=function(t){ if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({clientContent:{turns:[{role:'user',parts:[{text:'(nota del sistema, no lo ha dicho nadie: di ahora en voz alta, tal cual y sin añadir nada: «'+t+'»)'}]}],turnComplete:true}})); };
+const _decir157=Robot.decir; Robot.decir=function(t,e){ if(Live.on&&Live.model&&Modo.robot()){ ultimaPalabra=Date.now(); try{ setEmotion(e||'feliz',4000); }catch(x){} Live.decir(t); Diag.ap('dice (directo)',t); return; } return _decir157.call(Robot,t,e); };
+const _send157=send; send=async function(text,opts={}){ if(Live.on&&Live.model&&Modo.robot()){
+    if(!text&&opts&&opts.event){ Live.ws.send(JSON.stringify({clientContent:{turns:[{role:'user',parts:[{text:'(nota del sistema, no lo ha dicho nadie: '+opts.event+' Dilo en una frase corta, con tu voz.)'}]}],turnComplete:true}})); return; }
+    if(text){ Live.ws.send(JSON.stringify({clientContent:{turns:[{role:'user',parts:[{text:String(text)}]}],turnComplete:true}})); return; } }
+  return _send157(text,opts); };
+/* la llamada: sin vídeo continuo (gasta mucho); una foto solo si pregunta por lo que ve; ventana deslizante para que dure */
+Live.videoLoop=function(){};
+const _con157=Live.connect.bind(Live); Live.connect=function(i){ const WS=window.WebSocket; const self=this;
+  window.WebSocket=function(u){ const w=new WS(u); const send0=w.send.bind(w); w.send=function(d){ try{ const j=JSON.parse(d); if(j.setup&&Modo.robot()){ j.setup.contextWindowCompression={slidingWindow:{}}; j.setup.realtimeInputConfig={automaticActivityDetection:{prefixPaddingMs:200,silenceDurationMs:600}};
+        j.setup.systemInstruction={parts:[{text:(systemPrompt('\n'+Agenda.forPrompt())+`\nESTÁS EN UNA CONVERSACIÓN DE VOZ EN DIRECTO con la familia, por el altavoz del robot. Español de España, natural y cercano, frases cortas. No uses etiquetas ni corchetes ni emociones entre corchetes: todo lo que dices se oye. Para apuntar, recordar, temporizadores, la lista de la compra, dónde están las cosas, mensajes, el tiempo o buscar en internet USA LAS HERRAMIENTAS; nunca digas que lo has hecho sin usarlas. Las líneas «(nota del sistema…)» no las ha dicho nadie: haz lo que piden.`).replace(/FORMATO:[^\n]*\n/,'').replace(/ETIQUETAS[\s\S]*?sin poner la etiqueta\./,'')+(()=>{ const H=MEM.history.filter(h=>h.at&&Date.now()-h.at<3*3600e3).slice(-8); return H.length?'\nLO ÚLTIMO QUE HABÉIS HABLADO (por si la llamada se cortó): '+H.map(h=>(h.r==='u'?'Persona':'Tú')+': '+String(h.t).slice(0,160)).join(' | '):''; })()}]}; d=JSON.stringify(j); }
+        if(j.clientContent&&Modo.robot()&&/acaba de empezar la llamada/.test(JSON.stringify(j))) return; }catch(e){} return send0(d); }; return w; };
+  window.WebSocket.prototype=WS.prototype; Object.assign(window.WebSocket,{OPEN:1,CLOSED:3,CONNECTING:0,CLOSING:2});
+  try{ return _con157(i); } finally{ window.WebSocket=WS; } };
+/* frases transcritas: memoria, quién habla, foto si pregunta por lo que ve */
+const _done157=Live.turnDone.bind(Live); Live.turnDone=function(){ const u=this.inT.trim(); if(u){ Diag.ap('oye (directo)',u); Ears.ultimaCharla=Date.now(); ultimaPalabra=Date.now(); try{ Mas.dormidos={}; }catch(e){} }
+  if(this.outT.trim()) Diag.ap('contesta (directo)',this.outT.trim().slice(0,140)); return _done157(); };
+setInterval(()=>{ if(!Live.on||!Live.ws||Live.ws.readyState!==1||!Modo.robot()) return; const t=Live.inT; if(t&&t!==Live._fotoT&&/\b(qu[eé] ves|qu[eé] es esto|mira|qu[eé] tengo|c[oó]mo me queda|de qu[eé] color|qu[eé] pone|me ves|qui[eé]n est[aá])\b/i.test(t)){ Live._fotoT=t; const d=Cam.snapshot(512); if(d) Live.ws.send(JSON.stringify({realtimeInput:{video:{data:d,mimeType:'image/jpeg'}}})); } },300);
+/* lo que va pasando (quién está), como notas */
+let _vistos157='';
+setInterval(()=>{ if(!Live.on||!Live.model) return; const v=(Faces.now||[]).filter(n=>n&&n!=='desconocido').join(', '); if(v!==_vistos157){ _vistos157=v; Live.note(v?'ahora tienes delante a '+v:'ahora no ves a nadie conocido'); } },3000);
+/* arrancar, reconectar y volver al oído normal si no se puede */
+const _stop157=Live.stop.bind(Live); Live.stop=function(msg){ const robot=Modo.robot(); if(robot) this.earsWas=true; _stop157(robot?null:msg); if(robot){ Directo.fallos++; Diag.ap('directo','cortado'+(msg?': '+msg:'')); try{ $('sub').textContent=''; }catch(e){} } };
+setInterval(()=>{ if(Live.on&&Ears.running){ try{ Ears.rec&&Ears.rec.abort(); }catch(e){} Ears.running=false; Ears.on=false; } if(Directo.quiere()&&!Live.on) Directo.arrancar(); if(Live.on&&Live.model) Directo.fallos=0; if(Live.on&&!Modo.robot()) Live.stop(); },4000);
+const _run157=Ears.run.bind(Ears); Ears.run=function(){ if(Live.on) return; return _run157(); };
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) setTimeout(()=>Directo.arrancar(),800); });
+CMDS.splice(2,0,['/directo','Modo robot: conversación en directo de Gemini (encender o apagar)',()=>{ const off=localStorage.getItem('mor_directo')!=='0'; localStorage.setItem('mor_directo',off?'0':'1'); if(off&&Live.on) Live.stop(); toast('Conversación en directo '+(off?'apagada':'encendida')); }]);
 
 /* =====================================================================
    15. DESPERTAR
