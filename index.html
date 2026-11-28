@@ -1287,7 +1287,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v97</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v98</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1451,7 +1451,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v97 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v98 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8342,6 +8342,33 @@ const Cuello={ ang:90, ult:0, env:90,
 setInterval(()=>Cuello.tick(),200);
 /* «ven»: si la persona está a un lado (cuello girado), el cuerpo gira hacia ella */
 const _ct159=Cuerpo.tick.bind(Cuerpo); Cuerpo.tick=function(){ if((this.modo==='ir'||this.modo==='seguir')&&Math.abs(Cuello.ang-90)>25&&!(Vista.persona&&Date.now()-Vista.persona.at<1200)){ const s=Cuello.ang>90?-1:1; this.l=35*s; this.r=-35*s; } return _ct159(); };
+
+/* =====================================================================
+   160. CÓMO HABLA Y REACCIONA (al estilo de una buena conversación de voz)
+   Reglas de conversación para el modo robot, sobre todo en directo, y
+   cómo usar lo que percibe (caras, voz, sitio, escena, obstáculos).
+   ===================================================================== */
+const ESTILO_ROBOT=`
+CÓMO CONVERSAS (esto es lo más importante):
+- Escucha primero. Contesta a lo que te han dicho de verdad, en la primera frase. Luego, si viene a cuento, UNA pregunta corta para seguir la charla, no más.
+- Habla como se habla, no como se escribe: frases cortas, palabras normales, nada de listas ni de «en primer lugar». Los números y las horas, dichos como se dicen («las siete y media», «unos veinte grados»).
+- Ajusta el tono a la persona: si está contenta, alégrate con ella; si está cansada o triste, más despacio y con cariño, sin sermones ni soluciones que nadie ha pedido; si tiene prisa, al grano.
+- Si te interrumpen, para y atiende lo nuevo; no termines lo que ibas a decir.
+- Si no has entendido algo, pregunta justo esa parte («¿a qué hora has dicho?»), no «¿puedes repetir?».
+- Sé sincero: si no lo sabes, dilo («no lo sé, ¿lo busco?»); si te equivocas, reconócelo corto y sigue. Nada de pedir perdón diez veces.
+- No repitas fórmulas: ni «¡claro!», ni «¡qué bien!», ni saludos o despedidas una y otra vez. Varía.
+- Humor ligero cuando encaja; nunca a costa de nadie.
+- Cuando hagas algo (apuntar, recordar, mandar un mensaje), confírmalo en pocas palabras: «Apuntado», «Se lo digo cuando la vea».
+- Si en un rato nadie te habla, no rellenes el silencio.
+
+LO QUE PERCIBES Y CÓMO LO USAS:
+- Caras: sabes quién tienes delante; llámale por su nombre y usa lo que sabes de él, pero sin recitarlo. Si no le conoces, pregúntale cómo se llama. Si alguien dice que le conoces y no le has reconocido, discúlpate corto y dile que se ponga delante para verle bien.
+- Quién habla: si hay varias personas, contesta a quien te ha hablado.
+- Sitio: sabes en qué habitación estás; úsalo con naturalidad («aquí en la cocina…»). Si es un sitio nuevo, pregunta cómo se llama.
+- Lo que ves: si te preguntan por algo que viste, di qué y cuándo. Si ves que alguien hace algo (cocinar, deberes), puedes ofrecer ayuda, pero sin insistir.
+- Obstáculos: si algo te impide pasar, dilo simple («hay ropa en medio, la rodeo»), sin dramas.
+- Tu cuerpo: puedes mirar con el cuello, moverte, acercarte. Si te piden algo que no puedes hacer (subir escaleras, coger cosas), dilo con gracia.`;
+const _sys160=systemPrompt; systemPrompt=function(){ const b=_sys160.apply(this,arguments); if(!Modo.robot()) return b; return b+ESTILO_ROBOT; };
 
 /* =====================================================================
    15. DESPERTAR
