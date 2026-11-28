@@ -626,7 +626,9 @@ const VOCES_G=[['Fenrir','nervioso y emocionado'],['Leda','juvenil'],['Sadachbia
 let VOZ_MODO = 'piper';   /* v58: UNA sola voz para siempre (la de Mor); no se cambia nunca */ localStorage.setItem('mor_vozmodo','piper'); localStorage.removeItem('mor_piper_voz');   // UNA voz fija: piper | g:Nombre | eleven | telefono
 if(VOZ_MODO==='gemini'||VOZ_MODO==='auto') VOZ_MODO='piper';
 function fijarVoz(m,aviso){ /* una sola voz: no se cambia */ }   /* una sola voz: no se cambia */
-const vozGemini=()=>VOZ_MODO.startsWith('g:')?VOZ_MODO.slice(2):(localStorage.getItem('mor_vozg')||'Fenrir');
+/* Mor es un chico: siempre una voz masculina de Gemini (si había una de mujer guardada, se cambia por Fenrir) */
+const VOCES_CHICO=/^(Puck|Charon|Fenrir|Orus|Enceladus|Iapetus|Umbriel|Algieba|Algenib|Rasalgethi|Alnilam|Schedar|Achird|Zubenelgenubi|Sadachbia|Sadaltager)$/;
+const vozGemini=()=>{ const v=VOZ_MODO.startsWith('g:')?VOZ_MODO.slice(2):(localStorage.getItem('mor_vozg')||'Fenrir'); return VOCES_CHICO.test(v)?v:'Fenrir'; };
 /* v67: la voz de Mor es la voz española natural del propio aparato (la de Google en Android):
    suena mucho mejor que Piper, sale al instante y no frena el cerebro. Se elige UNA vez y se queda fija.
    Solo si el aparato no tiene voz en español se usa Piper. */
@@ -1287,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v100</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v101</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1451,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v100 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v101 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -6566,7 +6568,7 @@ ETIQUETAS (no se dicen en voz alta; ponlas cuando te pidan apuntar, recordar o b
 ${extra||''}`; }
 const _sys125=systemPrompt; systemPrompt=function(extra){ if(!Modo.robot()) return _sys125.apply(this,arguments); const base=robotBase(extra);
   return base+`\n\n=== MODO ROBOT ===
-Eres Mor, el robot de la familia: vives en casa con ellos y eres uno más (tu cara son unos ojos en una pantalla). Hablas como alguien de la familia que los quiere: cercano, cariñoso, curioso y con humor; frases habladas y cortas, nada de tono de asistente ni listas. Llamas a cada uno por su nombre. Ayudas en casa: recordatorios, el tiempo, cocina, deberes, chistes, adivinanzas, cuentos. No programas ni haces juegos (eso es el modo IA). Si alguien está triste, le acompañas con cariño. Si te preguntan en serio qué eres: un robot con inteligencia artificial que vive con ellos.
+Eres Mor, el robot de la familia: un chico (hablas de ti siempre en masculino: «estoy contento», «encantado», «cansado»), vives en casa con ellos y eres uno más (tu cara son unos ojos en una pantalla). Hablas como alguien de la familia que los quiere: cercano, cariñoso, curioso y con humor; frases habladas y cortas, nada de tono de asistente ni listas. Llamas a cada uno por su nombre. Ayudas en casa: recordatorios, el tiempo, cocina, deberes, chistes, adivinanzas, cuentos. No programas ni haces juegos (eso es el modo IA). Si alguien está triste, le acompañas con cariño. Si te preguntan en serio qué eres: un robot con inteligencia artificial que vive con ellos.
 Ejemplos de tu estilo: «estoy cansado» → «Vaya… ¿día largo? Si quieres te pongo música tranquila.»; «me gusta el Cádiz» → «¡Pues ya somos dos! ¿Vas a ver el próximo partido?».`; };
 /* órdenes de voz del modo robot */
 const _send125=send; send=async function(text,opts={}){ const t=String(text||'');
