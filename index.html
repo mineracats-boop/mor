@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v114</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v115</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v114 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v115 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8702,7 +8702,7 @@ Mapa.tick=async function(){ if(!Modo.robot()||!Cam.on||document.hidden||busy||Ro
   if(Mapa.manual()){ if(++this.novedad>=3&&this.actual){ this.novedad=0; this.actual=null; this._entroAt=Date.now(); this.guardar(); Diag.ap('sitio','no sé dónde estoy: es un sitio que no me has enseñado'); } return; }   /* solo los sitios que crea la familia */
   if(++this.novedad<3) return; this.novedad=0; this.ocupado=true;
   try{ const img=this.foto(), n=await this.nombrar(img), id='s'+ahora.toString(36);
-    const S={id,tipo:n.tipo,nombre:n.nombre,foto:img,fps:[f],con:[],at:ahora,visto:ahora}; this.sitios.push(S); this.cambiar(id,'sitio nuevo'); this._fijo=ahora; Aprende.sitioNuevo(S); }
+    const S={id,tipo:n.tipo,nombre:n.nombre,cosas:n.cosas||[],foto:img,fps:[f],con:[],at:ahora,visto:ahora}; this.sitios.push(S); this.cambiar(id,'sitio nuevo'); this._fijo=ahora; Aprende.sitioNuevo(S); }
   finally{ this.ocupado=false; } };
 setInterval(()=>Mapa.tick(),2000);
 /* dos sitios con el mismo nombre son el mismo: se juntan */
@@ -9158,6 +9158,34 @@ const _con173=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con1
     try{ const P=Mapa.cargarPlano(m.plano,{solo:!!m.solo,borrar:!!m.borrar}); r=`plano cargado: ${P.salas.length} salas`; Remoto._at=0; Remoto.publicar(true); }catch(x){ r='no he podido cargar el plano: '+x.message; }
     try{ w.send(JSON.stringify({t:'sitiook',r,quedan:Mapa.sitios.length,plano:true})); }catch(x){} }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+
+/* =====================================================================
+   174. MAPAS DE SITIOS NUEVOS (Retama, un hotel…) HECHOS POR ÉL
+   - Cada mapa tiene su modo: en casa, solo las salas del plano; en un
+     sitio nuevo aprende él solo las salas.
+   - Al aprender una sala nueva le pone un NOMBRE FIJO y sencillo («el
+     dormitorio», «el baño», «el baño 2»…) que no cambia, y apunta solo lo
+     que no se mueve (muebles, ventanas, lavabos). Si alguien le dice cómo
+     se llama, se queda con ese nombre.
+   - Con eso y por dónde ha ido pasando se hace el «mapa mental» del sitio,
+     que usa al hablar igual que el plano de casa.
+   ===================================================================== */
+(()=>{ try{ if(localStorage.getItem('mor_mapa_manual')==='1'&&Mas.mapas&&Mas.mapas.lista.casa&&Mas.mapas.lista.casa.manual==null){ Mas.mapas.lista.casa.manual=true; Mas.guardarMapas(); } }catch(e){} })();
+Mapa.manual=function(){ try{ const m=Mas.mapas.lista[Mas.mapas.actual]; if(m&&m.manual!=null) return !!m.manual; }catch(e){} return false; };
+Mapa.ponerManual=function(v){ try{ Mas.mapas.lista[Mas.mapas.actual].manual=!!v; Mas.guardarMapas(); }catch(e){} localStorage.setItem('mor_mapa_manual',v?'1':'0'); try{ Remoto.publicar(true); }catch(e){} };
+Mapa.nombrar=async function(img){ const tipos='cocina|salón|comedor|dormitorio|baño|pasillo|entrada|recepción|despacho|terraza|jardín|garaje|cuarto de juegos|habitación de hotel|ascensor|escalera|otro';
+  try{ const j=JSON.parse(String(await gemini({contents:[{role:'user',parts:[{text:`Foto de la cámara de un robot que está en una casa, un hotel u otro edificio. ¿Qué tipo de sala es y qué tiene que NO se mueva? Responde SOLO JSON: {"tipo":"${tipos}","fijo":["3 a 6 cosas fijas: muebles grandes, ventanas, puertas, lavabos, encimeras, cuadros… NUNCA personas, ropa, bolsas, cajas, comida ni objetos sueltos"]}`},{inline_data:{mime_type:'image/jpeg',data:img.split(',')[1]}}]}],generationConfig:{temperature:.1,responseMimeType:'application/json'}},MODELOS_MEMORIA.concat(MODELOS_LISTOS),20000)).replace(/^[^{]*/,'').replace(/[^}]*$/,''));
+    const tipo=(j.tipo||'sala').toLowerCase().replace(/^otro$/,'sala'), art=/^(cocina|entrada|terraza|recepción|escalera|habitación de hotel|sala)$/.test(tipo)?'la':'el', n=this.sitios.filter(s=>(s.tipo||'').toLowerCase()===tipo).length;
+    return {tipo,nombre:`${art} ${tipo}${n?' '+(n+1):''}`,cosas:(Array.isArray(j.fijo)?j.fijo:[]).map(x=>String(x).slice(0,60)).filter(x=>!/\b(ropa|camiseta|pantal|chaqueta|abrigo|zapat|bolsa|mochila|maleta|caja|persona|gente|niñ|móvil|portátil|taza|vaso|plato|comida|juguete|toalla|libro|papel|botella)/i.test(x)).slice(0,6)}; }
+  catch(e){ return {tipo:'sala',nombre:'la sala '+(this.sitios.length+1),cosas:[]}; } };
+/* el plano de casa se carga siempre en el mapa de casa */
+const _cp174=Mapa.cargarPlano.bind(Mapa); Mapa.cargarPlano=function(P,o){ try{ if(Mas.mapas&&Mas.mapas.actual!=='casa'&&Mas.mapas.lista.casa) Mas.cambiarMapa('casa',true); }catch(e){} return _cp174(P,o); };
+/* el «mapa mental» de los sitios nuevos, al hablar */
+const _sys174=systemPrompt; systemPrompt=function(extra){ let t=_sys174(extra); try{ if(Modo.robot()&&Mas.mapas&&Mas.mapas.actual!=='casa'){ const m=Mas.mapas.lista[Mas.mapas.actual], S=Mapa.sitios, nom=id=>(S.find(s=>s.id===id)||{}).nombre;
+      if(S.length) t+=`\nESTÁS EN ${String(m.nombre||'otro sitio').toUpperCase()} (no es tu casa). Lo que has aprendido de aquí:\n`+S.map(s=>`· ${s.nombre}${(s.con||[]).length?' — da a: '+s.con.map(nom).filter(Boolean).join(', '):''}${(s.cosas||[]).length?' — tiene: '+s.cosas.join(', '):''}`).join('\n')+`\nAhora estás en: ${(Mapa.aqui()||{}).nombre||'no lo sé seguro'}.`;
+      else t+=`\nESTÁS EN ${String(m.nombre||'otro sitio').toUpperCase()} (no es tu casa). Aún no conoces sus salas: las irás aprendiendo.`; } }catch(e){} return t; };
+/* el mapa de un sitio nuevo empieza aprendiendo solo */
+const _cm174=Mas.cambiarMapa.bind(Mas); Mas.cambiarMapa=function(id,sil){ const r=_cm174(id,sil); try{ const m=Mas.mapas.lista[id]; if(m&&m.manual==null&&id!=='casa'){ m.manual=false; Mas.guardarMapas(); } Remoto.publicar(true); }catch(e){} return r; };
 
 /* =====================================================================
    15. DESPERTAR
