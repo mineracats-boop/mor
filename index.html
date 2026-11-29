@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v119</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v120</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v119 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v120 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -1707,8 +1707,8 @@ ESTÁS EN UNA CONVERSACIÓN DE VOZ EN DIRECTO, como una llamada. Habla en españ
   note(t){ if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({clientContent:{turns:[{role:'user',parts:[{text:'(nota del sistema: '+t+')'}]}],turnComplete:false}})); },
   videoLoop(){ if(this._vl) return; this._vl=true;
     const tick=()=>{ if(!this.on||!Cam.on){ this._vl=false; return; }
-      if(this.ws&&this.ws.readyState===1){ const d=Cam.snapshot(320); if(d) this.ws.send(JSON.stringify({realtimeInput:{video:{data:d,mimeType:'image/jpeg'}}})); }
-      setTimeout(tick,MOVIL?1500:1000); }; tick(); },
+      if(this.ws&&this.ws.readyState===1&&!Camaras.cambiando){ const d=Cam.snapshot(512); if(d) this.ws.send(JSON.stringify({realtimeInput:{video:{data:d,mimeType:'image/jpeg'}}})); }
+      setTimeout(tick,MOVIL?1200:1000); }; tick(); },   /* v120: sus ojos, siempre: imagen más grande y más seguida */
   flushAudio(){ this.srcs.forEach(s=>{ try{s.stop()}catch(e){} }); this.srcs=[]; this.next=0; if(Voice.cur===this.handle) Voice.cur=null; this.handle=null; },
   async tools(calls){
     const out=[];
@@ -9325,6 +9325,102 @@ const Cabeza={ ang:100, REPOSO:100, env:-1, ult:0, buscando:0, atrasAt:0,
     this.ang=Math.max(60,Math.min(150,this.ang)); const g=Math.round(this.ang);
     if(Math.abs(g-this.env)>=3&&a-this.ult>180){ this.ult=a; this.env=g; Cuerpo.enviar('A,'+g); } } };
 setInterval(()=>Cabeza.tick(),250);
+
+/* =====================================================================
+   179. OJOS DE VERDAD: MIRAR BIEN, AJEDREZ, SÍGUEME Y SITIO COMPROBADO
+   - El directo recibe SIEMPRE lo que ve (vigilado: si se para, se vuelve a
+     poner) y con más detalle.
+   - «mirar_bien»: para preguntas de detalle hace una FOTO de verdad (toda
+     la resolución de la cámara) y la mira un modelo listo (Claude si está,
+     si no Gemini).
+   - Ajedrez: Mor lleva la partida de verdad. Lee el tablero, comprueba qué
+     jugada LEGAL explica lo que ve (no se inventa nada) y sus jugadas son
+     siempre legales. Como no tiene manos, te dice qué pieza mover.
+   - Sígueme desde Mor Control: sigue a quien lo pide (por su cara) y, si le
+     pierde, gira buscándole y pregunta dónde está.
+   - Sitio comprobado con la imagen: cada pocos minutos parado, al llegar a
+     un sitio o si duda, pregunta a Gemini (gratis) en qué sala está la
+     cámara, con el plano de casa. Si coincide dos veces o es de al lado,
+     se corrige.
+   ===================================================================== */
+/* --- los ojos nunca se apagan en el directo --- */
+setInterval(()=>{ try{ if(!Modo.robot()) return; if(Live.on&&!Cam.on&&!Camaras.cambiando&&!document.hidden) Ojos.revisar&&Ojos.revisar(); if(Live.on&&Cam.on&&!Live._vl) Live.videoLoop(); }catch(e){} },3000);
+/* --- una foto de verdad --- */
+const Foto={ async tomar(max=1280){ try{ const tr=Cam.stream&&Cam.stream.getVideoTracks()[0]; if(tr&&window.ImageCapture){ const ic=new ImageCapture(tr); let bm=null;
+      try{ const bl=await withTimeout(ic.takePhoto(),4000); bm=await createImageBitmap(bl); }catch(e){ try{ bm=await ic.grabFrame(); }catch(x){} }
+      if(bm){ const k=Math.min(1,max/Math.max(bm.width,bm.height)), c=document.createElement('canvas'); c.width=Math.round(bm.width*k); c.height=Math.round(bm.height*k); c.getContext('2d').drawImage(bm,0,0,c.width,c.height); return c.toDataURL('image/jpeg',.85).split(',')[1]; } } }catch(e){}
+    return Cam.snapshot(640); },
+  async ver(pregunta,{sistema='',json=null,max=600}={}){ const img=await this.tomar(); if(!img) throw new Error('no tengo imagen');
+    if(Claude.listo()){ try{ const t=await Claude.pedir({model:Claude.MOD.listo,max:json?1500:max,timeout:35000,system:(sistema||'Miras por la cámara de un robot de casa. Contesta en español, natural y corto (para decirlo en voz alta), solo lo que ves de verdad; si no se ve bien, dilo.')+(json?' Responde SOLO con JSON válido que siga este esquema: '+JSON.stringify(json):''),
+        mensajes:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}},{type:'text',text:pregunta}]}]}); return json?JSON.parse(t.replace(/^[^{\[]*/,'').replace(/[^}\]]*$/,'')):t; }catch(e){ Diag.ap('foto','claude: '+e.message); } }
+    if(json) return await geminiJSON((sistema?sistema+'\n':'')+pregunta,json,[{inline_data:{mime_type:'image/jpeg',data:img}}],MODELOS_LISTOS,30000);
+    return String(await gemini({systemInstruction:{parts:[{text:sistema||'Miras por la cámara de un robot de casa. Contesta en español, corto, solo lo que ves de verdad.'}]},contents:[{role:'user',parts:[{text:pregunta},{inline_data:{mime_type:'image/jpeg',data:img}}]}]},MODELOS_LISTOS,30000)); } };
+/* --- ajedrez --- */
+const Ajedrez={ C:null, juego:null, color:'b', hist:[],
+  async lib(){ if(this.C) return this.C; const m=await import('https://cdn.jsdelivr.net/npm/chess.js@1.0.0/dist/esm/chess.js'); this.C=m.Chess; return this.C; },
+  colocacion(fen){ return String(fen||'').split(' ')[0]; },
+  async empezar(color){ const C=await this.lib(); this.juego=new C(); this.color=/blanc/i.test(color||'')?'w':'b'; this.hist=[]; Diag.ap('ajedrez','partida nueva, Mor lleva '+(this.color==='w'?'blancas':'negras'));
+    return {ok:true,mor:this.color==='w'?'blancas':'negras',haz:this.color==='w'?'Empiezas tú pensando la primera jugada con juega_tu.':'Dile que empiece él (blancas) y que te avise cuando haya movido.'}; },
+  async leer(){ const r=await Foto.ver('Mira el tablero de ajedrez. Escribe la colocación de las piezas en notación FEN (solo la primera parte, de la fila 8 a la 1, vista desde las blancas). Si no se ve todo el tablero, dilo en "problema".',{json:{type:'OBJECT',properties:{fen:{type:'STRING'},problema:{type:'STRING'}},required:['fen']},sistema:'Eres muy preciso leyendo tableros de ajedrez en fotos.'}); return r; },
+  difs(a,b){ const ex=f=>{ const o=[]; for(const row of f.split('/')) for(const ch of row){ if(/\d/.test(ch)) for(let i=0;i<+ch;i++) o.push('.'); else o.push(ch); } return o; }; const A=ex(a), B=ex(b); let d=0; for(let i=0;i<64;i++) if(A[i]!==B[i]) d++; return A.length===64&&B.length===64?d:99; },
+  async heMovido(dicha){ if(!this.juego) await this.empezar('negras'); const g=this.juego; if(g.turn()===this.color) return {ok:false,haz:'Ahora le toca a Mor, no a él: usa juega_tu.'};
+    if(dicha){ try{ const m=g.move(dicha); this.hist.push(m.san); return {ok:true,jugada:m.san,explica:this.decir(m)}; }catch(e){ /* miramos el tablero */ } }
+    let vista=null; try{ vista=await this.leer(); }catch(e){}
+    if(!vista||!vista.fen) return {ok:false,haz:'No ves bien el tablero: pídele que te diga su jugada (por ejemplo «caballo a f3») o que te acerque al tablero.'};
+    let mejor=null; for(const mv of g.moves({verbose:true})){ g.move(mv); const d=this.difs(this.colocacion(g.fen()),vista.fen); g.undo(); if(!mejor||d<mejor.d) mejor={mv,d}; }
+    if(!mejor||mejor.d>4) return {ok:false,haz:'Lo que ves no encaja con ninguna jugada legal. Dile que no lo ves claro y pídele que te diga su jugada.'+(vista.problema?' ('+vista.problema+')':'')};
+    const m=g.move(mejor.mv); this.hist.push(m.san); Diag.ap('ajedrez','él: '+m.san+' (diferencias '+mejor.d+')'); return {ok:true,jugada:m.san,explica:this.decir(m),seguro:mejor.d<=1}; },
+  async juegaTu(){ if(!this.juego) await this.empezar('blancas'); const g=this.juego; if(g.isGameOver()) return {ok:false,fin:this.fin()}; if(g.turn()!==this.color) return {ok:false,haz:'Le toca a él: espera a que mueva.'};
+    const legales=g.moves(); let san=null;
+    try{ const p=`Partida de ajedrez. FEN: ${g.fen()}\nJugadas hasta ahora: ${this.hist.join(' ')||'(ninguna)'}\nJuegas con ${this.color==='w'?'blancas':'negras'} contra un chaval: juega bien pero sin ser imposible. Jugadas legales: ${legales.join(' ')}\nResponde SOLO la jugada elegida en SAN, tal cual aparece en la lista.`;
+      const t=Claude.listo()?await Claude.pedir({model:Claude.MOD.listo,max:20,timeout:25000,mensajes:[{role:'user',content:p}]}):String(await gemini({contents:[{role:'user',parts:[{text:p}]}],generationConfig:{temperature:.3,maxOutputTokens:20}},MODELOS_LISTOS,20000));
+      const c=(t.match(/[KQRBNO][\w=+#-]*|[a-h][1-8x][\w=+#]*/)||[''])[0]; if(legales.includes(c)) san=c; }catch(e){}
+    if(!san){ const caps=legales.filter(x=>/x/.test(x)); san=(caps.length?caps:legales)[Math.floor(Math.random()*(caps.length||legales.length))]; }
+    const m=g.move(san); this.hist.push(m.san); Diag.ap('ajedrez','Mor: '+m.san); return {ok:true,jugada:m.san,explica:this.decir(m),haz:'Díselo y pídele que mueva él tu pieza (no tienes manos).'+(g.isGameOver()?' '+this.fin():'')}; },
+  decir(m){ const P={p:'el peón',n:'el caballo',b:'el alfil',r:'la torre',q:'la dama',k:'el rey'}; return `${P[m.piece]} de ${m.from} a ${m.to}${m.captured?' y come '+P[m.captured]:''}${/\+/.test(m.san)?', jaque':''}`; },
+  fin(){ const g=this.juego; if(!g) return ''; if(g.isCheckmate()) return 'Jaque mate: gana '+(g.turn()===this.color?'él':'Mor')+'.'; if(g.isDraw()) return 'Tablas.'; return ''; },
+  estado(){ return this.juego?{fen:this.juego.fen(),turno:this.juego.turn()===this.color?'Mor':'él',jugadas:this.hist.join(' ')}:{sin_partida:true}; } };
+LIVE_TOOLS[0].functionDeclarations.push(
+  {name:'mirar_bien',description:'Para mirar algo con detalle por la cámara (leer un texto, ver qué es un objeto pequeño, contar cosas, un dibujo, un tablero…). Hace una foto de verdad y la mira un cerebro listo. Úsala siempre que te pregunten algo concreto de lo que ves y no estés seguro: NUNCA te inventes lo que no ves.',parameters:{type:'OBJECT',properties:{pregunta:{type:'STRING'}},required:['pregunta']}},
+  {name:'ajedrez',description:'Para jugar al ajedrez de verdad con el tablero que tienes delante. que="empezar" (con color: blancas/negras para Mor), "he_movido" (cuando él dice que ha movido; si dice cuál, pásala en jugada), "juega_tu" (te toca: te da tu jugada, siempre legal), "estado". No te inventes jugadas: usa siempre esta herramienta.',parameters:{type:'OBJECT',properties:{que:{type:'STRING'},color:{type:'STRING'},jugada:{type:'STRING'}},required:['que']}});
+const _tools179=Live.tools; Live.tools=async function(calls){ const mias=calls.filter(c=>c.name==='mirar_bien'||c.name==='ajedrez'), resto=calls.filter(c=>!mias.includes(c));
+  for(const c of mias){ const a=c.args||{}; let r;
+    try{ if(c.name==='mirar_bien') r={ve:await Foto.ver(a.pregunta||'¿Qué ves?')};
+      else if(a.que==='empezar') r=await Ajedrez.empezar(a.color); else if(a.que==='he_movido') r=await Ajedrez.heMovido(a.jugada); else if(a.que==='juega_tu') r=await Ajedrez.juegaTu(); else r=Ajedrez.estado(); }
+    catch(e){ r={error:e.message,haz:'Di que ahora no puedes verlo bien.'}; }
+    if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:c.id,name:c.name,response:r}]}})); }
+  if(resto.length) return _tools179.call(this,resto); };
+/* --- sígueme (desde Mor Control) --- */
+const Seguidor={ quien:'', desde:0, perdido:0, preguntado:0,
+  poner(q){ this.quien=q||''; this.desde=Date.now(); this.perdido=0; this.preguntado=0; if(q){ Cuerpo.modo='seguir'; Diag.ap('sígueme','sigo a '+q); Casa.decir(`¡Voy, ${q}!`,'feliz'); } else { if(Cuerpo.modo==='seguir') Cuerpo.modo=null; Cuerpo.mover(0,0); Diag.ap('sígueme','dejo de seguir'); } } };
+const _tk179=Cuerpo.tick; Cuerpo.tick=function(){ if(Seguidor.quien&&this.modo==='seguir'){ const a=Date.now(), veo=(Faces.now||[]).some(n=>Vida.norm(n)===Vida.norm(Seguidor.quien));
+    if(veo){ Seguidor.perdido=0; } else { if(!Seguidor.perdido) Seguidor.perdido=a;
+      if(a-Seguidor.perdido>3000){ /* no es él (o no le veo): buscar girando, sin avanzar hacia otra persona */ this.l=0; this.r=0; const s=Math.floor(a/2500)%2?1:-1; const cap=[]; const env=this.enviar; this.enviar=x=>cap.push(x); try{ _tk179.call(this); }finally{ this.enviar=env; } this.enviar(this.seguro()?'S':`M,${25*s},${-25*s}`);
+        if(a-Seguidor.perdido>6000&&a-Seguidor.preguntado>20000){ Seguidor.preguntado=a; Casa.decir(`¿Dónde estás, ${Seguidor.quien}?`,'curioso'); }
+        if(a-Seguidor.perdido>60000){ Seguidor.poner(''); Casa.decir(`No te encuentro, ${Seguidor.quien||''}. Me quedo aquí.`,'pensativo'); } return; } } }
+  if(Seguidor.quien&&this.modo!=='seguir') Seguidor.quien='';
+  return _tk179.call(this); };
+const _con179=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con179(); const w=this.ws; if(!w||w._f179) return; w._f179=true;
+  w.addEventListener('message',e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='seguir') return;
+    let r; if(m.on){ if(!Cuerpo.on) r='Mor no tiene las ruedas conectadas'; else if(Cuerpo.seguro()) r='ahora no puede moverse: '+Cuerpo.seguro(); else { Seguidor.poner(String(m.quien||'').slice(0,30)); r='te sigo, '+(m.quien||''); } } else { Seguidor.poner(''); r='he dejado de seguirte'; }
+    try{ w.send(JSON.stringify({t:'seguirok',r,on:!!Seguidor.quien})); }catch(x){} Remoto._at=0; Remoto.publicar(true); }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+const _est179=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est179(); e.siguiendo=Seguidor.quien||''; return e; };
+/* --- comprobar el sitio mirando de verdad --- */
+Mapa.ia={ ult:0, n(){ const hoy=new Date().toDateString(); let g; try{ g=JSON.parse(localStorage.getItem('mor_sitio_ia')||'{}'); }catch(e){ g={}; } if(g.d!==hoy) g={d:hoy,n:0}; return g; }, conf:null };
+Mapa.verificarIA=async function(por){ const a=Date.now(), g=this.ia.n(); if(!Modo.robot()||!Cam.on||Camaras.atras()||this.ensenando||g.n>=150||a-this.ia.ult<60000) return; const S=this.sitios; if(S.length<2) return;
+  this.ia.ult=a; g.n++; localStorage.setItem('mor_sitio_ia',JSON.stringify(g)); const img=Cam.snapshot(512); if(!img) return;
+  const lista=S.map(s=>`- ${s.nombre}${(s.cosas||[]).length?': '+s.cosas.join(', '):''}${(s.con||[]).length?' (da a: '+s.con.map(id=>(S.find(x=>x.id===id)||{}).nombre).filter(Boolean).join(', ')+')':''}`).join('\n');
+  let o=null; try{ o=await withTimeout(geminiJSON(`Foto de la cámara de un robot de casa (a la altura del suelo o de una mesa). ¿En qué sala está la CÁMARA? Ojo: puede estar mirando por una puerta hacia otra sala; lo que cuenta es dónde está ella. Salas de la casa:\n${lista}\nResponde con el nombre exacto de una sala de la lista y lo seguro que estás (0 a 1).`,
+    {type:'OBJECT',properties:{sala:{type:'STRING'},seguro:{type:'NUMBER'},porque:{type:'STRING'}},required:['sala','seguro']},[{inline_data:{mime_type:'image/jpeg',data:img}}],MODELOS_MEMORIA,15000),16000); }catch(e){ return; }
+  const k=x=>Vida.norm(x||''); const s=o&&S.find(x=>k(x.nombre)===k(o.sala)); if(!s) return; Diag.ap('sitio-ia',`${s.nombre} (${Math.round((o.seguro||0)*100)}%)${por?' · '+por:''}`);
+  if((o.seguro||0)<.7) return; const cur=this.aqui();
+  if(cur&&cur.id===s.id){ this.ia.conf=null; if(!(Faces.now||[]).length&&s.fps.length<24&&Math.random()<.3){ const f=this.huella(); if(f) s.fps.push(f); this.guardar(); } return; }
+  const vecino=cur&&(cur.con||[]).includes(s.id); if(vecino||!cur||(this.ia.conf===s.id)){ this.ia.conf=null; this.cambiar(s.id,'lo he comprobado mirando'); this._fijo=Date.now(); const f=this.huella(); if(f&&!(Faces.now||[]).length){ s.fps=[...s.fps,f].slice(-24); } this.guardar(); try{ Remoto.publicar(true); }catch(e){} }
+  else { this.ia.conf=s.id; this.ia.ult=a-50000; }   /* lejos: confirmarlo otra vez en ~10 s */ };
+setInterval(()=>{ try{ const a=Date.now(), quieto=a-(Mapa._movAt||0)>60000; if(Modo.robot()&&quieto&&a-Mapa.ia.ult>4*60000) Mapa.verificarIA('rato parado'); }catch(e){} },20000);
+const _camb179=Mapa.cambiar.bind(Mapa); Mapa.cambiar=function(id,por){ const antes=this.actual; _camb179(id,por); if(antes!==this.actual&&!/comprobado/.test(por||'')) setTimeout(()=>Mapa.verificarIA('acabo de llegar'),20000); };
+const _dud179=Mapa.dudar; Mapa.dudar=function(f,notas,cur){ const r=_dud179.call(this,f,notas,cur); if(r) Mapa.verificarIA('dudo'); return r; };
 
 /* =====================================================================
    15. DESPERTAR
