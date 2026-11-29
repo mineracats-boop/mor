@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v101</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v102</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v101 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v102 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8430,6 +8430,71 @@ const _done162=Live.turnDone.bind(Live); Live.turnDone=function(){ const u=this.
   if(u&&Modo.robot()){ let q=null; try{ const porBoca=(Faces.now||[]).filter(n=>n&&n!=='desconocido').length>=2?Habla.quien():null; q=porBoca||Vida.quienHabla(); }catch(e){}
     if(q){ Vida.ultimoQuien={n:q,at:Date.now()}; if(q!==_hablaba162){ _hablaba162=q; this.note('te está hablando '+q); } Diag.ap('quién habla',q); } }
   return _done162(); };
+
+/* =====================================================================
+   163. CLAUDE: cerebro listo (créditos de API del Max, con tope diario)
+   - pensar_a_fondo en directo (preguntas difíciles, deberes) con Sonnet
+   - memoria: aprender con Haiku y repaso de la noche con Sonnet
+   - nunca pasa del tope diario; si falla o se acaba, sigue con Gemini
+   ===================================================================== */
+const Claude={
+  MOD:{rapido:'claude-haiku-5-5',listo:'claude-sonnet-5-5'},
+  PRECIO:{'claude-haiku-5-5':[0.10,0.50],'claude-sonnet-5-5':[2,10]},
+  key:()=>Conn.get()['pv_claude_key']||'',
+  tope:()=>{ const v=parseFloat(Conn.get()['pv_claude_tope']); return isFinite(v)&&v>=0?v:2; },
+  gasto(){ try{ const g=JSON.parse(localStorage.getItem('mor_claude_gasto')||'{}'), hoy=new Date().toDateString(), mes=new Date().toISOString().slice(0,7);
+    if(g.d!==hoy){ g.d=hoy; g.hoy=0; g.n=0; } if(g.m!==mes){ g.m=mes; g.mes=0; } return g; }catch(e){ return {d:new Date().toDateString(),hoy:0,n:0,m:new Date().toISOString().slice(0,7),mes:0}; } },
+  apuntar(model,u){ const p=this.PRECIO[model]||[2,10], c=((u.input_tokens||0)+(u.cache_creation_input_tokens||0))*p[0]/1e6+(u.cache_read_input_tokens||0)*p[0]*0.1/1e6+(u.output_tokens||0)*p[1]/1e6;
+    const g=this.gasto(); g.hoy+=c; g.mes+=c; g.n++; localStorage.setItem('mor_claude_gasto',JSON.stringify(g)); return c; },
+  listo(){ return !!this.key()&&this.gasto().hoy<this.tope()&&!agotado('claude'); },
+  async pedir({system,mensajes,model,max=600,timeout=30000,key}){ const ac=new AbortController(), to=setTimeout(()=>ac.abort(),timeout);
+    try{ const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json','x-api-key':key||this.key(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model,max_tokens:max,system:system||undefined,messages:mensajes})});
+      clearTimeout(to); const j=await r.json().catch(()=>({}));
+      if(!r.ok){ const m=(j.error&&j.error.message)||('responde '+r.status); if(r.status===429||r.status===529) marcarAgotado('claude','rate limit'); if(r.status===400&&/credit|balance/i.test(m)) marcarAgotado('claude','sin créditos'); throw new Error(m); }
+      if(j.usage) this.apuntar(model,j.usage);
+      const t=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim(); if(!t) throw new Error('vacío'); return t; }
+    catch(e){ clearTimeout(to); Diag.ap('claude-error',e.message); throw e; } },
+  async json(prompt,schema,model){ let t=await this.pedir({model,max:4000,timeout:60000,system:'Respondes SOLO con un JSON válido, sin ``` ni texto extra, que siga este esquema: '+JSON.stringify(schema),mensajes:[{role:'user',content:prompt}]});
+    t=t.replace(/^```(json)?\s*|```\s*$/g,'').trim(); const a=t.search(/[\[{]/), b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']')); if(a>=0) t=t.slice(a,b+1); return JSON.parse(t); },
+  async pensar(pregunta){ const quien=(typeof Personas!=='undefined'&&Personas.quien())||'';
+    const fichas=typeof Personas!=='undefined'?Personas.forPrompt(pregunta):'';
+    const charla=(MEM.history||[]).filter(h=>h.at&&h.at>Date.now()-3*3600e3&&!/^\[/.test(h.t)).slice(-8).map(h=>(h.r==='u'?'Ellos':'Mor')+': '+String(h.t).slice(0,300)).join('\n');
+    return this.pedir({model:this.MOD.listo,max:700,timeout:25000,
+      system:`Eres el "cerebro listo" de Mor, el robot de una familia (Mor es un chico). Te pasan una pregunta difícil que alguien le ha hecho en voz alta. Contesta tú bien y con rigor, pero tu respuesta la va a decir Mor EN VOZ ALTA: español natural, sin markdown, sin listas ni símbolos, frases cortas, 2 a 6 frases salvo que pidan un paso a paso. Si es un deber del cole, explica cómo se hace en vez de dar solo el resultado. Si no lo sabes seguro, dilo. Hoy es ${new Date().toLocaleString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})}.${fichas?'\n'+fichas:''}${quien?'\nPregunta '+quien+'.':''}${charla?'\nCONVERSACIÓN RECIENTE:\n'+charla:''}`,
+      mensajes:[{role:'user',content:pregunta}]}); },
+  // pantalla: tarjeta en «Cerebros»
+  tarjeta(){ const c=Conn.get(), g=this.gasto();
+    return `<div class="pvIt" id="pvClaude"><div class="pvTop"><b>Claude</b><span class="pvTag">el más listo</span><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Conseguir llave</a></div>
+      <small>Usa los créditos de API que vienen con el Max (no gasta el chat de Claude ni cobra nada si no hay tarjeta). Lo usa para preguntas difíciles y para la memoria.</small>
+      <div class="row"><input type="text" id="clKey" placeholder="Pega aquí la llave de Claude (sk-ant-…)" value="${c.pv_claude_key?'••••••••':''}" autocomplete="off" style="flex:1"><button class="tbtn" id="clProbar">Probar</button></div>
+      <div class="row"><small style="flex:1">Tope de gasto al día (US$)</small><input type="number" id="clTope" min="0" step="0.5" value="${this.tope()}" style="width:80px"></div>
+      <small class="pvEst" id="clEst">${c.pv_claude_key?'Lista':'Sin llave'} · hoy ${g.hoy.toFixed(3)} $ (${g.n} usos) · este mes ${g.mes.toFixed(2)} $</small></div>`; }
+};
+const _abrir163=Prov.abrir.bind(Prov); Prov.abrir=function(){ _abrir163(); try{ $('pvLista').insertAdjacentHTML('afterbegin',Claude.tarjeta());
+  $('clTope').onchange=()=>{ const v=Math.max(0,parseFloat($('clTope').value)||0); Conn.set({pv_claude_tope:v}); };
+  $('clProbar').onclick=async()=>{ let k=$('clKey').value.trim(); if(/^•+$/.test(k)) k=Claude.key(); const est=$('clEst');
+    if(!k){ Conn.set({pv_claude_key:''}); est.textContent='Sin llave'; est.className='pvEst'; return; }
+    est.textContent='Probando…'; est.className='pvEst'; const t0=Date.now();
+    try{ await Claude.pedir({key:k,model:Claude.MOD.rapido,max:5,mensajes:[{role:'user',content:'Responde solo: ok'}]}); Conn.set({pv_claude_key:k}); $('clKey').value='••••••••';
+      est.textContent=`Lista · responde en ${((Date.now()-t0)/1000).toFixed(1)} s · hoy ${Claude.gasto().hoy.toFixed(3)} $`; est.className='pvEst ok'; }
+    catch(e){ est.textContent='No funciona: '+e.message; est.className='pvEst mal'; } }; }catch(e){} };
+/* en directo: herramienta para pensar a fondo */
+LIVE_TOOLS[0].functionDeclarations.push({name:'pensar_a_fondo',description:'Pregunta difícil (deberes, mates, ciencia, explicar algo complejo, un problema real, un consejo importante): se la pasa a un cerebro más listo y te devuelve la respuesta para que la digas. Antes de usarla di algo muy corto como «a ver, déjame pensarlo». NO la uses para charla normal.',parameters:{type:'OBJECT',properties:{pregunta:{type:'STRING',description:'la pregunta completa, con el contexto necesario'}},required:['pregunta']}});
+const _tools163=Live.tools; Live.tools=async function(calls){ const mias=calls.filter(c=>c.name==='pensar_a_fondo'), resto=calls.filter(c=>c.name!=='pensar_a_fondo');
+  for(const c of mias){ let r; const q=(c.args||{}).pregunta||'';
+    if(!Claude.listo()) r={no_disponible:true,haz:'Contesta tú lo mejor que sepas.'};
+    else try{ const t0=Date.now(); r={respuesta:await Claude.pensar(q),haz:'Dila con tus palabras, en voz alta y natural.'}; Diag.ap('claude','pensó en '+((Date.now()-t0)/1000).toFixed(1)+' s'); }
+    catch(e){ r={no_disponible:true,haz:'Contesta tú lo mejor que sepas.'}; }
+    if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:c.id,name:c.name,response:r}]}})); }
+  if(resto.length) return _tools163.call(this,resto); };
+/* memoria: Claude primero (Haiku al aprender, Sonnet en el repaso); si falla, Gemini como siempre */
+const _gj163=geminiJSON; geminiJSON=async function(prompt,schema,parts=[],models,timeout){
+  if(!(parts&&parts.length)&&/^Eres la memoria de Mor/.test(String(prompt))&&Claude.listo()){
+    try{ return await Claude.json(prompt,schema,/Repasa estas conversaciones/.test(prompt)?Claude.MOD.listo:Claude.MOD.rapido); }catch(e){} }
+  return _gj163(prompt,schema,parts,models,timeout); };
+/* en el informe */
+setTimeout(()=>{ try{ if(Claude.key()){ const g=Claude.gasto(); Diag.ap('claude',`lista · hoy ${g.hoy.toFixed(3)} $ de ${Claude.tope()} $ · mes ${g.mes.toFixed(2)} $`); } }catch(e){} },3000);
 
 /* =====================================================================
    15. DESPERTAR
