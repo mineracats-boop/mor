@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v123</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v124</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v123 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v124 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9122,6 +9122,7 @@ Mapa.fotoSala=async function(nombre,id,dataUrl){ const img=new Image(); img.src=
     const c=document.createElement('canvas'); c.width=320; c.height=240; c.getContext('2d').drawImage(img,0,0,320,240);
     S={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:tipo||'otro',nombre:String(nombre).slice(0,40),fijo:true,foto:c.toDataURL('image/jpeg',.7),fps:[],con:[],at:Date.now(),visto:0}; this.sitios.push(S); }
   /* las fotos se guardan aparte de lo que ve él (no las pisa al aprender) */
+  if(!S.foto){ try{ const c=document.createElement('canvas'); c.width=320; c.height=240; c.getContext('2d').drawImage(img,0,0,320,240); S.foto=c.toDataURL('image/jpeg',.7); }catch(e){} }
   S.fotos=(S.fotos||0)+1; const propias=S.fps.filter(x=>!x.foto), deFotos=[...S.fps.filter(x=>x.foto),f].slice(-12); S.fps=[...deFotos,...propias.slice(-(24-deFotos.length))];
   S.fijo=true; this.guardar(); Diag.ap('sitio','foto de '+S.nombre+' ('+S.fotos+')'); return S; };
 const _con172=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con172(); const w=this.ws; if(!w||w._s172) return; w._s172=true;
@@ -9381,14 +9382,15 @@ Mapa.ia={ ult:0, n(){ const hoy=new Date().toDateString(); let g; try{ g=JSON.pa
 Mapa.verificarIA=async function(por){ const a=Date.now(), g=this.ia.n(); if(!Modo.robot()||!Cam.on||Camaras.atras()||this.ensenando||g.n>=150||a-this.ia.ult<60000) return; const S=this.sitios; if(S.length<2) return;
   this.ia.ult=a; g.n++; localStorage.setItem('mor_sitio_ia',JSON.stringify(g)); const img=Cam.snapshot(512); if(!img) return;
   const lista=S.map(s=>`- ${s.nombre}${(s.cosas||[]).length?': '+s.cosas.join(', '):''}${(s.con||[]).length?' (da a: '+s.con.map(id=>(S.find(x=>x.id===id)||{}).nombre).filter(Boolean).join(', ')+')':''}`).join('\n');
-  let o=null; try{ o=await withTimeout(geminiJSON(`Foto de la cámara de un robot de casa (a la altura del suelo o de una mesa). ¿En qué sala está la CÁMARA? Ojo: puede estar mirando por una puerta hacia otra sala; lo que cuenta es dónde está ella. Salas de la casa:\n${lista}\nResponde con el nombre exacto de una sala de la lista y lo seguro que estás (0 a 1).`,
-    {type:'OBJECT',properties:{sala:{type:'STRING'},seguro:{type:'NUMBER'},porque:{type:'STRING'}},required:['sala','seguro']},[{inline_data:{mime_type:'image/jpeg',data:img}}],MODELOS_MEMORIA,15000),16000); }catch(e){ return; }
+  const refs=[]; for(const x of S){ if(x.foto&&refs.length<12){ refs.push({text:'Foto de referencia de «'+x.nombre+'»:'}); refs.push({inline_data:{mime_type:'image/jpeg',data:x.foto.split(',')[1]}}); } }
+  let o=null; try{ o=await withTimeout(geminiJSON(`La ÚLTIMA imagen es lo que ve AHORA la cámara de un robot de casa (a la altura del suelo o de una mesa). Las anteriores son fotos de referencia de cada sala. ¿En qué sala está la CÁMARA ahora? Compara paredes, muebles fijos, ventanas, suelo y puertas (no la gente ni las cosas sueltas). Ojo: puede estar mirando por una puerta hacia otra sala; lo que cuenta es dónde está ella. Salas de la casa:\n${lista}\nResponde con el nombre exacto de una sala de la lista y lo seguro que estás (0 a 1).`,
+    {type:'OBJECT',properties:{sala:{type:'STRING'},seguro:{type:'NUMBER'},porque:{type:'STRING'}},required:['sala','seguro']},[...refs,{text:'AHORA:'},{inline_data:{mime_type:'image/jpeg',data:img}}],MODELOS_MEMORIA,20000),21000); }catch(e){ return; }
   const k=x=>Vida.norm(x||''); const s=o&&S.find(x=>k(x.nombre)===k(o.sala)); if(!s) return; Diag.ap('sitio-ia',`${s.nombre} (${Math.round((o.seguro||0)*100)}%)${por?' · '+por:''}`);
   if((o.seguro||0)<.7) return; const cur=this.aqui();
   if(cur&&cur.id===s.id){ this.ia.conf=null; if(!(Faces.now||[]).length&&s.fps.length<24&&Math.random()<.3){ const f=this.huella(); if(f) s.fps.push(f); this.guardar(); } return; }
   const vecino=cur&&(cur.con||[]).includes(s.id); if(vecino||!cur||(this.ia.conf===s.id)){ this.ia.conf=null; this.cambiar(s.id,'lo he comprobado mirando'); this._fijo=Date.now(); const f=this.huella(); if(f&&!(Faces.now||[]).length){ s.fps=[...s.fps,f].slice(-24); } this.guardar(); try{ Remoto.publicar(true); }catch(e){} }
   else { this.ia.conf=s.id; this.ia.ult=a-50000; }   /* lejos: confirmarlo otra vez en ~10 s */ };
-setInterval(()=>{ try{ const a=Date.now(), quieto=a-(Mapa._movAt||0)>60000; if(Modo.robot()&&quieto&&a-Mapa.ia.ult>4*60000) Mapa.verificarIA('rato parado'); }catch(e){} },20000);
+setInterval(()=>{ try{ const a=Date.now(), quieto=a-(Mapa._movAt||0)>60000; if(Modo.robot()&&quieto&&a-Mapa.ia.ult>2*60000) Mapa.verificarIA('rato parado'); }catch(e){} },20000);
 const _camb179=Mapa.cambiar.bind(Mapa); Mapa.cambiar=function(id,por){ const antes=this.actual; _camb179(id,por); if(antes!==this.actual&&!/comprobado/.test(por||'')) setTimeout(()=>Mapa.verificarIA('acabo de llegar'),20000); };
 const _dud179=Mapa.dudar; Mapa.dudar=function(f,notas,cur){ const r=_dud179.call(this,f,notas,cur); if(r) Mapa.verificarIA('dudo'); return r; };
 
@@ -9475,6 +9477,23 @@ const _desc181=Faces.describe.bind(Faces); Faces.describe=async function(src){ c
       return {descriptor:f.descriptor,detection:{box,score:f.detection.score,imageWidth:W,imageHeight:H},landmarks:{positions:pos,getLeftEye:()=>pos.slice(36,42),getRightEye:()=>pos.slice(42,48),getNose:()=>pos.slice(27,36),getMouth:()=>pos.slice(48,68)},expressions:f.expressions,zoom:true}; };
     if(Date.now()-(this._zlog||0)>20000){ this._zlog=Date.now(); Diag.ap('caras','cara pequeña: la busco con zoom'); }
     return z.map(mapa); }catch(e){ return r; } };
+
+/* =====================================================================
+   182. CARAS QUE SE LE ESCAPABAN (v124)
+   Si el detector de caras no encuentra ninguna, busca caras con el otro
+   detector (MediaPipe, mejor con caras de lado, lejos o medio tapadas) y
+   reconoce cada una recortándola con toda la resolución de la cámara.
+   ===================================================================== */
+const _desc182=Faces.describe.bind(Faces); Faces.describe=async function(src){ const r=await _desc182(src);
+  try{ if(r&&r.length||!src||src.tagName!=='VIDEO'||!Modo.robot()) return r; if(Habla.estado==='off'&&Vista.estado==='listo'){ Habla.cargar(); return r; } if(Habla.estado!=='listo') return r;
+    const W=src.videoWidth, H=src.videoHeight; if(!W) return r; let t=performance.now(); if(t<=Vista.ts) t=Vista.ts+1; Vista.ts=t; let mp; try{ mp=Habla.fl.detectForVideo(src,t); }catch(e){ return r; }
+    const out=[]; for(const lm of (mp.faceLandmarks||[]).slice(0,4)){ let x0=1,y0=1,x1=0,y1=0; for(const p of lm){ if(p.x<x0) x0=p.x; if(p.y<y0) y0=p.y; if(p.x>x1) x1=p.x; if(p.y>y1) y1=p.y; }
+      const cw=(x1-x0)*W, ch=(y1-y0)*H, lado=Math.max(cw,ch)*1.8; if(lado<24) continue; const cx=(x0+x1)/2*W, cy=(y0+y1)/2*H, sx=Math.max(0,Math.min(W-lado,cx-lado/2)), sy=Math.max(0,Math.min(H-lado,cy-lado/2));
+      const c=document.createElement('canvas'); c.width=c.height=256; c.getContext('2d').drawImage(src,sx,sy,lado,lado,0,0,256,256);
+      const z=await _desc182(c); if(!z||!z.length) continue; const f=z[0], k=lado/256, b=f.detection.box, pos=(f.landmarks&&f.landmarks.positions||[]).map(p=>({x:sx+p.x*k,y:sy+p.y*k}));
+      out.push({descriptor:f.descriptor,detection:{box:{x:sx+b.x*k,y:sy+b.y*k,width:b.width*k,height:b.height*k},score:f.detection.score,imageWidth:W,imageHeight:H},landmarks:{positions:pos,getLeftEye:()=>pos.slice(36,42),getRightEye:()=>pos.slice(42,48),getNose:()=>pos.slice(27,36),getMouth:()=>pos.slice(48,68)},expressions:f.expressions,zoom:true}); }
+    if(out.length&&Date.now()-(this._mlog||0)>20000){ this._mlog=Date.now(); Diag.ap('caras','caras encontradas con el segundo detector: '+out.length); }
+    return out.length?out:r; }catch(e){ return r; } };
 
 /* =====================================================================
    15. DESPERTAR
