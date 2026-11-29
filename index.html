@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v117</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v118</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v117 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v118 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9244,6 +9244,59 @@ const _con176=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con1
   w.addEventListener('message',async e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='persona') return; let r;
     try{ r=m.accion==='fin'?await Familia.fin(m):await Familia.foto(m); }catch(x){ r={ok:false,msg:'error: '+x.message}; }
     try{ w.send(JSON.stringify({t:'personaok',lado:m.lado||'fin',ok:r.ok,msg:r.msg})); }catch(x){} }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+
+/* =====================================================================
+   177. PERSONAS SIN DUPLICADOS NI NOMBRES RAROS, Y JUGUETES QUE NO SON GENTE
+   - Una cara nueva solo se aprende si contestan a su pregunta en el
+     minuto siguiente, con un nombre de verdad (nada de «Yo», «Que», «Hola»).
+   - Si ese nombre ya existe (te veía mal y no te reconoció), no crea otra
+     persona: añade esas fotos a la tuya, y así te reconoce mejor.
+   - «Es un muñeco / un juguete / un peluche / un póster / una foto»: esa
+     cara se apunta como cosa y ya no pregunta por ella.
+   - Limpieza continua: junta las personas repetidas y borra nombres raros.
+   - Desde Mor Control: borrar, juntar dos personas o decir que es un juguete.
+   ===================================================================== */
+Faces.objetos=(()=>{ try{ return JSON.parse(localStorage.getItem('mor_caras_cosas')||'[]'); }catch(e){ return []; } })();
+Faces.guardarObjetos=function(){ try{ localStorage.setItem('mor_caras_cosas',JSON.stringify(this.objetos.slice(-60))); }catch(e){} };
+Faces.esObjeto=function(desc){ for(const o of this.objetos){ let s=0; for(let i=0;i<128;i++){ const x=desc[i]-o.d[i]; s+=x*x; } if(Math.sqrt(s)<.5) return o; } return null; };
+const COSA_RE=/\b(mu[ñn]ec[oa]|juguete|peluche|figura|p[oó]ster|cuadro|foto|dibujo|estatua|la tele|televisi[oó]n|revista)\b/i;
+Faces.juntarPersonas=async function(a,b){ if(!a||!b||a===b) return; a.descs=[...(a.descs||[]),...(b.descs||[])].slice(-30); a.descsDif=[...(a.descsDif||[]),...(b.descsDif||[])].slice(-12); a.voces2=[...(a.voces2||[]),...(b.voces2||[])].slice(-20); a.rel=a.rel||b.rel; a.desc=a.desc||b.desc; a.mini=a.mini||b.mini;
+  this.people=this.people.filter(x=>x!==b); await DB.put('people',a); try{ await DB.del('people',b.id); }catch(e){} Diag.ap('personas',`junto «${b.name}» con «${a.name}»`); };
+Faces.borrarPersona=async function(p){ this.people=this.people.filter(x=>x!==p); try{ await DB.del('people',p.id); }catch(e){ try{ const db=await DB.open(); db.transaction('people','readwrite').objectStore('people').delete(p.id); }catch(x){} } Diag.ap('personas','borro a '+p.name); };
+Faces.limpiar=async function(){ let n=0; for(const p of [...this.people]){ if(!this.people.includes(p)) continue;
+    if(!p.name||NO_NOMBRE.test(p.name)||p.name.length<2){ await this.borrarPersona(p); n++; continue; }
+    const igual=this.people.find(x=>x!==p&&Vida.norm(x.name)===Vida.norm(p.name)); if(igual){ const [a,b]=(p.at||0)<=(igual.at||0)?[p,igual]:[igual,p]; await this.juntarPersonas(a,b); n++; } }
+  if(n){ try{ Remoto._at=0; Remoto.publicar(true); }catch(e){} } return n; };
+setTimeout(()=>Faces.limpiar(),8000); setInterval(()=>Faces.limpiar(),60000);
+/* aprender una cara nueva: con cuidado */
+Vida.aprender=async function(nombre){ const P=this.pendiente; if(!P||!P.descs.length) return false; nombre=String(nombre||'').trim();
+  if(!nombre||nombre.length<2||NO_NOMBRE.test(nombre)||COSA_RE.test(nombre)) return false;
+  const N=nombre[0].toUpperCase()+nombre.slice(1); this.pendiente=null;
+  const ya=Faces.people.find(x=>Vida.norm(x.name)===Vida.norm(N));
+  if(ya){ ya.descs=[...(ya.descs||[]),...P.descs].slice(-30); await DB.put('people',ya); Faces.seen[N]=Date.now(); Diag.ap('aprende','más fotos de la cara de '+N+' (no la había reconocido)'); return true; }
+  const p={id:'p'+Date.now(),name:N,rel:'',descs:P.descs.slice(0,6),at:Date.now()}; await DB.put('people',p); Faces.people.push(p); Faces.seen[N]=Date.now(); this.apuntar(`Conocí a ${N}`); Diag.ap('aprende','persona nueva: '+N); return true; };
+/* si la respuesta dice que es una cosa, se apunta como cosa */
+Vida.esCosa=function(t){ const P=this.pendiente; if(!P||!COSA_RE.test(t)) return false; for(const d of P.descs) Faces.objetos.push({d,n:(t.match(COSA_RE)||[''])[0],at:Date.now()}); Faces.guardarObjetos(); this.pendiente=null; Diag.ap('caras','eso era '+(t.match(COSA_RE)||[''])[0]+': ya no pregunto'); return true; };
+const _oir177=Aprende.oir.bind(Aprende); Aprende.oir=async function(t,enDirecto){
+  if(Vida.pendiente&&Vida.esCosa(t)) return enDirecto?null:'¡Ah, vale! Ya sé que no es una persona.';
+  /* en directo, solo el minuto siguiente a su pregunta (antes valía cualquier frase en 5 minutos) */
+  if(enDirecto&&Vida.pendiente&&Date.now()-(Vida.ultimaPregunta||0)>60000&&!/\b(me llamo|soy|mi nombre es)\b/i.test(t)){ const P=Vida.pendiente; Vida.pendiente=null; try{ return await _oir177(t,enDirecto); } finally{ if(!Vida.pendiente&&P&&Date.now()-P.at<300000) Vida.pendiente=P; } }
+  return _oir177(t,enDirecto); };
+/* las cosas (juguetes, pósters…) no cuentan como «alguien que no conozco» */
+const _dn177=Vida.descNuevo.bind(Vida); Vida.descNuevo=function(){ const r=Faces._ult||[]; for(const f of r){ if(!Faces.match(f.descriptor)&&!Faces.esObjeto(f.descriptor)) return Array.from(f.descriptor); } return null; };
+const _tk177=Faces.tick; Faces.tick=async function(){ const r=await _tk177.call(this); try{ if((this.now||[]).includes('desconocido')){ const ult=this._ult||[]; let quitar=ult.filter(f=>!this.match(f.descriptor)&&this.esObjeto(f.descriptor)).length;
+      if(quitar) this.now=this.now.filter(n=>!(n==='desconocido'&&quitar-->0)); } }catch(e){} return r; };
+/* Mor Control: borrar, juntar, es un juguete */
+const _con177=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con177(); const w=this.ws; if(!w||w._f177) return; w._f177=true;
+  w.addEventListener('message',async e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='persona'||!/^(borrar|juntar|cosa)$/.test(m.accion||'')) return;
+    const P=n=>Faces.people.find(x=>Vida.norm(x.name)===Vida.norm(n||'')); let r={ok:false,msg:'no encuentro a esa persona'};
+    try{ const a=P(m.nombre);
+      if(a&&m.accion==='borrar'){ await Faces.borrarPersona(a); r={ok:true,msg:a.name+' borrado'}; }
+      else if(a&&m.accion==='cosa'){ for(const d of (a.descs||[]).slice(-10)) Faces.objetos.push({d,n:'juguete',at:Date.now()}); Faces.guardarObjetos(); await Faces.borrarPersona(a); r={ok:true,msg:a.name+' apuntado como juguete: ya no lo tomará por una persona'}; }
+      else if(a&&m.accion==='juntar'){ const b=P(m.con); if(b){ await Faces.juntarPersonas(b,a); r={ok:true,msg:`${a.name} y ${b.name} son la misma persona: juntados en ${b.name}`}; } } }
+    catch(x){ r={ok:false,msg:'error: '+x.message}; }
+    Remoto._at=0; await Remoto.publicar(true); try{ w.send(JSON.stringify({t:'personaok',lado:m.accion,ok:r.ok,msg:r.msg})); }catch(x){} }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 
 /* =====================================================================
