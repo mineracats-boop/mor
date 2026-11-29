@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v107</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v108</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v107 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v108 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8870,6 +8870,30 @@ if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.clos
 /* si le falta la contraseña de sincronizar, Mor Control no puede verle: avisar una vez */
 setTimeout(()=>{ if(Modo.robot()&&Mas.codigo()&&!localStorage.getItem('mor_synckey')&&!localStorage.getItem('mor_aviso_sync')){ localStorage.setItem('mor_aviso_sync','1'); Diag.ap('nube','falta la contraseña de sincronizar: Mor Control no podrá ver a Mor');
     toast('Para usar Mor Control, pon en este móvil la contraseña de sincronizar: escribe /familia (la misma que en los demás aparatos).',12000); } },15000);
+
+/* =====================================================================
+   168. CÁMARA PARA MOR CONTROL: SIN DEPENDER DEL RELOJ Y DICIENDO POR QUÉ
+   - Mor Control pide «2 minutos» (no una hora exacta: si los relojes de
+     los dos móviles no coinciden, antes podía no mandar nada).
+   - El robot contesta siempre qué pasa: mandando imagen, cámara apagada
+     (y la intenta encender), pantalla apagada, cambiando de cámara…
+   ===================================================================== */
+Mirador.pedir=function(m){ const seg=Math.max(0,Math.min(130,+m.seg||Math.round(((+m.hasta||0)-Date.now())/1000)||0)); this.hasta=Date.now()+seg*1000; this.quien=String(m.de||'').slice(0,30);
+  if(seg>0){ Diag.ap('mor control',(this.quien||'alguien')+' mira la cámara ('+seg+' s)'); try{ Remoto.publicar(true); }catch(e){} this.bucle(); } else this.responder('parado'); this.aviso(); };
+Mirador.responder=function(motivo){ const w=MorNube.ws; try{ if(w&&w.readyState===1) w.send(JSON.stringify({t:'verok',motivo,cam:!!Cam.on,lado:Camaras.lado(),v:MOR_VER,at:Date.now()})); }catch(e){} };
+Mirador.bucle=async function(){ if(this.lazo) return; this.lazo=true; let n=0, ult='';
+  const dime=x=>{ if(x!==ult||n%10===0){ ult=x; this.responder(x); Diag.ap('mor control',x); } };
+  try{ while(Date.now()<this.hasta&&Modo.robot()){ n++; const w=MorNube.ws;
+      if(!w||w.readyState!==1){ await sleep(800); continue; }
+      if(document.hidden){ dime('pantalla apagada o Mor en segundo plano'); await sleep(1000); continue; }
+      if(Camaras.cambiando){ dime('cambiando de cámara'); await sleep(500); continue; }
+      if(!Cam.on||!Cam.stream||!Cam.stream.active){ dime('cámara apagada: intento encenderla'); try{ await Camaras.poner(Camaras.lado(),'Mor Control'); }catch(e){} await sleep(1500); continue; }
+      const v=$('video'); if(!v.videoWidth){ dime('la cámara aún no da imagen'); try{ await v.play(); }catch(e){} await sleep(800); continue; }
+      const d=Cam.snapshot(320); if(!d){ dime('no puedo sacar la imagen'); await sleep(800); continue; }
+      if(w.bufferedAmount<250000){ w.send(JSON.stringify({t:'frame',d,lado:Camaras.lado(),at:Date.now()})); dime('mandando imagen'); }
+      await sleep(500); } }
+  catch(e){ this.responder('error: '+e.message); }
+  finally{ this.lazo=false; this.aviso(); } };
 
 /* =====================================================================
    15. DESPERTAR
