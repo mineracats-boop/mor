@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v113</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v114</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v113 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v114 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9127,6 +9127,36 @@ const _con172=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con1
   w.addEventListener('message',async e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='sitio'||m.accion!=='foto'||!m.d) return;
     let r; try{ const S=await Mapa.fotoSala(m.nombre,m.id,'data:image/jpeg;base64,'+m.d); r=`foto ${m.i||1} de ${m.n||1} guardada en ${S.nombre}`; if((m.i||1)>=(m.n||1)){ Remoto._at=0; Remoto.publicar(true); } }catch(x){ r='no he podido usar la foto: '+x.message; }
     try{ w.send(JSON.stringify({t:'sitiook',r,quedan:Mapa.sitios.length,i:m.i,n:m.n})); }catch(x){} }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+
+/* =====================================================================
+   173. EL PLANO DE LA CASA
+   Mor Control le carga el plano (salas, puertas y lo fijo de cada sala)
+   y fotos de cada sala. Mor crea esos sitios, sabe qué sala da a cuál
+   desde el primer día y lo usa al hablar («la cocina está pasando el
+   salón»). Los obstáculos los sigue mirando siempre en el momento.
+   ===================================================================== */
+Mapa.plano=(()=>{ try{ return JSON.parse(localStorage.getItem('mor_plano')||'null'); }catch(e){ return null; } })();
+Mapa.cargarPlano=function(P,o={}){ if(!P||!Array.isArray(P.salas)) throw new Error('plano sin salas'); const k=x=>Vida.norm(x||'').replace(/^(el|la|los|las|mi|nuestro|nuestra)\s+/,''), ids={};
+  for(const sa of P.salas){ let S=this.sitios.find(s=>s.plano===sa.id)||this.sitios.find(s=>k(s.nombre)===k(sa.nombre));
+    if(!S){ S={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tipo:sa.tipo||'otro',nombre:sa.nombre,fijo:true,fps:[],con:[],at:Date.now(),visto:0}; this.sitios.push(S); }
+    S.plano=sa.id; S.nombre=sa.nombre; S.tipo=sa.tipo||S.tipo; S.fijo=true; S.cosas=(sa.fijo||[]).slice(0,12); ids[sa.id]=S.id; }
+  const enPlano=new Set(Object.values(ids)); for(const S of this.sitios) if(enPlano.has(S.id)) S.con=[];
+  for(const d of P.puertas||[]){ const [a,b]=d.entre||[]; if(!ids[a]||!ids[b]) continue; const A=this.sitios.find(s=>s.id===ids[a]), B=this.sitios.find(s=>s.id===ids[b]); if(!A.con.includes(B.id)) A.con.push(B.id); if(!B.con.includes(A.id)) B.con.push(A.id); }
+  if(o.borrar){ const fuera=this.sitios.filter(s=>!enPlano.has(s.id)); fuera.forEach(s=>Bloq.ids.delete(s.id)); this.sitios=this.sitios.filter(s=>enPlano.has(s.id)); if(this.actual&&!enPlano.has(this.actual)) this.actual=null; Bloq.guardar(); }
+  this.plano={casa:P.casa||'Casa',salas:P.salas.map(sa=>({id:sa.id,nombre:sa.nombre,tipo:sa.tipo,fijo:sa.fijo||[],rects:sa.rects})),puertas:P.puertas||[],ids,at:Date.now()};
+  try{ localStorage.setItem('mor_plano',JSON.stringify(this.plano)); }catch(e){} if(o.solo) Mapa.ponerManual(true);
+  this.guardar(); Diag.ap('plano',`cargado: ${P.salas.length} salas${o.borrar?' (borrados los sitios de fuera del plano)':''}`); return this.plano; };
+Mapa.ruta=function(desde,hasta){ const prev={[desde]:null}, q=[desde]; while(q.length){ const id=q.shift(); if(id===hasta) break; const s=this.sitios.find(x=>x.id===id); for(const o of (s&&s.con)||[]) if(!(o in prev)){ prev[o]=id; q.push(o); } }
+  if(!(hasta in prev)) return null; const r=[]; for(let x=hasta;x;x=prev[x]) r.unshift(this.sitios.find(s=>s.id===x)); return r; };
+/* que lo sepa al hablar */
+const _sys173=systemPrompt; systemPrompt=function(extra){ let t=_sys173(extra); try{ const P=Mapa.plano; if(P&&Modo.robot()){ const S=Mapa.sitios.filter(s=>s.plano), nom=id=>(Mapa.sitios.find(s=>s.id===id)||{}).nombre;
+      t+=`\nPLANO DE TU CASA (lo que no se mueve; los obstáculos del día los ves tú en el momento):\n`+S.map(s=>`· ${s.nombre}${(s.con||[]).length?' — da a: '+s.con.map(nom).filter(Boolean).join(', '):''}${(s.cosas||[]).length?' — tiene: '+s.cosas.join(', '):''}`).join('\n')+`\nAhora estás en: ${(Mapa.aqui()||{}).nombre||'no lo sé seguro'}. Si te preguntan dónde está una sala o cómo ir, explícalo con este plano (pasando por qué salas).`; } }catch(e){} return t; };
+/* desde Mor Control */
+const _con173=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con173(); const w=this.ws; if(!w||w._s173) return; w._s173=true;
+  w.addEventListener('message',e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='sitio'||m.accion!=='plano') return; let r;
+    try{ const P=Mapa.cargarPlano(m.plano,{solo:!!m.solo,borrar:!!m.borrar}); r=`plano cargado: ${P.salas.length} salas`; Remoto._at=0; Remoto.publicar(true); }catch(x){ r='no he podido cargar el plano: '+x.message; }
+    try{ w.send(JSON.stringify({t:'sitiook',r,quedan:Mapa.sitios.length,plano:true})); }catch(x){} }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 
 /* =====================================================================
