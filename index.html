@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v121</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v122</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v121 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v122 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9391,6 +9391,59 @@ Mapa.verificarIA=async function(por){ const a=Date.now(), g=this.ia.n(); if(!Mod
 setInterval(()=>{ try{ const a=Date.now(), quieto=a-(Mapa._movAt||0)>60000; if(Modo.robot()&&quieto&&a-Mapa.ia.ult>4*60000) Mapa.verificarIA('rato parado'); }catch(e){} },20000);
 const _camb179=Mapa.cambiar.bind(Mapa); Mapa.cambiar=function(id,por){ const antes=this.actual; _camb179(id,por); if(antes!==this.actual&&!/comprobado/.test(por||'')) setTimeout(()=>Mapa.verificarIA('acabo de llegar'),20000); };
 const _dud179=Mapa.dudar; Mapa.dudar=function(f,notas,cur){ const r=_dud179.call(this,f,notas,cur); if(r) Mapa.verificarIA('dudo'); return r; };
+
+/* =====================================================================
+   180. NO DORMIRSE: SOLO, EXPLORA
+   - En modo robot ya no se duerme por no hablarle. Solo duerme de noche
+     (de 0 a 7) si no hay nadie, o si se lo pedís.
+   - Cuando se queda solo un par de minutos y tiene ruedas, sale a
+     EXPLORAR: anda esquivando, entra en las salas que hace más que no ve
+     (nunca en las bloqueadas), al llegar a una da una vuelta mirando y
+     aprende cómo se ve, y apunta lo que ve. Va en ratos (3 min andando, 2
+     de descanso) para no gastar batería, y lo deja si:
+       · aparece alguien o le hablan (le saluda),
+       · le queda poca batería (menos del 30 %),
+       · no está en el suelo (en una mesa nunca anda solo),
+       · decís «quédate quieto» o lo apagáis en Mor Control.
+   - Sin ruedas: no se duerme; gira la cabeza mirando y apunta lo que ve.
+   ===================================================================== */
+const _sleep180=Life.sleepNow.bind(Life); Life.sleepNow=function(forzar){ if(Modo.robot()&&!forzar){ const h=new Date().getHours(); if(!(h>=0&&h<7)) { this.lastAct=performance.now(); return; } } return _sleep180(); };
+const Explorar={ on:localStorage.getItem('mor_explorar')!=='0', activo:false, desde:0, descanso:0, visto:{}, motivo:'',
+  poner(v){ this.on=!!v; localStorage.setItem('mor_explorar',v?'1':'0'); if(!v) this.parar('apagado'); try{ Remoto._at=0; Remoto.publicar(true); }catch(e){} },
+  solo(){ const a=Date.now(); return !(Faces.now||[]).length&&!(Vista.persona&&a-Vista.persona.at<20000)&&a-(ultimaPalabra||0)>120000&&!busy&&!(Live.on&&AC.currentTime<Live.next); },
+  puede(){ const a=Date.now(), h=new Date().getHours();
+    if(!this.on) return 'apagado'; if(!Modo.robot()) return 'no robot'; if(!Cuerpo.on) return 'sin ruedas'; if(Cuerpo.seguro()) return Cuerpo.seguro(); if(h<8||h>=23) return 'es de noche';
+    if((Ahorro.bat||1)<.3&&!Ahorro.carga) return 'poca batería'; const su=Sentidos.suelo; if(su&&(/mesa/i.test(su.superficie||'')||su.borde)) return 'no estoy en el suelo';
+    if(Seguidor.quien||Cuerpo.modo==='seguir'||Cuerpo.modo==='ir') return 'ocupado'; if(Mapa.ensenando||Bloq.saliendo) return 'ocupado'; return ''; },
+  parar(por){ if(this.activo){ this.activo=false; Cuerpo.mover(0,0); if(Cuerpo.modo==='paso'||Cuerpo.modo==='nav') Cuerpo.modo=null; Diag.ap('explorar','paro: '+por); try{ Remoto.publicar(true); }catch(e){} } this.motivo=por; },
+  /* la sala de al lado que hace más que no ve (no bloqueada) */
+  objetivo(){ const cur=Mapa.aqui(); if(!cur) return null; const vec=(cur.con||[]).map(id=>Mapa.sitios.find(s=>s.id===id)).filter(s=>s&&!Bloq.es(s.id)); vec.sort((a,b)=>(this.visto[a.id]||0)-(this.visto[b.id]||0)); return vec[0]||null; },
+  async vuelta(){ /* mirar alrededor en la sala: 8 pasos de giro */ for(let i=0;i<8&&this.activo;i++){ await Navegar.paso(38,-38,330); await sleep(900); try{ const S=Mapa.aqui(), f=Mapa.huella(); if(S&&f&&!(Faces.now||[]).length&&S.fps.length<24&&!S.fps.some(v=>Mapa.parecido(v,f)>.92)){ S.fps.push(f); } }catch(e){} } Mapa.guardar(); },
+  async bucle(){ if(this.activo) return; this.activo=true; this.desde=Date.now(); const dest=this.objetivo(); Diag.ap('explorar','salgo a explorar'+(dest?' (hacia '+dest.nombre+')':''));
+    try{ Remoto.publicar(true); }catch(e){} let sala=Mapa.actual, k=0;
+    try{ while(this.activo&&Date.now()-this.desde<180000){ const no=this.puede(); if(no){ this.parar(no); break; } if(!this.solo()){ this.parar('hay alguien'); break; }
+        if(Mapa.actual!==sala){ sala=Mapa.actual; const S=Mapa.aqui(); if(S){ this.visto[S.id]=Date.now(); Diag.ap('explorar','llego a '+S.nombre+': miro alrededor'); await this.vuelta(); } continue; }
+        k++; if(Cuerpo.dist<45){ await Navegar.resolver(false); continue; }
+        if(k%4===0){ const s=Math.random()<.5?-1:1; await Navegar.paso(40*s,-40*s,350+Math.random()*500); } else await Navegar.paso(42,42,1400);
+        await sleep(400); } }
+    finally{ if(this.activo){ this.activo=false; Cuerpo.mover(0,0); if(Cuerpo.modo==='paso') Cuerpo.modo=null; } this.descanso=Date.now(); try{ const S=Mapa.aqui(); if(S) this.visto[S.id]=Date.now(); Remoto.publicar(true); }catch(e){} } } };
+setInterval(()=>{ try{ if(!Modo.robot()) return; const a=Date.now();
+    if(Explorar.activo){ if(!Explorar.solo()){ Explorar.parar('hay alguien'); const n=(Faces.now||[]).find(x=>x&&x!=='desconocido'); if(n) Casa.decir(`¡Hola, ${n}! Estaba explorando.`,'feliz'); } return; }
+    if(Explorar.solo()&&!Explorar.puede()&&a-Explorar.descanso>120000&&a-(ultimaPalabra||0)>120000) Explorar.bucle();
+    /* sin ruedas: mirar alrededor con la cabeza de vez en cuando */
+    if(!Cuerpo.on&&Explorar.solo()&&Life.asleep===false&&a-(Explorar._mira||0)>90000){ Explorar._mira=a; try{ Escena.mirar&&Escena.mirar('solo'); }catch(e){} } }catch(e){} },5000);
+/* por voz */
+const _send180=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&Modo.robot()&&t.length<60){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,'').trim();
+    if(/^(mor )?(ponte a )?(explora|explorar|vete a explorar|sal a explorar)( la casa)?$/.test(n)){ logChat('u',t); Explorar.poner(true); if(Explorar.puede()) Robot.decir('Ahora no puedo: '+Explorar.puede()+'.','pensativo'); else { Robot.decir('¡Allá voy!','feliz'); ultimaPalabra=0; Explorar.descanso=0; setTimeout(()=>Explorar.bucle(),1500); } return; }
+    if(/^(mor )?(quedate quieto|no explores|deja de explorar|para de explorar|no te muevas solo)$/.test(n)){ logChat('u',t); Explorar.poner(false); Robot.decir('Vale, me quedo quieto.','neutral'); return; }
+    if(/^(mor )?(duermete|a dormir|vete a dormir)$/.test(n)){ logChat('u',t); Explorar.parar('a dormir'); Life.sleepNow(true); return; } }
+  if(t&&Explorar.activo) Explorar.parar('me hablan');
+  return _send180(text,opts); };
+/* en Mor Control */
+const _est180=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est180(); e.explorar={on:Explorar.on,activo:Explorar.activo,motivo:Explorar.activo?'':Explorar.puede()||Explorar.motivo}; e.dormido=!!Life.asleep; return e; };
+const _con180=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con180(); const w=this.ws; if(!w||w._f180) return; w._f180=true;
+  w.addEventListener('message',e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='explorar') return; Explorar.poner(!!m.on); try{ w.send(JSON.stringify({t:'explorarok',on:Explorar.on,motivo:Explorar.puede()})); }catch(x){} }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 
 /* =====================================================================
    15. DESPERTAR
