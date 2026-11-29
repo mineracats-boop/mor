@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v103</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v104</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v103 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v104 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8495,6 +8495,166 @@ const _gj163=geminiJSON; geminiJSON=async function(prompt,schema,parts=[],models
   return _gj163(prompt,schema,parts,models,timeout); };
 /* en el informe */
 setTimeout(()=>{ try{ if(Claude.key()){ const g=Claude.gasto(); Diag.ap('claude',`lista · hoy ${g.hoy.toFixed(3)} $ de ${Claude.tope()} $ · mes ${g.mes.toFixed(2)} $`); } }catch(e){} },3000);
+
+/* =====================================================================
+   164. LAS DOS CÁMARAS, LA VISTA GRANDE Y RECONOCER MEJOR CARAS Y VOCES
+   - Mor alterna solo: delante para hablar; detrás al ir marcha atrás
+     (antes de retroceder mira si hay algo y, si lo hay, no va); y si
+     lleva un rato sin ver a nadie, echa un vistazo hacia atrás.
+   - La vista de la cámara sale sola en modo robot, más grande (tócala
+     para hacerla aún más grande) y dice si mira delante o detrás.
+   - Caras: mira más a menudo cuando hay alguien, aclara la imagen si hay
+     poca luz y no dice un nombre hasta estar seguro (2 veces seguidas o
+     clarísimo). Así no confunde a un desconocido con alguien de casa.
+   - Voz: huella nueva (MFCC + tono de voz) con varias muestras por
+     persona; si se ven varias caras, solo elige entre esas.
+   ===================================================================== */
+const Camaras={ cambiando:false, desde:0, sinTrasera:false,
+  lado(){ return localStorage.getItem('mor_cam')==='environment'?'environment':'user'; },
+  atras(){ return this.lado()==='environment'; },
+  async abrir(lado){ const V={width:640,height:480};
+    try{ return await navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:{exact:lado}},V),audio:false}); }catch(e){}
+    if(lado==='environment'){ try{ const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'); const t=ds.find(d=>/back|rear|tras|environment/i.test(d.label))||(ds.length>1?ds[ds.length-1]:null);
+        if(t) return await navigator.mediaDevices.getUserMedia({video:Object.assign({deviceId:{exact:t.deviceId}},V),audio:false}); }catch(e){} return null; }
+    try{ return await navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:'user'},V),audio:false}); }catch(e){ return null; } },
+  /* cambia de cámara sin «apagar los ojos» (lo demás sigue funcionando) */
+  async poner(lado,motivo){ if(lado==='environment'&&this.sinTrasera) return false; if(Cam.on&&this.lado()===lado) return true; if(this.cambiando) return false; this.cambiando=true;
+    try{ const viejo=Cam.stream; try{ viejo&&viejo.getTracks().forEach(t=>t.stop()); }catch(e){} await sleep(150);
+      let s=await this.abrir(lado); if(!s&&lado==='environment'){ this.sinTrasera=true; Diag.ap('cámara','no hay cámara trasera'); lado='user'; s=await this.abrir('user'); }
+      if(!s){ Cam.on=false; return false; }
+      localStorage.setItem('mor_cam',lado); const v=$('video'); v.srcObject=s; await v.play().catch(()=>{}); Cam.stream=s; Cam.prev=null;
+      if(!Cam.on){ Cam.on=true; Cam.track(); } this.desde=Date.now(); try{ VerCam.enlazar(true); }catch(e){}
+      if(typeof Live!=='undefined'&&Live.on){ Live.videoLoop(); if(Live.model) Live.note(lado==='user'?'vuelves a mirar por la cámara de delante':'ahora miras por la cámara de atrás: lo que ves está DETRÁS de ti'); }
+      Diag.ap('cámara',(lado==='user'?'delante':'detrás')+(motivo?' ('+motivo+')':'')); return true; }
+    finally{ this.cambiando=false; } },
+  /* ---- marcha atrás segura ---- */
+  verif:0, bloq:null, mirando:false, noAvisar:0,
+  async comprobarDetras(){ if(this.mirando) return; this.mirando=true;
+    try{ if(!(await this.poner('environment','marcha atrás'))){ this.verif=Date.now(); this.bloq=null; return; }
+      await sleep(650); const g=Navegar.gasto(); if(g.n>=200){ this.verif=Date.now(); this.bloq=null; return; }
+      const img=Cam.snapshot(448); if(!img){ this.verif=Date.now(); this.bloq=null; return; } g.n++; localStorage.setItem('mor_nav_n',JSON.stringify(g));
+      let o=null; try{ o=await withTimeout(geminiJSON(`Foto de la cámara de ATRÁS de un robot pequeño de casa (unos 25 cm de ancho, ruedas, sube 1–2 cm como mucho). Va a ir marcha atrás unos 30–40 cm. ¿Hay algo en su camino a menos de 50 cm que le impida retroceder (pared, mueble, pata de silla, zapatos, ropa, juguete, mascota, persona, escalón o borde)? Si el suelo está despejado, hay_obstaculo=false.`,
+        {type:'OBJECT',properties:{hay_obstaculo:{type:'BOOLEAN'},que:{type:'STRING'},escalon_o_borde:{type:'BOOLEAN'}},required:['hay_obstaculo']},[{inline_data:{mime_type:'image/jpeg',data:img}}]),7000); }catch(e){}
+      this.verif=Date.now(); this.bloq=o&&(o.hay_obstaculo||o.escalon_o_borde)?(o.que||'algo'):null; this.dudoso=!o;
+      Diag.ap('detrás',this.bloq?'hay '+this.bloq+': no retrocedo':(o?'despejado':'no he podido mirarlo: retrocedo despacio')); }
+    finally{ this.mirando=false; } },
+  /* ---- vistazo hacia atrás cuando no ve a nadie ---- */
+  ultVistazo:Date.now(), enVistazo:false,
+  async vistazo(){ if(this.enVistazo||this.sinTrasera) return; this.enVistazo=true; this.ultVistazo=Date.now();
+    try{ if(!(await this.poner('environment','vistazo'))) return; const t0=Date.now(); let visto=null;
+      while(Date.now()-t0<6500){ await sleep(400); const k=(Faces.now||[]).find(n=>n&&n!=='desconocido'); const P=Vista.persona&&Vista.persona.at>t0+500;
+        if(k||P){ visto=k||'alguien'; break; } }
+      if(visto&&Cuerpo.on&&!Cuerpo.seguro()&&!Cuerpo.modo){ Diag.ap('detrás','veo a '+visto+': me doy la vuelta'); await sleep(300); Cuerpo.modo='paso'; Cuerpo.mover(45,-45,parseInt(localStorage.getItem('mor_giro180')||'1500')); await sleep(1700); }
+      else if(visto) await sleep(2500); }
+    finally{ this.enVistazo=false; await this.poner('user','fin del vistazo'); } } };
+/* que la revisión de la cámara no se líe mientras cambia */
+const _rev164=Ojos.revisar.bind(Ojos); Ojos.revisar=function(){ if(Camaras.cambiando||Camaras.mirando||Camaras.enVistazo) return; return _rev164(); };
+/* el cuerpo: antes de ir hacia atrás mira detrás; hacia delante, la cámara de delante */
+const _tick164=Cuerpo.tick; Cuerpo.tick=function(){ if(this._hold!=null&&this.hasta) this.hasta=Date.now()+this._hold; let cap=null; const env=this.enviar; this.enviar=s=>{ cap=s; };
+  try{ _tick164.call(this); } finally{ this.enviar=env; } if(cap==null) return;
+  const I=this.inv(), m=/^M,(-?\d+),(-?\d+)/.exec(cap); let l=0,r=0; if(m){ l=+m[1]*(I.izq?-1:1); r=+m[2]*(I.der?-1:1); }
+  const atras=l<0&&r<0, delante=l>0&&r>0; if(!(atras&&(Date.now()-Camaras.verif>5000||Camaras.mirando))) this._hold=null;
+  if(atras&&this.modo!=='huir'&&Modo.robot()){
+    if(Date.now()-Camaras.verif>5000||Camaras.mirando){ Camaras.comprobarDetras(); if(this.hasta&&this._hold==null) this._hold=Math.max(0,this.hasta-Date.now()); return this.enviar('S'); }   /* quieto mientras mira (sin gastar el tiempo del movimiento) */
+    if(Camaras.bloq){ const que=Camaras.bloq; this.l=this.r=0; this.hasta=0; if(this.modo==='paso'||this.modo==='nav') this.modo=null; Camaras.bloq=null; Camaras.verif=0;
+      if(Date.now()-Camaras.noAvisar>8000){ Camaras.noAvisar=Date.now(); Casa.decir(`Detrás tengo ${que}. No puedo ir hacia atrás.`,'pensativo'); } return this.enviar('S'); }
+    if(Camaras.dudoso){ const lim=x=>Math.round(Math.sign(x)*Math.min(Math.abs(x),30)); cap=`M,${lim(+m[1])},${lim(+m[2])}`; }
+    this._atrasAt=Date.now(); }
+  else if(delante&&Camaras.atras()&&!Camaras.enVistazo&&!Camaras.cambiando) Camaras.poner('user','va hacia delante');
+  return this.enviar(cap); };
+/* los pasos de esquivar obstáculos: antes de ir hacia atrás, mira */
+const _paso164=Navegar.paso.bind(Navegar); Navegar.paso=async function(l,r,ms){ if(l<0&&r<0&&Modo.robot()){ if(Date.now()-Camaras.verif>5000) await Camaras.comprobarDetras();
+    if(Camaras.bloq){ Diag.ap('detrás','hay '+Camaras.bloq+': giro sin retroceder'); Camaras.bloq=null; Camaras.verif=0; return false; } Cuerpo._atrasAt=Date.now(); } return _paso164(l,r,ms); };
+/* volver a la cámara de delante cuando deja de retroceder; vistazos hacia atrás de vez en cuando */
+setInterval(()=>{ if(!Modo.robot()||!Cam.on||document.hidden) return;
+  if(Camaras.atras()&&!Camaras.enVistazo&&!Camaras.mirando&&!Camaras.cambiando&&Date.now()-(Cuerpo._atrasAt||0)>2500&&Date.now()-Camaras.desde>3000&&!Camaras._manual) return void Camaras.poner('user','ya no va hacia atrás');
+  if(Camaras._manual&&Date.now()-Camaras._manual>20000){ Camaras._manual=0; return; }
+  if(Camaras.atras()||Camaras.enVistazo||Camaras.sinTrasera||Vida.quieto) return;
+  const nadie=!(Faces.now||[]).length&&!(Vista.persona&&Date.now()-Vista.persona.at<60000), calla=Date.now()-(ultimaPalabra||0)>60000&&!hablando()&&!(Live.on&&AC.currentTime<Live.next);
+  const cada=Cuerpo.on?90000:180000, quieto=!(Cuerpo.l||Cuerpo.r||Cuerpo.modo);
+  if(nadie&&calla&&quieto&&!busy&&Date.now()-Camaras.ultVistazo>cada) Camaras.vistazo(); },1500);
+/* «mira detrás», «qué hay detrás de ti», «usa la cámara de delante» */
+const _send164=send; send=async function(text,opts={}){ const t=String(text||''); if(Modo.robot()&&t&&!(opts&&opts.event)&&t.length<80){ const n=Vida.norm(t);
+    if(/\b(mira (para |hacia )?(atras|detras)|que (hay|tienes) (detras|atras)( de ti)?|camara (de )?(atras|trasera))\b/.test(n)){ Camaras._manual=Date.now(); await Camaras.poner('environment','me lo piden'); await sleep(700); if(Live.on&&Live.model) return _send164(t,opts); return _send164(t+' (estás mirando por la cámara de atrás)',opts); }
+    if(/\b(mira (para |hacia )?delante|camara (de )?(delante|delantera))\b/.test(n)){ Camaras._manual=0; await Camaras.poner('user','me lo piden'); return _send164(t,opts); }
+    if(/\b(camara|lo que ves) (mas )?(grande|en grande)\b/.test(n)){ logChat('u',t); VerCam.tam('grande'); return; }
+    if(/\b(camara|lo que ves) (mas )?(pequen[ao]|chic[ao])\b/.test(n)){ logChat('u',t); VerCam.tam('normal'); return; } }
+  return _send164(text,opts); };
+
+/* ---- la vista de la cámara: sola, más grande, delante/detrás ---- */
+if(!localStorage.getItem('mor_v104vc')){ localStorage.setItem('mor_v104vc','1'); localStorage.setItem('mor_vercam','1'); document.body.classList.add('verCam'); }
+(()=>{ const st=document.createElement('style'); st.textContent=`#morVe{width:min(64vw,380px)!important;bottom:10px!important;transition:width .25s}
+  body.verCamG #morVe{width:min(94vw,620px)!important}
+  body.camAtras #morVe video{transform:none!important} body.camAtras #morVe{border-color:rgba(255,190,90,.8)!important}
+  #morVe .lado{position:absolute;top:6px;left:6px;font-size:12px;padding:2px 8px;border-radius:10px;background:rgba(5,15,30,.75);color:#cfefff;z-index:2;pointer-events:none}`; document.head.appendChild(st);
+  const d=$('morVe'); if(d){ d.insertAdjacentHTML('afterbegin','<div class="lado">👁 delante</div>'); d.style.pointerEvents='auto';
+    d.addEventListener('click',e=>{ e.stopPropagation(); VerCam.tam(document.body.classList.contains('verCamG')?'normal':'grande'); }); } })();
+VerCam.tam=function(t){ localStorage.setItem('mor_vercam_tam',t); document.body.classList.toggle('verCamG',t==='grande'); if(!this.on()) this.poner(true); };
+document.body.classList.toggle('verCamG',localStorage.getItem('mor_vercam_tam')==='grande');
+const _enl164=VerCam.enlazar.bind(VerCam); VerCam.enlazar=function(forzar){ if(forzar){ const vid=document.querySelector('#morVe video'); if(vid) vid.srcObject=null; } return _enl164(); };
+const _pinta164=VerCam.pinta.bind(VerCam); VerCam.pinta=function(){ const atr=Camaras.atras(); document.body.classList.toggle('camAtras',atr); const l=document.querySelector('#morVe .lado'); if(l) l.textContent=atr?'👁 detrás':'👁 delante'; return _pinta164(); };
+
+/* ---- caras: más a menudo, con luz arreglada y sin decir un nombre hasta estar seguro ---- */
+const _desc164=Faces.describe.bind(Faces); Faces.describe=async function(src){
+  try{ if(src&&src.tagName==='VIDEO'&&src.videoWidth){ const c=this._lc||(this._lc=document.createElement('canvas')), s=this._ls||(this._ls=document.createElement('canvas'));
+      s.width=32; s.height=24; const sx=s.getContext('2d',{willReadFrequently:true}); sx.drawImage(src,0,0,32,24); const d=sx.getImageData(0,0,32,24).data; let b=0; for(let i=0;i<d.length;i+=4) b+=(d[i]+d[i+1]+d[i+2])/3; b/=d.length/4;
+      if(b<85){ c.width=src.videoWidth; c.height=src.videoHeight; const x=c.getContext('2d'); x.filter=`brightness(${Math.min(2.4,115/Math.max(20,b)).toFixed(2)}) contrast(1.15)`; x.drawImage(src,0,0); x.filter='none'; this.oscuro=b; return await _desc164(c); } this.oscuro=0; } }catch(e){}
+  return _desc164(src); };
+Faces.tracks=[];
+Faces.tick=async function(){
+  if(!Cam.on||this.state!=='ready'||(!this.people.length&&!Modo.robot())||this.busyDet||document.hidden||Camaras.cambiando) return;
+  const ahora=Date.now(), alguien=Vista.persona&&ahora-Vista.persona.at<3000, dudas=this.tracks.some(t=>t.pend&&ahora-t.at<8000);
+  const cada=(alguien||dudas||Camaras.enVistazo)?(MOVIL?1800:1200):((typeof Ahorro!=='undefined'&&Ahorro.tranquilo())?10000:(MOVIL?5000:3000));
+  if(ahora-this.last<cada) return; this.last=ahora; this.busyDet=true;
+  try{ const r0=await this.describe($('video')), vw=$('video').videoWidth||640, names=[], cajas=[], usados=new Set();
+    for(const f of (r0||[])){ const x=(f.detection.box.x+f.detection.box.width/2)/vw, q=this.calidad?this.calidad(f):{ok:true};
+      let tr=null, bd=.14; for(const t of this.tracks){ if(usados.has(t)||ahora-t.at>8000) continue; const dd=Math.abs(t.x-x); if(dd<bd){ bd=dd; tr=t; } }
+      if(!tr){ tr={x,hist:[],n:null,at:ahora}; this.tracks.push(tr); } usados.add(tr); tr.x=x; tr.at=ahora;
+      if(!q.ok){ if(tr.n){ names.push(tr.n); cajas.push({n:tr.n,x,at:ahora}); } continue; }
+      let p=this.match(f.descriptor); if(typeof Geo!=='undefined') p=Geo.decidir(f,x,p); const c=p?p.name:'desconocido', claro=p&&p._seguro&&ahora-p._seguro<1500;
+      tr.hist=[...tr.hist,c].slice(-4); const dos=tr.hist.length>=2&&tr.hist.slice(-2).every(h=>h===c), tres=tr.hist.slice(-3).filter(h=>h===c).length>=2&&tr.hist.length>=3;
+      if(claro||dos||(tres&&c!=='desconocido')) tr.n=c; tr.pend=tr.n!==c;
+      if(tr.n){ names.push(tr.n); cajas.push({n:tr.n,x,at:ahora}); } }
+    this.tracks=this.tracks.filter(t=>ahora-t.at<15000); this.now=names; this.cajas=cajas;
+    for(const n of names){ if(n==='desconocido') continue; const p=this.people.find(x=>x.name===n);
+      if(!this.seen[n]||ahora-this.seen[n]>15*60000){ const first=!this.seen[n]; this.seen[n]=ahora;
+        if(Live.on) Live.note(`ahora mismo ves por la cámara${Camaras.atras()?' de ATRÁS (está detrás de ti)':''} a ${n}${p&&p.rel?' ('+p.rel+')':''}`);
+        else if(!busy&&first) send(null,{event:`VES POR LA CÁMARA A ${n.toUpperCase()}${p&&p.rel?' ('+p.rel+')':''}. Salúdale por su nombre, con cariño y breve.`,image:null}); } else this.seen[n]=ahora; }
+  }catch(e){} this.busyDet=false; };
+
+/* ---- huella de voz nueva: MFCC (media y variación) + tono ---- */
+const Voz2={ fb:null, sr:0, N:0, tb:null,
+  banco(sr,N){ if(this.fb&&this.sr===sr&&this.N===N) return this.fb; const M=24, mel=f=>2595*Math.log10(1+f/700), inv=m=>700*(Math.pow(10,m/2595)-1), lo=mel(100), hi=mel(4200);
+    const pts=[...Array(M+2)].map((_,i)=>inv(lo+(hi-lo)*i/(M+1))), bin=f=>f*2*N/sr; this.fb=[];
+    for(let m=1;m<=M;m++){ const a=bin(pts[m-1]), c=bin(pts[m]), b=bin(pts[m+1]), w=[]; for(let k=Math.floor(a);k<=Math.ceil(b)&&k<N;k++){ const v=k<c?(k-a)/(c-a):(b-k)/(b-c); if(v>0) w.push([k,v]); } this.fb.push(w); }
+    this.sr=sr; this.N=N; return this.fb; },
+  mfcc(db,sr){ const N=db.length, fb=this.banco(sr,N), M=fb.length, e=new Array(M); let tot=0;
+    for(let m=0;m<M;m++){ let s=0; for(const [k,v] of fb[m]) s+=v*Math.pow(10,db[k]/10); e[m]=Math.log(s+1e-12); tot+=s; }
+    const c=[]; for(let i=1;i<=12;i++){ let s=0; for(let m=0;m<M;m++) s+=e[m]*Math.cos(Math.PI*i*(m+.5)/M); c.push(s); } return {c,db:10*Math.log10(tot+1e-12)}; },
+  tono(an,sr){ const L=an.fftSize; if(!this.tb||this.tb.length!==L) this.tb=new Float32Array(L); an.getFloatTimeDomainData(this.tb); const b=this.tb; let e=0; for(let i=0;i<L;i++) e+=b[i]*b[i]; if(e<1e-4) return 0;
+    const mn=Math.floor(sr/400), mx=Math.min(L-200,Math.floor(sr/75)); let best=0, bl=0; for(let lag=mn;lag<=mx;lag+=2){ let s=0; for(let i=0;i+lag<L;i+=2) s+=b[i]*b[i+lag]; s/=e*(L-lag)/L/2; if(s>best){ best=s; bl=lag; } }
+    return best>.45&&bl?sr/bl:0; },
+  vector(h){ return [...h.m,...h.s.map(x=>x*.7),h.f0?Math.log(h.f0)*6:0]; },
+  dist(a,b,sd){ let s=0; for(let i=0;i<a.length;i++){ const z=(a[i]-b[i])/(sd[i]||1); s+=z*z; } return Math.sqrt(s/a.length); },
+  sd(){ const V=[]; for(const p of Faces.people) for(const h of p.voces2||[]) V.push(this.vector(h)); if(V.length<4) return null; const D=V[0].length, mu=new Array(D).fill(0), sd=new Array(D).fill(0);
+    V.forEach(v=>v.forEach((x,i)=>mu[i]+=x/V.length)); V.forEach(v=>v.forEach((x,i)=>sd[i]+=(x-mu[i])**2/V.length)); return sd.map(x=>Math.sqrt(x)||1); } };
+Vida.oirVoz=function(){ const V=this.voz; if(!V.ok||Voice.playing||Voice.cur) return; if(typeof Live!=='undefined'&&Live.on&&AC.currentTime<Live.next+.25) return;
+  V.an.getFloatFrequencyData(V.buf); const sr=V.ctx.sampleRate, r=Voz2.mfcc(V.buf,sr); if(r.db<-52) return;
+  if(!V.s1){ V.s1=new Array(12).fill(0); V.s2=new Array(12).fill(0); V.f0=[]; V.n2=0; }
+  for(let i=0;i<12;i++){ V.s1[i]+=r.c[i]; V.s2[i]+=r.c[i]*r.c[i]; } V.n2++; if(V.n2%2===0){ const f=Voz2.tono(V.an,sr); if(f) V.f0.push(f); }
+  V.n=(V.n||0)+1; V.ultimo=Date.now(); };
+Vida.tomarHuellaVoz=function(){ const V=this.voz; const n=V.n2||0; if(n<20){ V.s1=null; V.n2=0; V.n=0; return null; }
+  const m=V.s1.map(x=>x/n), s=V.s2.map((x,i)=>Math.sqrt(Math.max(0,x/n-m[i]*m[i]))), f=(V.f0||[]).slice().sort((a,b)=>a-b), f0=f.length>=5?f[f.length>>1]:0;
+  V.s1=null; V.n2=0; V.n=0; const rd=x=>Math.round(x*1000)/1000; return {m:m.map(rd),s:s.map(rd),f0:Math.round(f0),n}; };
+Vida.quienHabla=function(){ const caras=[...new Set((Faces.now||[]).filter(n=>n&&n!=='desconocido'))]; const h=this.tomarHuellaVoz();
+  if(caras.length===1){ if(h&&h.n>=30){ const p=Faces.people.find(x=>x.name===caras[0]); if(p){ p.voces2=(p.voces2||[]).concat([h]).slice(-20); DB.put('people',p); } } return caras[0]; }
+  if(!h) return null; const cand=Faces.people.filter(p=>(p.voces2||[]).length>=2&&(caras.length<2||caras.includes(p.name))); if(!cand.length) return null;
+  const sd=Voz2.sd()||new Array(25).fill(1), v=Voz2.vector(h);
+  const sc=cand.map(p=>{ const ds=p.voces2.map(x=>Voz2.dist(v,Voz2.vector(x),sd)).sort((a,b)=>a-b); const k=Math.min(3,ds.length);
+    /* lo que suele variar su propia voz */ const V=p.voces2.map(x=>Voz2.vector(x)); let intra=0,c=0; for(let i=0;i<V.length;i++) for(let j=i+1;j<V.length;j++){ intra+=Voz2.dist(V[i],V[j],sd); c++; }
+    return {p,d:ds.slice(0,k).reduce((a,b)=>a+b,0)/k,intra:c?intra/c:1}; }).sort((a,b)=>a.d-b.d);
+  const [b,s2]=sc; const ok=b.d<=b.intra*1.35&&(!s2||s2.d-b.d>Math.max(.08,b.d*.12)); Diag.ap('voz',`${b.p.name} ${b.d.toFixed(2)} (suele ${b.intra.toFixed(2)})${s2?' · '+s2.p.name+' '+s2.d.toFixed(2):''}${ok?'':' → no seguro'}`);
+  return ok?b.p.name:null; };
 
 /* =====================================================================
    15. DESPERTAR
