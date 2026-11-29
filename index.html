@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v124</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v125</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v124 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v125 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9494,6 +9494,53 @@ const _desc182=Faces.describe.bind(Faces); Faces.describe=async function(src){ c
       out.push({descriptor:f.descriptor,detection:{box:{x:sx+b.x*k,y:sy+b.y*k,width:b.width*k,height:b.height*k},score:f.detection.score,imageWidth:W,imageHeight:H},landmarks:{positions:pos,getLeftEye:()=>pos.slice(36,42),getRightEye:()=>pos.slice(42,48),getNose:()=>pos.slice(27,36),getMouth:()=>pos.slice(48,68)},expressions:f.expressions,zoom:true}); }
     if(out.length&&Date.now()-(this._mlog||0)>20000){ this._mlog=Date.now(); Diag.ap('caras','caras encontradas con el segundo detector: '+out.length); }
     return out.length?out:r; }catch(e){ return r; } };
+
+/* =====================================================================
+   183. SABER EN QUÉ SALA ESTÁ: COMPROBACIÓN QUE NO SE INVENTA (v125)
+   - La comprobación con fotos va SOLO a cerebros que ven imágenes (Gemini;
+     si falla, Claude). Antes, si Gemini no contestaba, podía contestar un
+     cerebro que no ve la foto y se inventaba la sala.
+   - Se hace también mientras le llevan en brazos o anda (cada 40 s), al
+     arrancar y cada 45 s si no sabe dónde está. Antes solo estando quieto.
+   - Todo queda en el informe (sala, seguridad, errores).
+   - Mor Control: botón «📍 ¿Dónde estás?» que lo comprueba al momento.
+   ===================================================================== */
+Mapa.verFoto=async function(prompt,schema,parts){ let ult='';
+  for(const m of MODELOS_MEMORIA.concat(MODELOS_LISTOS)){ if(agotado(m)) continue; const ac=new AbortController(), to=setTimeout(()=>ac.abort(),20000);
+    try{ const r=await fetch(API+m+':generateContent',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},body:JSON.stringify({contents:[{role:'user',parts:[...parts,{text:prompt}]}],generationConfig:{temperature:.1,responseMimeType:'application/json',responseSchema:schema}})});
+      clearTimeout(to); if(!r.ok){ ult=m+' '+r.status; if(r.status===429){ try{ marcarAgotado(m,(await r.json()).error.message); }catch(x){} } continue; }
+      const j=await r.json(), t=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join(''); if(t) return Object.assign(JSON.parse(t),{_por:m}); ult=m+' vacío'; }
+    catch(e){ clearTimeout(to); ult=m+' '+e.name; } }
+  if(Claude.listo()){ const C=[]; for(const p of parts){ if(p.text) C.push({type:'text',text:p.text}); else if(p.inline_data) C.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:p.inline_data.data}}); } C.push({type:'text',text:prompt});
+    const t=await Claude.pedir({model:Claude.MOD.rapido,max:300,timeout:30000,system:'Responde SOLO con JSON válido con este esquema: '+JSON.stringify(schema),mensajes:[{role:'user',content:C}]}); return Object.assign(JSON.parse(t.replace(/^[^{]*/,'').replace(/[^}]*$/,'')),{_por:'claude'}); }
+  throw new Error('ningún cerebro con vista contesta ('+ult+')'); };
+Mapa.verificarIA=async function(por,forzar){ const a=Date.now(), g=this.ia.n(); if(!Modo.robot()) return null; if(!Cam.on) return {error:'la cámara está apagada'}; if(Camaras.atras()||this.ensenando) return null;
+  if(!forzar&&(g.n>=200||a-this.ia.ult<30000)) return null; const S=this.sitios; if(S.length<2) return {error:'conozco menos de 2 sitios'};
+  this.ia.ult=a; g.n++; localStorage.setItem('mor_sitio_ia',JSON.stringify(g)); const img=Cam.snapshot(512); if(!img) return {error:'no tengo imagen'};
+  const lista=S.map(s=>`- ${s.nombre}${(s.cosas||[]).length?': '+s.cosas.join(', '):''}${(s.con||[]).length?' (da a: '+s.con.map(id=>(S.find(x=>x.id===id)||{}).nombre).filter(Boolean).join(', ')+')':''}`).join('\n');
+  const refs=[]; for(const x of S){ if(x.foto&&refs.length<24){ refs.push({text:'Foto de referencia de «'+x.nombre+'»:'}); refs.push({inline_data:{mime_type:'image/jpeg',data:x.foto.split(',')[1]}}); } }
+  let o; try{ o=await this.verFoto(`La ÚLTIMA imagen es lo que ve AHORA la cámara de un robot de casa (a la altura del suelo, de una mesa o en la mano de alguien). ${refs.length?'Las anteriores son fotos de referencia de cada sala. ':''}¿En qué sala está la CÁMARA ahora? Compara paredes, muebles fijos, ventanas, suelo y puertas (no la gente ni las cosas sueltas). Ojo: puede estar mirando por una puerta hacia otra sala; lo que cuenta es dónde está ella. Si de verdad no se puede saber (todo negro, solo se ve una cara de cerca…), pon seguro 0. Salas:\n${lista}\nResponde con el nombre exacto de una sala de la lista.`,
+      {type:'OBJECT',properties:{sala:{type:'STRING'},seguro:{type:'NUMBER'},porque:{type:'STRING'}},required:['sala','seguro']},[...refs,{text:'AHORA:'},{inline_data:{mime_type:'image/jpeg',data:img}}]); }
+  catch(e){ Diag.ap('sitio-ia','error: '+e.message); return {error:e.message}; }
+  const k=x=>Vida.norm(x||''); const s=o&&(S.find(x=>k(x.nombre)===k(o.sala))||S.find(x=>k(x.nombre).includes(k(o.sala))||k(o.sala).includes(k(x.nombre))));
+  const seg=Math.max(0,Math.min(1,+o.seguro||0)); Diag.ap('sitio-ia',`${s?s.nombre:'?('+o.sala+')'} ${Math.round(seg*100)}% [${o._por}]${por?' · '+por:''}${o.porque?' · '+String(o.porque).slice(0,80):''}`);
+  if(!s) return {sala:o.sala,seguro:seg,nada:true}; const cur=this.aqui(), umbral=cur?.7:.55; if(seg<umbral) return {sala:s.nombre,seguro:seg,cambio:false};
+  if(cur&&cur.id===s.id){ this.ia.conf=null; if(!(Faces.now||[]).length&&s.fps.length<24&&Math.random()<.3){ const f=this.huella(); if(f) s.fps.push(f); this.guardar(); } return {sala:s.nombre,seguro:seg,cambio:false}; }
+  const vecino=cur&&(cur.con||[]).includes(s.id);
+  if(vecino||!cur||this.ia.conf===s.id||seg>=.9){ this.ia.conf=null; this.cambiar(s.id,'lo he comprobado mirando'); this._fijo=Date.now(); const f=this.huella(); if(f&&!(Faces.now||[]).length) s.fps=[...s.fps,f].slice(-24); this.guardar(); try{ Remoto.publicar(true); }catch(e){} return {sala:s.nombre,seguro:seg,cambio:true}; }
+  this.ia.conf=s.id; this.ia.ult=a-25000; return {sala:s.nombre,seguro:seg,cambio:false,confirmar:true}; };
+/* cuándo comprobar */
+setInterval(()=>{ try{ if(!Modo.robot()) return; const a=Date.now(), seMueve=a-(Mapa._movAt||0)<60000, nose=!Mapa.aqui(), desde=a-Mapa.ia.ult;
+    if((nose&&desde>45000)||(seMueve&&desde>40000)||desde>2*60000) Mapa.verificarIA(nose?'no sé dónde estoy':seMueve?'me muevo':'rato parado'); }catch(e){} },10000);
+setTimeout(()=>{ try{ Mapa.ia.ult=0; Mapa.verificarIA('al arrancar'); }catch(e){} },12000);
+/* Mor Control: «¿dónde estás?» */
+const _con183=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con183(); const w=this.ws; if(!w||w._f183) return; w._f183=true;
+  w.addEventListener('message',async e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='sitio'||m.accion!=='donde') return;
+    const r=await Mapa.verificarIA('me lo preguntan desde Mor Control',true); let t;
+    if(!r) t='ahora no puedo mirar (estoy cambiando de cámara o aprendiendo un sitio)'; else if(r.error) t='no he podido: '+r.error; else if(r.nada) t=`no sé decirlo (me parece «${r.sala}», que no está en el plano)`;
+    else t=`${r.seguro>=.55?'creo que estoy en':'no estoy seguro; puede que en'} ${r.sala} (${Math.round(r.seguro*100)} %)${r.cambio?' — lo he corregido':r.confirmar?' — lo confirmo en unos segundos':''}`;
+    Remoto._at=0; await Remoto.publicar(true); try{ w.send(JSON.stringify({t:'sitiook',r:t,quedan:Mapa.sitios.length,donde:true})); }catch(x){} }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 
 /* =====================================================================
    15. DESPERTAR
