@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v106</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v107</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v106 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v107 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8842,6 +8842,34 @@ if(MorNube.ws) { const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.clo
 /* /dondemor y «¿dónde está Mor?» abren Mor Control */
 Remoto.panel=function(){ const u=Mirador.url(); const k=chatCard(`<div class="ctit">Mor Control</div><small>El control de Mor está en una app aparte: dónde está, su cámara, sitios bloqueados y mensajes. Entra con el código de la familia (<code>${esc(Mas.codigo()||'/familia')}</code>) y la contraseña de sincronizar.</small><div class="row" style="margin-top:8px"><a class="tbtn on" href="${u}" target="_blank" rel="noopener">Abrir Mor Control</a></div>`); try{ window.open(u,'_blank','noopener'); }catch(e){} };
 CMDS.forEach(c=>{ if(c[0]==='/dondemor') c[1]='Abrir Mor Control (app aparte): dónde está Mor, su cámara, sitios bloqueados y mensajes'; });
+
+/* =====================================================================
+   167. MÁS DATOS PARA MOR CONTROL Y CONEXIÓN COMPROBADA
+   - El estado lleva también: versión, mapa (sitios y por dónde se pasa de
+     uno a otro), mapas que conoce, últimos sitios por los que ha pasado y
+     la ubicación (GPS) si ya tiene permiso de ubicación.
+   - Contesta a Mor Control «estoy conectado» al momento (así la app sabe si
+     la cámara puede funcionar) y avisa si le falta la contraseña de
+     sincronizar (sin ella Mor Control no puede verle).
+   ===================================================================== */
+const MOR_VER=(document.body.innerHTML.match(/Versión: (v\d+)/)||[])[1]||'';
+Mapa.hist=(()=>{ try{ return JSON.parse(localStorage.getItem('mor_hist_sitios')||'[]'); }catch(e){ return []; } })();
+const _camb167=Mapa.cambiar.bind(Mapa); Mapa.cambiar=function(id,por){ const antes=this.actual; _camb167(id,por); if(antes!==this.actual){ const s=this.aqui(); this.hist.push({id,nombre:s?s.nombre:'?',at:Date.now()}); this.hist=this.hist.slice(-15); try{ localStorage.setItem('mor_hist_sitios',JSON.stringify(this.hist)); }catch(e){} try{ Remoto.publicar(true); }catch(e){} } };
+const GPS={ ult:null, async tomar(){ try{ if(Fuera.ult&&Date.now()-Fuera.ult.t<120000){ this.ult={lat:Fuera.ult.lat,lon:Fuera.ult.lon,acc:Fuera.ult.acc,at:Fuera.ult.t}; return; }
+    if(!navigator.geolocation||!navigator.permissions) return; const p=await navigator.permissions.query({name:'geolocation'}); if(p.state!=='granted') return;   /* sin preguntar: solo si ya tiene permiso */
+    navigator.geolocation.getCurrentPosition(q=>{ this.ult={lat:+q.coords.latitude.toFixed(5),lon:+q.coords.longitude.toFixed(5),acc:Math.round(q.coords.accuracy),at:Date.now()}; },()=>{},{enableHighAccuracy:false,maximumAge:600000,timeout:20000}); }catch(e){} } };
+setInterval(()=>{ if(Modo.robot()) GPS.tomar(); },10*60000); setTimeout(()=>{ if(Modo.robot()) GPS.tomar(); },8000);
+const _est167=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est167(); const S=Mapa.sitios;
+  e.v=MOR_VER; e.sitios.forEach(s=>{ const x=S.find(y=>y.id===s.id); s.con=(x&&x.con||[]).filter(o=>S.some(y=>y.id===o)); });
+  try{ e.mapa=Mas.mapas.lista[Mas.mapas.actual].nombre; e.mapas=Object.values(Mas.mapas.lista).map(m=>m.nombre); }catch(x){}
+  e.hist=(Mapa.hist||[]).slice(-8); if(GPS.ult) e.gps=GPS.ult; e.vivo=!!(MorNube.ws&&MorNube.ws.readyState===1); return e; };
+/* «estoy aquí» para Mor Control */
+const _con167=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con167(); const w=this.ws; if(!w||w._vivo) return; w._vivo=true; const yo=()=>{ try{ if(Modo.robot()) w.send(JSON.stringify({t:'vivo',v:MOR_VER,at:Date.now()})); }catch(x){} };
+  w.addEventListener('open',yo); if(w.readyState===1) yo(); w.addEventListener('message',e=>{ if(e.data==='pong') return; try{ const m=JSON.parse(e.data); if(m.t==='hola') yo(); }catch(x){} }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+/* si le falta la contraseña de sincronizar, Mor Control no puede verle: avisar una vez */
+setTimeout(()=>{ if(Modo.robot()&&Mas.codigo()&&!localStorage.getItem('mor_synckey')&&!localStorage.getItem('mor_aviso_sync')){ localStorage.setItem('mor_aviso_sync','1'); Diag.ap('nube','falta la contraseña de sincronizar: Mor Control no podrá ver a Mor');
+    toast('Para usar Mor Control, pon en este móvil la contraseña de sincronizar: escribe /familia (la misma que en los demás aparatos).',12000); } },15000);
 
 /* =====================================================================
    15. DESPERTAR
