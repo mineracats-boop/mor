@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v111</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v112</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v111 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v112 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8680,7 +8680,7 @@ Mapa.cambiar=function(id,por){ const antes=this.actual; if(antes===id) return; t
 Mapa.tick=async function(){ if(!Modo.robot()||!Cam.on||document.hidden||busy||Robot.linterna||this.ocupado) return; try{ if(Fuera.esExterior()) return; }catch(e){}
   if(Camaras.atras()||Camaras.cambiando) return; const conGente=(Faces.now||[]).length>0;
   const ahora=Date.now(), seMueve=ahora-this._movAt<90000; if(ahora-this._ult<(seMueve?3500:20000)) return; this._ult=ahora;
-  const f=this.huella(); if(!f||f.luz<.12) return;
+  const f=this.huella(); if(!f||f.luz<.03) return;
   const cur=this.aqui(), pc=cur?this.nota(cur,f):0; let best=null,pb=0;
   for(const s of this.sitios){ const p=this.nota(s,f); if(p>pb){ pb=p; best=s; } }
   const movido=this._movAt>this._fijo;
@@ -8695,6 +8695,7 @@ Mapa.tick=async function(){ if(!Modo.robot()||!Cam.on||document.hidden||busy||Ro
   if(pb<.8){ const o=this.mejor(f); if(o.s&&o.p>.86&&!this.sitios.includes(o.s)) return; }   /* era otro mapa: ya ha cambiado */
   if((cur&&pc>Mapa.NUEVO)||pb>Mapa.NUEVO) return;   /* duda: mejor no inventar sitios */
   if(conGente) return;   /* con gente delante no se inventan sitios nuevos */
+  if(Mapa.manual()){ if(++this.novedad>=3&&this.actual){ this.novedad=0; this.actual=null; this._entroAt=Date.now(); this.guardar(); Diag.ap('sitio','no sé dónde estoy: es un sitio que no me has enseñado'); } return; }   /* solo los sitios que crea la familia */
   if(++this.novedad<3) return; this.novedad=0; this.ocupado=true;
   try{ const img=this.foto(), n=await this.nombrar(img), id='s'+ahora.toString(36);
     const S={id,tipo:n.tipo,nombre:n.nombre,foto:img,fps:[f],con:[],at:ahora,visto:ahora}; this.sitios.push(S); this.cambiar(id,'sitio nuevo'); this._fijo=ahora; Aprende.sitioNuevo(S); }
@@ -8979,6 +8980,95 @@ const _con170=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con1
     else if(m.accion==='borrarTodo'){ Mapa.borrarTodo(); r='todos borrados'; }
     if(r){ Remoto._at=0; Remoto.publicar(true); try{ w.send(JSON.stringify({t:'sitiook',r,quedan:Mapa.sitios.length})); }catch(x){} } }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+
+/* =====================================================================
+   171. SITIOS QUE CREAS TÚ, SITIOS A OSCURAS Y CARAS TAPADAS O CORTADAS
+   - Tú creas los sitios: «aprende esta habitación como el salón» (con
+     ruedas da una vuelta mirando; sin ruedas, gíralo despacio). «Esto es
+     la cocina» también corrige si Mor creía estar en otro sitio.
+     Modo «solo los sitios que yo te enseñe»: Mor no se inventa ninguno.
+     Todo esto también desde Mor Control (crear, añadir vistas, mapas).
+   - Con poca luz aclara la imagen antes de compararla y se fija sobre todo
+     en la forma de la habitación (no en el color), y casi a oscuras
+     también lo intenta. Si apagáis la luz sin moverle, aprende cómo se ve
+     a oscuras.
+   - Caras: si la cabeza sale cortada por el borde o te tapas un poco con la
+     mano, sigue reconociéndote (si te acababa de ver o si se parece mucho)
+     y aprende esas caras «difíciles» para la próxima vez.
+   ===================================================================== */
+Mapa.manual=()=>localStorage.getItem('mor_mapa_manual')==='1';
+Mapa.ponerManual=function(v){ localStorage.setItem('mor_mapa_manual',v?'1':'0'); try{ Remoto.publicar(true); }catch(e){} };
+/* --- poca luz: aclarar antes de sacar la huella de la imagen --- */
+Vista._cvL=null;
+Vista.huellaDe=function(src){ if(this.estado!=='listo'||!this.emb) return null; try{ let t=performance.now(); if(t<=this.ts) t=this.ts+1; this.ts=t; const r=this.emb.embedForVideo(src,t); const e=r.embeddings[0]; return e.quantizedEmbedding?btoa(String.fromCharCode(...Uint8Array.from(e.quantizedEmbedding,v=>v&255))):null; }catch(e){ return null; } };
+const _hu171=Mapa.huella.bind(Mapa); Mapa.huella=function(){ const f=_hu171(); if(!f) return f;
+  if(f.luz<.35){ try{ const v=$('video'), c=Vista._cvL||(Vista._cvL=document.createElement('canvas')); c.width=256; c.height=192; const x=c.getContext('2d'); x.filter=`brightness(${Math.min(5,.45/Math.max(.02,f.luz)).toFixed(2)}) contrast(1.2)`; x.drawImage(v,0,0,256,192); x.filter='none';
+      const e=Vista.huellaDe(c); if(e){ f.e=e; f.oscuro=true; } }catch(e){} }
+  return f; };
+const _pa171=Mapa.parecido.bind(Mapa); Mapa.parecido=function(a,b){ if(a.e&&b.e&&(a.luz<.3||b.luz<.3)){ const c=Vista.parecido(a.e,b.e); return Math.max(0,(c-.3)/.7); }   /* a oscuras: solo la forma, no los colores */
+  return _pa171(a,b); };
+/* --- crear o enseñar un sitio --- */
+Mapa.ensenando=false;
+Mapa.crearAqui=async function(nombre,opts={}){ if(this.ensenando) return null; if(!Cam.on||Camaras.atras()) { try{ await Camaras.poner('user','enseñar sitio'); }catch(e){} }
+  nombre=String(nombre||'').trim().replace(/[.!?]+$/,''); if(!nombre) return null; this.ensenando=true; const vistas=[];
+  try{ const ruedas=Cuerpo.on&&!Cuerpo.seguro(), n=ruedas?12:10;
+    if(!opts.callado) Robot.decir(ruedas?`Vale, miro ${nombre} dando una vuelta.`:`Vale. Gírame despacio para que vea bien ${nombre}.`,'curioso');
+    await sleep(ruedas?600:1800);
+    for(let i=0;i<n;i++){ const f=this.huella(); if(f&&f.luz>=.03&&!vistas.some(v=>this.parecido(v,f)>.93)) vistas.push(f);
+      if(ruedas){ Cuerpo.modo='paso'; Cuerpo.mover(40,-40,260); await sleep(700); } else await sleep(800); }
+    if(ruedas){ Cuerpo.mover(0,0); Cuerpo.modo=null; }
+    if(!vistas.length){ if(!opts.callado) Robot.decir('No he podido ver nada. ¿Me enciendes la cámara o la luz?','pensativo'); return null; }
+    const k=x=>Vida.norm(x).replace(/^(el|la|los|las|mi|nuestro|nuestra)\s+/,''), ya=this.sitios.find(s=>k(s.nombre)===k(nombre)), antes=this.actual;
+    let S;
+    if(ya){ S=ya; S.fps=[...S.fps,...vistas].slice(-24); S.fijo=true; if(antes!==S.id) this.cambiar(S.id,'me lo has enseñado'); }
+    else { const tipo=(nombre.match(/sal[oó]n|cocina|comedor|dormitorio|habitaci[oó]n|cuarto|ba[ñn]o|aseo|pasillo|entrada|recibidor|despacho|terraza|jard[ií]n|garaje/i)||[''])[0].toLowerCase().replace('habitación','dormitorio').replace('cuarto','dormitorio').replace('aseo','baño');
+      S={id:'s'+Date.now().toString(36),tipo:tipo||'otro',nombre,fijo:true,foto:this.foto(),fps:vistas,con:[],at:Date.now(),visto:Date.now()}; this.sitios.push(S); this.cambiar(S.id,'creado por ti'); }
+    this._fijo=Date.now(); this.novedad=0; this.guardar(); try{ Remoto.publicar(true); }catch(e){}
+    if(!opts.callado) Robot.decir(ya?`Hecho, ahora conozco mejor ${S.nombre}.`:`Hecho. Ya sé que esto es ${S.nombre}.`,'feliz');
+    Diag.ap('sitio',(ya?'más vistas de ':'creo ')+S.nombre+' ('+vistas.length+' vistas)'); return S; }
+  finally{ this.ensenando=false; } };
+/* mientras le enseñan, que el reconocimiento normal no se meta */
+const _tk171=Mapa.tick.bind(Mapa); Mapa.tick=function(){ if(this.ensenando) return; return _tk171(); };
+/* --- por voz --- */
+const _send171=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<90&&Modo.robot()){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,'').trim(); let m;
+    if((m=t.match(/^(?:mor[, ]+)?(?:aprende|apréndete|guarda|crea)\s+(?:este sitio|esta habitaci[oó]n|este cuarto|aqu[ií]|un sitio|el sitio)\s+(?:como|que se llama|llamado)?\s*(.+)$/i))){ logChat('u',t); Mapa.crearAqui(m[1]); return; }
+    if((m=t.match(/^(?:mor[, ]+)?esto es\s+((?:el|la|mi|nuestro|nuestra)\s+.{2,40})$/i))){ const k=x=>Vida.norm(x).replace(/^(el|la|los|las|mi|nuestro|nuestra)\s+/,'').replace(/[.!?]+$/,''), nom=m[1].replace(/[.!?]+$/,'');
+      const otro=Mapa.sitios.find(s=>k(s.nombre)===k(nom)), cur=Mapa.aqui();
+      if(otro||!cur||Mapa.manual()||cur.fijo){ logChat('u',t); if(otro&&cur&&otro.id===cur.id){ Robot.decir(`Sí, ya sabía que es ${otro.nombre}.`,'feliz'); Mapa.crearAqui(nom,{callado:true}); return; } Mapa.crearAqui(nom); return; } }
+    if(/^(mor )?(solo|aprende solo) (los )?sitios que (yo )?te (ensene|ensenemos|diga)$/.test(n)||/^no (crees|inventes) sitios( tu solo)?$/.test(n)){ logChat('u',t); Mapa.ponerManual(true); Robot.decir('Vale. Solo usaré los sitios que me enseñéis. Para enseñarme uno, dime: aprende esta habitación como el salón.','neutral'); return; }
+    if(/^(mor )?aprende (los )?sitios (tu )?solo$/.test(n)){ logChat('u',t); Mapa.ponerManual(false); Robot.decir('Vale, iré aprendiendo los sitios yo solo.','feliz'); return; } }
+  return _send171(text,opts); };
+/* --- Mor Control: crear, añadir vistas, modo manual y mapas --- */
+const _est171=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est171(); e.manual=Mapa.manual(); e.ensenando=Mapa.ensenando;
+  try{ e.mapaId=Mas.mapas.actual; e.mapasL=Object.entries(Mas.mapas.lista).map(([id,m])=>({id,nombre:m.nombre,n:(m.sitios||[]).length})); }catch(x){} return e; };
+const _con171=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con171(); const w=this.ws; if(!w||w._s171) return; w._s171=true;
+  w.addEventListener('message',async e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='sitio') return; let r='';
+    if(m.accion==='crear'&&m.nombre){ const S=await Mapa.crearAqui(String(m.nombre).slice(0,40),{callado:!!m.callado}); r=S?'aprendido: '+S.nombre:'no he podido ver nada'; }
+    else if(m.accion==='vistas'){ const S=Mapa.aqui(); if(S){ await Mapa.crearAqui(S.nombre,{callado:true}); r='más vistas de '+S.nombre; } else r='no sé en qué sitio estoy: créalo con un nombre'; }
+    else if(m.accion==='manual'){ Mapa.ponerManual(!!m.on); r=m.on?'solo tus sitios':'aprende solo'; }
+    else if(m.accion==='mapa'&&m.id&&Mas.mapas.lista[m.id]){ Mas.cambiarMapa(m.id,true); r='mapa: '+Mas.mapas.lista[m.id].nombre; }
+    else if(m.accion==='nuevoMapa'&&m.nombre){ const nm=String(m.nombre).slice(0,40); let id=Mas.mapaPorNombre(nm); if(!id){ id='m'+Date.now().toString(36); Mas.mapas.lista[id]={nombre:nm[0].toUpperCase()+nm.slice(1),sitios:[],actual:null}; } Mas.cambiarMapa(id,true); r='mapa nuevo: '+Mas.mapas.lista[id].nombre; }
+    if(r){ Remoto._at=0; await Remoto.publicar(true); try{ w.send(JSON.stringify({t:'sitiook',r,quedan:Mapa.sitios.length})); }catch(x){} } }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+/* --- caras cortadas o tapadas --- */
+Faces.rank=function(desc){ const sc=[]; for(const p of this.people){ const all=[...(p.descs||[]),...(p.descsDif||[])]; if(!all.length) continue; const ds=all.map(d=>{ let s=0; for(let i=0;i<128;i++){ const x=desc[i]-d[i]; s+=x*x; } return Math.sqrt(s); }).sort((a,b)=>a-b); const k=Math.min(2,ds.length); sc.push({p,d:ds.slice(0,k).reduce((a,b)=>a+b,0)/k}); }
+  return sc.sort((a,b)=>a.d-b.d); };
+Faces.borde=function(f){ const b=f.detection.box, v=$('video'), W=v.videoWidth||640, H=v.videoHeight||480, m=6; return b.x<=m||b.y<=m||b.x+b.width>=W-m||b.y+b.height>=H-m; };
+const _match171=Faces.match.bind(Faces);
+Faces.tick=(function(orig){ return async function(){ const self=this; const descF=self.describe.bind(self);
+  /* envolvemos match durante este tick para dar una segunda oportunidad a las caras difíciles */
+  self.describe=async function(src){ const r=await descF(src); self._ult=r||[]; return r; };
+  const mt=self.match; const vw=()=>$('video').videoWidth||640;
+  self.match=function(desc){ const p=_match171(desc); if(p) return p; const f=(self._ult||[]).find(x=>x.descriptor===desc); if(!f) return null;
+    const R=self.rank(desc); if(!R.length) return null; const [b,s2]=R, x=(f.detection.box.x+f.detection.box.width/2)/vw(), ahora=Date.now();
+    const tr=(self.tracks||[]).find(t=>Math.abs(t.x-x)<.16&&t.n===b.p.name&&ahora-(t.okAt||0)<30000);
+    const dificil=self.borde(f)||!(self.calidad?self.calidad(f).ok:true)||(f.detection.score||1)<.7;
+    let ok=false; if(tr&&b.d<.62&&(!s2||s2.d-b.d>.03)) ok=true; else if(dificil&&b.d<.55&&(!s2||s2.d-b.d>.08)) ok=true;
+    if(ok){ self._dif=self._dif||{}; if(tr&&b.d>.42&&(self._ult||[]).length===1&&ahora-(self._dif[b.p.name]||0)>45000){ self._dif[b.p.name]=ahora; b.p.descsDif=[...(b.p.descsDif||[]),Array.from(desc)].slice(-12); DB.put('people',b.p); Diag.ap('cara','aprendo una cara difícil de '+b.p.name); }
+      return b.p; } return null; };
+  try{ return await orig.call(self); } finally{ self.match=mt; self.describe=descF; } }; })(Faces.tick);
+/* el tick antes descartaba las caras de «mala calidad» sin intentarlo: ahora prueba igual (con las reglas de arriba) */
+const _cal171=Faces.calidad; Faces.calidad=function(f){ const q=_cal171.call(this,f); if(!q.ok&&(f.detection.score||0)>=.45) return Object.assign({},q,{ok:true,dudosa:true}); return q; };
 
 /* =====================================================================
    15. DESPERTAR
