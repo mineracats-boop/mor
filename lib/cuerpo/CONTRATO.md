@@ -19,6 +19,7 @@ Mensajes de texto ASCII, uno por línea, terminados en `\n`, campos separados po
 | `M,<izq>,<der>` | velocidad de cada lado de −100 a 100 (negativo = atrás). Se mantiene hasta la siguiente orden. |
 | `S` | parar los dos motores |
 | `C,<grados>` | cuello de 0 a 180. **90 = de frente**, 0 = todo a la derecha de Mor, 180 = todo a su izquierda |
+| `A,<grados>` | cabeza arriba/abajo (2.º servo, opcional) de 45 a 160. **90 = recto**, más = mirando hacia arriba. Reposo: 100 |
 | `P` | «sigo aquí» (no cambia nada) |
 
 La mente manda una orden cada 200 ms mientras está conectada (`M`, `S` o `P`).
@@ -32,7 +33,7 @@ La mente manda una orden cada 200 ms mientras está conectada (`M`, `S` o `P`).
 
 ## Seguridad del cuerpo (aunque la mente falle)
 1. Sin ninguna orden en **600 ms** → para.
-2. Si se pierde la conexión → para y cuello a 90.
+2. Si se pierde la conexión → para, cuello a 90 y cabeza a 100.
 3. Si las dos ruedas van hacia delante y `D` < **15 cm** → no avanza (sí deja ir atrás y girar).
 
 ## Qué hace la mente con esto (ya programado en Mor)

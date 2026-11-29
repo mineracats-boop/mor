@@ -12,6 +12,7 @@ Montaje del **montaje visual**: tupper de ~12×12 cm, 2 motores N20 en las rueda
 | DRV8833 IN3 / IN4 | GPIO25 / GPIO33 (motor derecho en OUT3/OUT4) |
 | DRV8833 VCC (VM) / GND | VIN / GND |
 | Servo marrón / rojo / naranja | GND / VIN / GPIO18 |
+| 2.º servo (subir y bajar la cabeza) marrón / rojo / naranja | GND / VIN / GPIO21 |
 | HC-SR04 VCC / GND / TRIG | VIN / GND / GPIO5 |
 | HC-SR04 ECHO | 1 kΩ → GPIO19, y 2 kΩ de GPIO19 a GND |
 | Condensador 470–1000 µF | VIN (+) y GND (−, la franja) |
@@ -30,3 +31,7 @@ Montaje del **montaje visual**: tupper de ~12×12 cm, 2 motores N20 en las rueda
 4. Seguridad: con las ruedas moviéndose, cierra Mor en el móvil; en menos de 1 s se para.
 
 > No se ha podido compilar aquí (sin placa ni Arduino). Si al subirlo da un error, pega el mensaje.
+
+
+## Cabeza que sube y baja (2.º servo)
+Si el diseño lleva un segundo servo para inclinar el móvil, va al GPIO21 (señal), VIN y GND. Montadlo para que **a 90° el móvil mire recto** y a más grados mire hacia arriba. Mor lo usa para buscar la cara cuando desde el suelo solo ve piernas. Si no lo montáis, no pasa nada.

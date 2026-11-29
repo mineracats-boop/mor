@@ -20,7 +20,9 @@
 // ---- pines (los del montaje visual) ----
 const int IN1 = 26, IN2 = 27;   // motor izquierdo (DRV8833 OUT1/OUT2)
 const int IN3 = 25, IN4 = 33;   // motor derecho   (DRV8833 OUT3/OUT4)
-const int SERVO = 18;           // servo del cuello (cable naranja)
+const int SERVO = 18;           // servo del cuello: girar (cable naranja)
+const int SERVO2 = 21;          // servo de la cabeza: subir y bajar (opcional, cable naranja)
+const int INCL_REPOSO = 100;    // cabeza: 90 = recto, más = mirando hacia arriba
 const int TRIG = 5, ECHO = 19;  // HC-SR04 (ECHO con divisor 1k / 2k)
 const int VEL_MAX = 255;        // bájalo si va demasiado rápido
 const int FRENO_CM = 15;        // no avanza si hay algo más cerca que esto
@@ -39,17 +41,24 @@ bool avisadoObs = false;
 
 // ---- servo con LEDC (50 Hz) ----
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-void servoIniciar() { ledcAttach(SERVO, 50, 14); }
+void servoIniciar() { ledcAttach(SERVO, 50, 14); ledcAttach(SERVO2, 50, 14); }
 void servoEscribir(int duty) { ledcWrite(SERVO, duty); }
+void servo2Escribir(int duty) { ledcWrite(SERVO2, duty); }
 #else
-const int CANAL_SERVO = 7;
-void servoIniciar() { ledcSetup(CANAL_SERVO, 50, 14); ledcAttachPin(SERVO, CANAL_SERVO); }
+const int CANAL_SERVO = 7, CANAL_SERVO2 = 6;
+void servoIniciar() { ledcSetup(CANAL_SERVO, 50, 14); ledcAttachPin(SERVO, CANAL_SERVO); ledcSetup(CANAL_SERVO2, 50, 14); ledcAttachPin(SERVO2, CANAL_SERVO2); }
 void servoEscribir(int duty) { ledcWrite(CANAL_SERVO, duty); }
+void servo2Escribir(int duty) { ledcWrite(CANAL_SERVO2, duty); }
 #endif
 void cuello(int grados) {
   grados = constrain(grados, 0, 180);
   long us = map(grados, 0, 180, 500, 2400);          // MG90S: 0,5–2,4 ms
   servoEscribir((int)(us * 16384L / 20000L));          // 14 bits en 20 ms
+}
+void cabeza(int grados) {                                // subir y bajar la cabeza (si está montado el 2.º servo)
+  grados = constrain(grados, 45, 160);
+  long us = map(grados, 0, 180, 500, 2400);
+  servo2Escribir((int)(us * 16384L / 20000L));
 }
 
 // ---- motores con DRV8833 (PWM en las entradas) ----
@@ -78,11 +87,12 @@ void orden(String s) {
   int a = s.indexOf(','), b = s.indexOf(',', a + 1);
   if (c == 'M' && a > 0 && b > a) { velI = s.substring(a + 1, b).toInt(); velD = s.substring(b + 1).toInt(); aplicar(); return; }
   if (c == 'C' && a > 0) { cuello(s.substring(a + 1).toInt()); return; }
+  if (c == 'A' && a > 0) { cabeza(s.substring(a + 1).toInt()); return; }
 }
 
 class Conexion : public BLEServerCallbacks {
   void onConnect(BLEServer *s) { conectado = true; ultimaOrden = millis(); }
-  void onDisconnect(BLEServer *s) { conectado = false; parar(); cuello(90); delay(200); s->getAdvertising()->start(); }
+  void onDisconnect(BLEServer *s) { conectado = false; parar(); cuello(90); cabeza(INCL_REPOSO); delay(200); s->getAdvertising()->start(); }
 };
 class Recibir : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *c) {
@@ -102,7 +112,7 @@ long medir() {
 void setup() {
   pinMode(IN1, OUTPUT); pinMode(IN2, OUTPUT); pinMode(IN3, OUTPUT); pinMode(IN4, OUTPUT);
   pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
-  servoIniciar(); cuello(90); parar();
+  servoIniciar(); cuello(90); cabeza(INCL_REPOSO); parar();
   BLEDevice::init("MOR-CUERPO");
   BLEServer *srv = BLEDevice::createServer(); srv->setCallbacks(new Conexion());
   BLEService *svc = srv->createService(SERVICIO);

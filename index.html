@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v118</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v119</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v118 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v119 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -7710,7 +7710,7 @@ const Vista={ estado:'off', gest:null, pose:null, emb:null, obj:null, hecho:'', 
     const nariz=P[0], mi=P[15], md=P[16], hi=P[23], hd=P[24], hom=[P[11],P[12]];
     /* los ojos siguen a la persona */
     try{ face.tx=-(nariz.x*2-1)*1.1; face.ty=(nariz.y*2-1)*.8; face.lastInput=performance.now(); }catch(e){}
-    const centro={x:(hi.x+hd.x)/2,y:(hi.y+hd.y)/2,t:ahora,tam:Math.abs(hom[0].x-hom[1].x)}; this.persona={x:nariz.x,tam:centro.tam,at:ahora}; this.pc.push(centro); this.pc=this.pc.filter(p=>ahora-p.t<4000);
+    const centro={x:(hi.x+hd.x)/2,y:(hi.y+hd.y)/2,t:ahora,tam:Math.abs(hom[0].x-hom[1].x)}; this.persona={x:nariz.x,y:nariz.y,vn:nariz.visibility==null?1:nariz.visibility,hy:(hom[0].y+hom[1].y)/2,tam:centro.tam,at:ahora}; this.pc.push(centro); this.pc=this.pc.filter(p=>ahora-p.t<4000);
     let hecho='';
     const arriba=mi.y<nariz.y-.05&&md.y<nariz.y-.05&&mi.visibility>.5&&md.visibility>.5;
     if(arriba){ hecho='tiene los brazos arriba'; if(this.estable('arriba')) this.reaccion('arriba',hecho,()=>rnd(['¡Bieeen!','¡Toma ya!','¡Hurraaa!']),'feliz',60000); }
@@ -8618,8 +8618,8 @@ Faces.tick=async function(){
       if(tr.n){ names.push(tr.n); cajas.push({n:tr.n,x,at:ahora}); } }
     /* quien ya estaba reconocido sigue ahí aunque ahora mire al tablero (mientras se vea a alguien) */
     const hayAlguien=(r0||[]).length>0||(Vista.persona&&ahora-Vista.persona.at<5000);
-    for(const t of this.tracks) if(!usados.has(t)&&t.n&&t.n!=='desconocido'&&hayAlguien&&ahora-(t.okAt||t.at)<90000&&!names.includes(t.n)){ names.push(t.n); cajas.push({n:t.n,x:t.x,at:ahora,recordado:true}); }
-    this.tracks=this.tracks.filter(t=>ahora-t.at<15000||(t.n&&t.n!=='desconocido'&&ahora-(t.okAt||0)<90000)); this.now=names; this.cajas=cajas;
+    for(const t of this.tracks) if(!usados.has(t)&&t.n&&t.n!=='desconocido'&&hayAlguien&&ahora-(t.okAt||t.at)<(Faces.ventana?Faces.ventana(t):90000)&&!names.includes(t.n)){ names.push(t.n); cajas.push({n:t.n,x:t.x,at:ahora,recordado:true}); }
+    this.tracks=this.tracks.filter(t=>ahora-t.at<15000||(t.n&&t.n!=='desconocido'&&ahora-(t.okAt||0)<(Faces.ventana?Faces.ventana(t):90000))); this.now=names; this.cajas=cajas;
     for(const n of names){ if(n==='desconocido') continue; const p=this.people.find(x=>x.name===n);
       if(!this.seen[n]||ahora-this.seen[n]>15*60000){ const first=!this.seen[n]; this.seen[n]=ahora;
         if(Live.on) Live.note(`ahora mismo ves por la cámara${Camaras.atras()?' de ATRÁS (está detrás de ti)':''} a ${n}${p&&p.rel?' ('+p.rel+')':''}`);
@@ -9298,6 +9298,33 @@ const _con177=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con1
     catch(x){ r={ok:false,msg:'error: '+x.message}; }
     Remoto._at=0; await Remoto.publicar(true); try{ w.send(JSON.stringify({t:'personaok',lado:m.accion,ok:r.ok,msg:r.msg})); }catch(x){} }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+
+/* =====================================================================
+   178. DESDE EL SUELO: BUSCAR LA CARA Y NO PERDER A LA PERSONA
+   - Cabeza (2.º servo, «A,grados»): sigue la cara arriba y abajo; si solo
+     ve un cuerpo o piernas, sube poco a poco a buscar la cara; si está
+     demasiado cerca para verla, retrocede un poco (mirando antes detrás).
+   - Una vez que te reconoce la cara, te sigue reconociendo por el cuerpo
+     mientras no te pierda de vista (hasta 10 minutos seguidos). No usa la
+     ropa ni nada para recordarte otro día: para eso, la cara y la voz.
+   ===================================================================== */
+const Seguir={ desde:0, ult:0 };
+setInterval(()=>{ const P=Vista.persona, a=Date.now(); if(P&&a-P.at<2000){ if(!Seguir.desde) Seguir.desde=a; Seguir.ult=a; } else if(a-Seguir.ult>15000) Seguir.desde=0; },1000);
+/* ventana para seguir contando a alguien ya reconocido: 10 min si no le ha perdido de vista desde que le vio la cara */
+Faces.ventana=t=>Seguir.desde&&t.okAt&&Seguir.desde<=t.okAt?600000:90000;
+const Cabeza={ ang:100, REPOSO:100, env:-1, ult:0, buscando:0, atrasAt:0,
+  tick(){ if(!Cuerpo.on||!Modo.robot()) return; const a=Date.now(), P=Vista.persona, hayP=P&&a-P.at<1500, moviendo=Cuerpo.l||Cuerpo.r||Cuerpo.modo;
+    const caras=(Faces._ult||[]).filter(f=>f.detection), vh=$('video').videoHeight||480;
+    if(Camaras.atras()) return;
+    if(moviendo&&Cuerpo.modo!=='seguir'){ this.ang+=(this.REPOSO-this.ang)*.3; }
+    else if(caras.length&&a-(Faces.last||0)<4000){ const b=caras[0].detection.box, yc=(b.y+b.height/2)/vh; this.ang+=(.42-yc)*25; this.buscando=0; }   /* centrar la cara */
+    else if(hayP&&(P.y<.04||P.vn<.5||P.hy<.12)){   /* se ve el cuerpo pero la cara se sale por arriba: subir a buscarla */
+      if(!this.buscando) this.buscando=a; this.ang+=4;
+      if(this.ang>=150&&a-this.buscando>3000&&P.tam>.45&&a-this.atrasAt>30000&&!Cuerpo.seguro()){ this.atrasAt=a; Diag.ap('cabeza','muy cerca para verte la cara: me echo un poco atrás'); Navegar.paso(-30,-30,600); } }
+    else if(!hayP&&a-(Seguir.ult||0)>8000){ this.ang+=(this.REPOSO-this.ang)*.15; this.buscando=0; }
+    this.ang=Math.max(60,Math.min(150,this.ang)); const g=Math.round(this.ang);
+    if(Math.abs(g-this.env)>=3&&a-this.ult>180){ this.ult=a; this.env=g; Cuerpo.enviar('A,'+g); } } };
+setInterval(()=>Cabeza.tick(),250);
 
 /* =====================================================================
    15. DESPERTAR
