@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v105</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v106</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v105 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v106 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8812,6 +8812,36 @@ setInterval(()=>{ if(!Modo.robot()) return; const ahora=Date.now(), sit=(Mapa.aq
   if(localStorage.getItem('mor_cuerpo')&&Cuerpo.dev&&!Cuerpo.on){ Apuros.ruedasT=Apuros.ruedasT||ahora; if(ahora-Apuros.ruedasT>120000) Remoto.apuro('ruedas','He perdido la conexión con mis ruedas.'); } else Apuros.ruedasT=0;
   Apuros.vueltas=Apuros.vueltas.filter(t=>ahora-t<120000); if(Apuros.vueltas.length>=3){ Apuros.vueltas=[]; Remoto.apuro('atascado',`Creo que me he atascado${sit?' en '+sit:''}: no encuentro por dónde pasar.`); } },5000);
 const _res165=Navegar.resolver.bind(Navegar); Navegar.resolver=async function(h){ const r=await _res165(h); if(r&&r.d==='vuelta') Apuros.vueltas.push(Date.now()); return r; };
+
+/* =====================================================================
+   166. MOR CONTROL (app aparte en DatabasePro: /mor-control)
+   El robot atiende a Mor Control por el aviso al instante: cuando alguien
+   quiere ver la cámara, manda la imagen en directo (unas 2 por segundo,
+   solo mientras miran, como mucho 2 minutos seguidos y sin guardarla) y
+   en su pantalla sale que le están mirando. También cambia de cámara si
+   se lo piden y se entera al momento de los sitios bloqueados.
+   ===================================================================== */
+const Mirador={ hasta:0, quien:'', lazo:false,
+  url(){ return Mas.base()+'/mor-control'; },
+  pedir(m){ const h=Math.min(+m.hasta||0,Date.now()+130000); this.hasta=h; this.quien=String(m.de||'').slice(0,30); if(h>Date.now()){ Diag.ap('mor control',(this.quien||'alguien')+' mira la cámara'); try{ Remoto.publicar(true); }catch(e){} this.bucle(); } this.aviso(); },
+  aviso(){ let d=$('morMirando'); const on=Date.now()<this.hasta&&Modo.robot();
+    if(!d){ d=document.createElement('div'); d.id='morMirando'; d.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9400;padding:6px 14px;border-radius:14px;background:rgba(255,138,61,.92);color:#1b0d02;font:600 13px system-ui;box-shadow:0 4px 16px rgba(0,0,0,.4);pointer-events:none'; document.body.appendChild(d); }
+    d.textContent='👁 '+(this.quien||'Alguien')+' está mirando por mi cámara (Mor Control)'; d.style.display=on?'block':'none'; },
+  async bucle(){ if(this.lazo) return; this.lazo=true;
+    try{ while(Date.now()<this.hasta&&Modo.robot()){ const w=MorNube.ws; if(w&&w.readyState===1&&Cam.on&&!Camaras.cambiando&&!document.hidden){ const d=Cam.snapshot(320); if(d&&w.bufferedAmount<200000) w.send(JSON.stringify({t:'frame',d,lado:Camaras.lado(),at:Date.now()})); } await sleep(500); } }
+    finally{ this.lazo=false; this.aviso(); } } };
+setInterval(()=>Mirador.aviso(),3000);
+const _con166=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con166(); const w=this.ws; if(!w||w._mc) return; w._mc=true; const orig=w.onmessage;
+  w.onmessage=e=>{ if(e.data!=='pong'){ try{ const m=JSON.parse(e.data);
+        if(m.t==='ver'&&Modo.robot()){ Mirador.pedir(m); return; }
+        if(m.t==='cam'&&Modo.robot()){ if(m.lado==='environment'){ Camaras._manual=Date.now(); Camaras.poner('environment','Mor Control'); } else { Camaras._manual=0; Camaras.poner('user','Mor Control'); } return; }
+        if(m.t==='frame') return;
+        if(m.tipo==='k'&&m.clave==='bloqueos'&&Modo.robot()){ Bloq.bajar(); return; } }catch(x){} }
+    if(orig) orig(e); }; };
+if(MorNube.ws) { const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+/* /dondemor y «¿dónde está Mor?» abren Mor Control */
+Remoto.panel=function(){ const u=Mirador.url(); const k=chatCard(`<div class="ctit">Mor Control</div><small>El control de Mor está en una app aparte: dónde está, su cámara, sitios bloqueados y mensajes. Entra con el código de la familia (<code>${esc(Mas.codigo()||'/familia')}</code>) y la contraseña de sincronizar.</small><div class="row" style="margin-top:8px"><a class="tbtn on" href="${u}" target="_blank" rel="noopener">Abrir Mor Control</a></div>`); try{ window.open(u,'_blank','noopener'); }catch(e){} };
+CMDS.forEach(c=>{ if(c[0]==='/dondemor') c[1]='Abrir Mor Control (app aparte): dónde está Mor, su cámara, sitios bloqueados y mensajes'; });
 
 /* =====================================================================
    15. DESPERTAR
