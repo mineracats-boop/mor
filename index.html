@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v104</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v105</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v104 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v105 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -7015,7 +7015,7 @@ const Mas={
     if(!Modo.robot()) return;
     /* el robot entrega */
     const presentes=(Faces.now||[]).filter(n=>n&&n!=='desconocido');
-    for(const m of L.filter(x=>x.estado==='pendiente')){ const para=Vida.norm(m.para).replace(/^(a |la |el )/,''); const aqui=(/^(todos|todo el mundo|casa|quien (este|haya)|cualquiera|mor)$/.test(para)&&presentes[0])||presentes.find(n=>Vida.norm(n)===para||(Faces.people.find(p=>p.name===n)||{}).rel&&Vida.norm((Faces.people.find(p=>p.name===n)||{}).rel).includes(para));
+    for(const m of L.filter(x=>x.estado==='pendiente'&&x.de!=='Mor'&&!/^mor$/i.test(String(x.para||'').trim()))){ const para=Vida.norm(m.para).replace(/^(a |la |el )/,''); const aqui=(/^(todos|todo el mundo|casa|quien (este|haya)|cualquiera|mor)$/.test(para)&&presentes[0])||presentes.find(n=>Vida.norm(n)===para||(Faces.people.find(p=>p.name===n)||{}).rel&&Vida.norm((Faces.people.find(p=>p.name===n)||{}).rel).includes(para));
       if(aqui){ send(null,{event:`TIENES UN MENSAJE DE ${String(m.de).toUpperCase()} PARA ${aqui.toUpperCase()}, QUE ESTÁ DELANTE: «${m.texto}». Díselo con naturalidad (de parte de ${m.de}).`,image:null}); await this.api(`/api/datos/${c}/mensajes/${m.id}`,{method:'PUT',body:JSON.stringify({estado:'entregado',entregadoA:aqui,entregadoEn:ahora})}).catch(()=>{}); Vida.apuntar(`Le di a ${aqui} un mensaje de ${m.de}`); return; }
       if(ahora-m.creado>8*60000&&presentes.length){ const otro=presentes[0]; send(null,{event:`TIENES UN MENSAJE DE ${String(m.de).toUpperCase()} PARA ${String(m.para).toUpperCase()}: «${m.texto}». No encuentras a ${m.para}, pero está ${otro}: dile «${m.para} no está, te lo digo a ti» y dale el mensaje.`,image:null});
         await this.api(`/api/datos/${c}/mensajes/${m.id}`,{method:'PUT',body:JSON.stringify({estado:'otro',entregadoA:otro,entregadoEn:ahora})}).catch(()=>{}); return; } } },
@@ -8655,6 +8655,163 @@ Vida.quienHabla=function(){ const caras=[...new Set((Faces.now||[]).filter(n=>n&
     return {p,d:ds.slice(0,k).reduce((a,b)=>a+b,0)/k,intra:c?intra/c:1}; }).sort((a,b)=>a.d-b.d);
   const [b,s2]=sc; const ok=b.d<=b.intra*1.35&&(!s2||s2.d-b.d>Math.max(.08,b.d*.12)); Diag.ap('voz',`${b.p.name} ${b.d.toFixed(2)} (suele ${b.intra.toFixed(2)})${s2?' · '+s2.p.name+' '+s2.d.toFixed(2):''}${ok?'':' → no seguro'}`);
   return ok?b.p.name:null; };
+
+/* =====================================================================
+   165. SITIOS QUE NO BAILAN, MOR DESDE FUERA, SITIOS BLOQUEADOS Y AVISOS
+   - Sitios: si no se ha movido, sigue en el mismo sitio (aprende cómo se
+     ve desde otro lado en vez de cambiar de nombre). Solo cambia de sitio
+     cuando se ha movido y lo ve claro dos veces. Si nombras un sitio igual
+     que otro, los junta.
+   - Desde otro aparato de la familia (/dondemor o «¿dónde está Mor?»):
+     dónde está, a quién ve, batería, avisos; bloquear sitios; escribirle.
+   - Sitio bloqueado: no entra (se da la vuelta); si está dentro, sale solo
+     buscando otro sitio (con ruedas) o pide que le lleven al más cercano.
+   - En apuros (se cae, se atasca, batería, encerrado, sin ruedas, sin
+     cámara) avisa a la familia: mensaje y notificación al móvil (ntfy).
+   ===================================================================== */
+/* ---------- sitios estables ---------- */
+Mapa._movAt=0; Mapa._fijo=0; Mapa._entroAt=Date.now(); Mapa._ult=0; Mapa.racha=null;
+setInterval(()=>{ try{ if(Sentidos.estado==='llevado'||Date.now()-(Cuerpo._mov||0)<1500) Mapa._movAt=Date.now(); }catch(e){} },500);
+Mapa.nota=function(s,f){ const P=s.fps.map(q=>this.parecido(f,q)).sort((a,b)=>b-a); return P.length?(P[0]+(P[1]??P[0]))/2:0; };
+Mapa.cambiar=function(id,por){ const antes=this.actual; if(antes===id) return; this.unir(antes,id); this.actual=id; this._entroAt=Date.now(); const s=this.aqui(); if(s) s.visto=Date.now(); this.guardar(); Diag.ap('sitio',(s?s.nombre:'?')+' ('+por+')'); };
+Mapa.tick=async function(){ if(!Modo.robot()||!Cam.on||document.hidden||busy||Robot.linterna||this.ocupado) return; try{ if(Fuera.esExterior()) return; }catch(e){}
+  if(Camaras.atras()||Camaras.cambiando) return; if((Faces.now||[]).length) return;
+  const ahora=Date.now(), seMueve=ahora-this._movAt<90000; if(ahora-this._ult<(seMueve?3500:20000)) return; this._ult=ahora;
+  const f=this.huella(); if(!f||f.luz<.12) return;
+  const cur=this.aqui(), pc=cur?this.nota(cur,f):0; let best=null,pb=0;
+  for(const s of this.sitios){ const p=this.nota(s,f); if(p>pb){ pb=p; best=s; } }
+  const movido=this._movAt>this._fijo;
+  if(!movido&&cur){   /* quieto: sigue en el mismo sitio */
+    if(best&&best!==cur&&pb>.9&&pc<.6){ this.racha=this.racha&&this.racha.id===best.id?{id:best.id,n:this.racha.n+1}:{id:best.id,n:1}; if(this.racha.n>=3){ this.racha=null; this.cambiar(best.id,'lo veía mal'); this._fijo=ahora; } return; }
+    this.racha=null; if(pc<.88&&cur.fps.length<16&&ahora-(cur._aprAt||0)>60000){ cur._aprAt=ahora; cur.fps.push(f); this.guardar(); }
+    return; }
+  if(best&&pb>.8&&(best===cur||pb-pc>.05)){ this.novedad=0;
+    if(best===cur){ this.racha=null; this._fijo=ahora; if(pb<.9&&cur.fps.length<16) cur.fps.push(f); return; }
+    this.racha=this.racha&&this.racha.id===best.id?{id:best.id,n:this.racha.n+1}:{id:best.id,n:1};
+    if(this.racha.n>=2){ this.racha=null; this.cambiar(best.id,'me he movido'); this._fijo=ahora; if(pb<.9&&best.fps.length<16) best.fps.push(f); } return; }
+  if(pb<.8){ const o=this.mejor(f); if(o.s&&o.p>.86&&!this.sitios.includes(o.s)) return; }   /* era otro mapa: ya ha cambiado */
+  if(cur&&pc>.7) return;   /* duda: mejor no inventar sitios */
+  if(++this.novedad<3) return; this.novedad=0; this.ocupado=true;
+  try{ const img=this.foto(), n=await this.nombrar(img), id='s'+ahora.toString(36);
+    const S={id,tipo:n.tipo,nombre:n.nombre,foto:img,fps:[f],con:[],at:ahora,visto:ahora}; this.sitios.push(S); this.cambiar(id,'sitio nuevo'); this._fijo=ahora; Aprende.sitioNuevo(S); }
+  finally{ this.ocupado=false; } };
+setInterval(()=>Mapa.tick(),2000);
+/* dos sitios con el mismo nombre son el mismo: se juntan */
+Mapa.fusionar=function(){ const k=n=>Vida.norm(n||'').replace(/^(el|la|los|las)\s+/,'').trim(); let hubo=false;
+  for(const a of [...this.sitios]) for(const b of [...this.sitios]){ if(a===b||!this.sitios.includes(a)||!this.sitios.includes(b)||k(a.nombre)!==k(b.nombre)||a.at>b.at) continue;
+    a.fps=[...a.fps,...b.fps].slice(-16); a.con=[...new Set([...a.con,...b.con])].filter(x=>x!==a.id&&x!==b.id); a.fijo=a.fijo||b.fijo;
+    this.sitios=this.sitios.filter(x=>x!==b); this.sitios.forEach(x=>{ x.con=[...new Set(x.con.map(o=>o===b.id?a.id:o))].filter(o=>o!==x.id); });
+    if(this.actual===b.id) this.actual=a.id; if(Bloq.es(b.id)){ Bloq.ids.delete(b.id); Bloq.ids.add(a.id); Bloq.guardar(); } hubo=true; Diag.ap('sitio','junto '+b.nombre+' con el que ya conocía'); }
+  if(hubo) this.guardar(); };
+const _ren165=Mapa.renombrar.bind(Mapa); Mapa.renombrar=function(n){ const r=_ren165(n); this.fusionar(); return r; };
+setInterval(()=>{ try{ Mapa.fusionar(); }catch(e){} },30000);
+const _ab165=Mapa.open.bind(Mapa); Mapa.open=function(){ _ab165();
+  document.querySelectorAll('[data-s]').forEach(el=>{ if(el.querySelector('[data-a=bq]')) return; const id=el.dataset.s, b=document.createElement('button'); b.className='tbtn'; b.dataset.a='bq';
+    const pinta=()=>{ b.textContent=Bloq.es(id)?'🚫 Bloqueado':'Permitido'; b.classList.toggle('on',Bloq.es(id)); }; pinta(); b.onclick=()=>{ Bloq.poner(id,!Bloq.es(id)); pinta(); }; el.appendChild(b); }); };
+
+/* ---------- sitios bloqueados ---------- */
+const Bloq={ ids:new Set((()=>{ try{ return JSON.parse(localStorage.getItem('mor_bloq')||'[]'); }catch(e){ return []; } })()),
+  es(id){ return !!id&&this.ids.has(id); }, guardar(){ localStorage.setItem('mor_bloq',JSON.stringify([...this.ids])); },
+  poner(id,v,deFuera){ if(v) this.ids.add(id); else this.ids.delete(id); this.guardar(); if(!deFuera) this.subir(); try{ Remoto.publicar(true); }catch(e){} },
+  async subir(){ const c=Mas.codigo(); if(!c) return; try{ await Mas.api(`/api/estado/${c}/bloqueos`,{method:'POST',body:JSON.stringify({valor:{ids:[...this.ids],at:Date.now(),de:localStorage.getItem('mor_yo')||(Modo.robot()?'Mor':'')},reemplazar:true})}); }catch(e){} },
+  async bajar(){ const c=Mas.codigo(); if(!c) return; try{ const v=(await Mas.api(`/api/estado/${c}/bloqueos`)).valor; if(!v||!Array.isArray(v.ids)) return; if((v.at||0)<=(this._at||0)) return; this._at=v.at;
+      const n=new Set(v.ids); if([...n].sort().join()!==[...this.ids].sort().join()){ this.ids=n; this.guardar(); Diag.ap('bloqueos',[...n].map(id=>(Mapa.sitios.find(s=>s.id===id)||{}).nombre||id).join(', ')||'ninguno'); } }catch(e){} },
+  /* el sitio permitido más cercano (por los pasos que ha ido dando entre sitios) */
+  cercano(desde){ const S=Mapa.sitios, vis=new Set([desde]), q=[desde]; while(q.length){ const id=q.shift(), s=S.find(x=>x.id===id); for(const o of (s&&s.con)||[]){ if(vis.has(o)) continue; vis.add(o); const t=S.find(x=>x.id===o); if(t&&!this.es(o)) return t; q.push(o); } }
+    return S.find(x=>x.id!==desde&&!this.es(x.id))||null; },
+  porNombre(t){ const n=Vida.norm(t).replace(/^(en |a |al )?(el |la |los |las )?/,'').trim(); if(!n) return null; const k=x=>Vida.norm(x.nombre).replace(/^(el |la |los |las )/,'');
+    return Mapa.sitios.find(s=>k(s)===n)||Mapa.sitios.find(s=>k(s).startsWith(n)||n.startsWith(k(s)))||Mapa.sitios.find(s=>k(s).includes(n)); },
+  saliendo:false, avisado:0, desde:0,
+  async salir(){ if(this.saliendo) return; this.saliendo=true; const t0=Date.now(), dest=this.cercano(Mapa.actual); let k=0;
+    try{ Diag.ap('bloqueos','salgo'+(dest?' hacia '+dest.nombre:'')); while(Date.now()-t0<180000&&Bloq.es(Mapa.actual)&&Cuerpo.on&&!Cuerpo.seguro()&&Modo.robot()){
+        k++; if(Cuerpo.dist<45){ await Navegar.resolver(false); continue; }
+        if(k%3===0){ const s=Math.random()<.5?-1:1; await Navegar.paso(40*s,-40*s,500+Math.random()*500); }
+        else await Navegar.paso(40,40,1500); await sleep(300); }
+      if(Bloq.es(Mapa.actual)&&Cuerpo.on) Remoto.apuro('bloqueado',`Estoy en ${(Mapa.aqui()||{}).nombre||'un sitio bloqueado'} y no consigo salir.`); }
+    finally{ this.saliendo=false; Cuerpo.mover(0,0); } } };
+setInterval(()=>{ if(Modo.robot()) Bloq.bajar(); },60000); setTimeout(()=>{ if(Modo.robot()) Bloq.bajar(); },6000);
+setInterval(()=>{ if(!Modo.robot()) return; const s=Mapa.aqui(); if(!s||!Bloq.es(s.id)){ Bloq.desde=0; return; } const ahora=Date.now(); if(!Bloq.desde) Bloq.desde=ahora; const dest=Bloq.cercano(s.id);
+  if(Cuerpo.on&&!Bloq.saliendo&&!Cuerpo.seguro()){
+    if(ahora-Mapa._entroAt<20000&&ahora-(Cuerpo._mov||0)<20000){ Casa.decir(`Ahí no puedo entrar. Me doy la vuelta.`,'pensativo'); Bloq.saliendo=true; Cuerpo.modo=null; (async()=>{ try{ await Navegar.ejecutar('vuelta'); await Navegar.paso(40,40,1800); } finally{ Bloq.saliendo=false; } })(); }
+    else Bloq.salir(); return; }
+  if(!Cuerpo.on&&ahora-Bloq.avisado>10*60000){ Bloq.avisado=ahora; Casa.decir(`Aquí no debería estar, este sitio está bloqueado.${dest?' ¿Me llevas a '+dest.nombre+'?':' ¿Me sacas de aquí?'}`,'pensativo'); }
+  if(ahora-Bloq.desde>5*60000) Remoto.apuro('bloqueado',`Llevo un rato en ${s.nombre}, que está bloqueado.${dest?' Habría que llevarme a '+dest.nombre+'.':''}`); },3000);
+/* por voz: «no entres en la cocina», «ya puedes entrar en la cocina» */
+const _send165=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<90){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,'').trim(); let m;
+    if((m=n.match(/^(?:mor )?(?:no (?:entres|vayas|pases) (?:en|a|al|por) |bloquea |prohibe |prohibido entrar en )(.+)$/))||(m=n.match(/^(?:mor )?(.+?) (?:esta|queda) prohibid[oa]$/))){ const s=Bloq.porNombre(m[1]); if(s){ logChat('u',t); Bloq.poner(s.id,true); Robot.decir(`Vale, no entro en ${s.nombre}.`,'neutral'); return; } }
+    if((m=n.match(/^(?:mor )?(?:ya puedes (?:entrar|ir|pasar) (?:en|a|al|por) |desbloquea |permite )(.+)$/))){ const s=Bloq.porNombre(m[1]); if(s){ logChat('u',t); Bloq.poner(s.id,false); Robot.decir(`Vale, ya puedo ir a ${s.nombre}.`,'feliz'); return; } }
+    if(!Modo.robot()&&/^(?:donde (?:esta|anda) mor|como esta mor|ver a mor|mor desde fuera)$/.test(n)){ logChat('u',t); Remoto.panel(); return; } }
+  return _send165(text,opts); };
+
+/* ---------- Mor visto desde fuera ---------- */
+const Remoto={ _fir:'', _at:0, apuro:null, apuros:{},
+  async mini(s){ if(s.mini||!s.foto) return s.mini||null; try{ const im=new Image(); im.src=s.foto; await im.decode(); const c=document.createElement('canvas'); c.width=96; c.height=72; c.getContext('2d').drawImage(im,0,0,96,72); s.mini=c.toDataURL('image/jpeg',.6); Mapa.guardar(); }catch(e){} return s.mini||null; },
+  async estado(){ const s=Mapa.aqui(); const L=[]; for(const x of Mapa.sitios) L.push({id:x.id,nombre:x.nombre,bloq:Bloq.es(x.id),mini:MorNube.listo?await this.mini(x):null});
+    return {sitio:s?s.nombre:null,sitioId:s?s.id:null,desde:Mapa._entroAt,sitios:L,ve:[...new Set((Faces.now||[]).filter(n=>n&&n!=='desconocido'))],
+      bat:Math.round((Ahorro.bat||0)*100),carga:!!Ahorro.carga,cuerpo:!!Cuerpo.on,apuro:this.apuro&&Date.now()-this.apuro.at<3600000?this.apuro:null,ntfy:Vida.ntfy(),dormido:!awake,at:Date.now()}; },
+  async publicar(ya){ if(!Modo.robot()||!Mas.codigo()) return; const ahora=Date.now(); if(!ya&&ahora-this._at<(MorNube.listo?20000:180000)) return;
+    const e=await this.estado(), fir=JSON.stringify(Object.assign({},e,{at:0,desde:0})); if(!ya&&fir===this._fir&&ahora-this._at<15*60000) return;
+    this._fir=fir; this._at=ahora; try{ await Mas.api(`/api/estado/${Mas.codigo()}/robot`,{method:'POST',body:JSON.stringify({valor:e,reemplazar:true})}); }catch(x){ this._at=ahora-15000; } },
+  /* avisar a la familia si está en apuros */
+  async apuro(tipo,texto){ const ahora=Date.now(); if(ahora-(this.apuros[tipo]||0)<30*60000) return; this.apuros[tipo]=ahora; this.apuro={tipo,texto,at:ahora}; Diag.ap('apuro',texto);
+    const c=Mas.codigo(); if(c) try{ await Mas.api(`/api/datos/${c}/mensajes`,{method:'POST',body:JSON.stringify({de:'Mor',para:'todos',texto,estado:'de-mor',tipo:'apuro'})}); }catch(e){}
+    try{ await fetch('https://ntfy.sh/'+Vida.ntfy(),{method:'POST',headers:{Title:'Mor necesita ayuda',Priority:'high',Tags:'robot'},body:texto}); }catch(e){}
+    this.publicar(true); },
+  /* contestar a quien le escribe desde fuera */
+  async contestar(m){ const e=await this.estado(), quien=m.de||'alguien';
+    if(/^(di|dí|di en voz alta|dilo en voz alta)[:,]?\s+/i.test(m.texto)){ const d=m.texto.replace(/^(di|dí|di en voz alta|dilo en voz alta)[:,]?\s+/i,''); Robot.decir(d,'feliz'); return 'Hecho, lo he dicho en voz alta: «'+d+'».'; }
+    const ctx=`Eres Mor, el robot de la familia (un chico). ${quien} te escribe desde fuera de casa por el móvil. Contesta por escrito, corto y natural (1–3 frases), como en un chat. Lo que sabes ahora: estás en ${e.sitio||'un sitio que aún no conoces'}${e.ve.length?', ves a '+e.ve.join(' y '):', no ves a nadie'}, batería ${e.bat}%${e.carga?' (cargando)':''}${e.cuerpo?', tienes las ruedas conectadas':''}${e.apuro?', aviso: '+e.apuro.texto:''}. Hora: ${Reflejos.hora()}. Sitios bloqueados: ${e.sitios.filter(s=>s.bloq).map(s=>s.nombre).join(', ')||'ninguno'}. Si te pide que digas algo a alguien de casa, di que se lo dirás.`;
+    if(/\b(dile|decidle|avisa) a\b/i.test(m.texto)){ const mm=m.texto.match(/\b(?:dile|avisa) a ([A-ZÁÉÍÓÚÑa-záéíóúñ]+)\s+(?:que\s+)?(.+)$/i); if(mm) try{ await Mas.api(`/api/datos/${Mas.codigo()}/mensajes`,{method:'POST',body:JSON.stringify({de:quien,para:mm[1],texto:mm[2],estado:'pendiente'})}); }catch(x){} }
+    try{ if(Claude.listo()) return await Claude.pedir({model:Claude.MOD.rapido,max:250,system:ctx,mensajes:[{role:'user',content:m.texto}]}); }catch(x){}
+    try{ return String(await gemini({systemInstruction:{parts:[{text:ctx}]},contents:[{role:'user',parts:[{text:m.texto}]}],generationConfig:{temperature:.7,maxOutputTokens:300}})).replace(/^\[[a-z]+\]\s*/i,'').trim(); }catch(x){}
+    return `Estoy en ${e.sitio||'casa'}, batería ${e.bat}%.`; },
+  async atender(){ if(!Modo.robot()) return; const c=Mas.codigo(); if(!c) return; let L; try{ L=(await Mas.api(`/api/datos/${c}/mensajes?limite=50`)).registros||[]; }catch(e){ return; }
+    for(const m of L.filter(x=>x.estado==='pendiente'&&/^mor$/i.test(Vida.norm(x.para||'').trim()))){ try{ await Mas.api(`/api/datos/${c}/mensajes/${m.id}`,{method:'PUT',body:JSON.stringify({estado:'entregado',entregadoA:'Mor',entregadoEn:Date.now()})}); }catch(e){ continue; }
+      Diag.ap('me escriben',m.de+': '+m.texto); const r=await this.contestar(m); try{ await Mas.api(`/api/datos/${c}/mensajes`,{method:'POST',body:JSON.stringify({de:'Mor',para:m.de||'todos',texto:r,estado:'de-mor',resp:m.id})}); }catch(e){} } },
+  /* en los otros aparatos: los mensajes de Mor */
+  vistos(){ try{ return JSON.parse(localStorage.getItem('mor_vistosMor')||'[]'); }catch(e){ return []; } },
+  async leerDeMor(){ if(Modo.robot()) return []; const c=Mas.codigo(); if(!c) return []; let L; try{ L=(await Mas.api(`/api/datos/${c}/mensajes?limite=50`)).registros||[]; }catch(e){ return []; }
+    const yo=Vida.norm(localStorage.getItem('mor_yo')||''), M=L.filter(m=>m.de==='Mor'&&(/^(todos|familia)$/i.test(m.para||'')||(yo&&Vida.norm(m.para||'')===yo))), V=this.vistos();
+    for(const m of M) if(!V.includes(m.id)){ V.push(m.id); const t='Mor: '+m.texto; toast(t,9000); try{ if(window.Notification&&Notification.permission==='granted') new Notification(m.tipo==='apuro'?'Mor necesita ayuda':'Mensaje de Mor',{body:m.texto}); }catch(e){} }
+    localStorage.setItem('mor_vistosMor',JSON.stringify(V.slice(-80))); return {L,M}; },
+  /* panel */
+  async panel(){ const c=Mas.codigo(); if(!c){ Mas.panelFamilia(); toast('Primero une este aparato a la cuenta de la familia (el mismo código que el robot).',6000); return; }
+    const k=chatCard(`<div class="ctit">Mor desde aquí</div><div data-r="est" style="font-size:14px">Cargando…</div><div data-r="sit" style="margin-top:8px"></div>
+      <div style="margin-top:10px;font-size:13px"><b>Escribir a Mor</b> <small>(te contesta; empieza por «di:» para que lo diga en voz alta en casa)</small></div><div data-r="chat" style="max-height:220px;overflow:auto;font-size:13px;margin-top:4px"></div>
+      <div class="row" style="gap:6px;margin-top:6px"><input class="inp" data-r="yo" placeholder="¿Quién eres?" value="${esc(localStorage.getItem('mor_yo')||'')}" style="width:110px;border-radius:10px;padding:6px 10px"><input class="inp" data-r="txt" placeholder="Escribe a Mor…" style="flex:1;min-width:0;border-radius:10px;padding:6px 10px"><button class="tbtn on" data-r="env">Enviar</button></div>
+      <div data-r="ntfy" style="font-size:12px;margin-top:8px;opacity:.85"></div>`);
+    const q=x=>k.querySelector('[data-r='+x+']'); let est=null;
+    const pinta=async()=>{ if(!document.body.contains(k)){ clearInterval(iv); return; }
+      try{ est=(await Mas.api(`/api/estado/${c}/robot`)).valor; }catch(e){ est=null; }
+      try{ const bq=(await Mas.api(`/api/estado/${c}/bloqueos`)).valor; if(est&&bq&&Array.isArray(bq.ids)&&(bq.at||0)>(est.at||0)) est.sitios.forEach(s=>s.bloq=bq.ids.includes(s.id)); }catch(e){}
+      if(!est){ q('est').textContent='Todavía no sé nada del robot. Abre Mor en el móvil de Mor (modo robot) con la misma cuenta de la familia.'; return; }
+      const hace=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'ahora mismo':m<60?'hace '+m+' min':'hace '+Math.round(m/60)+' h'; };
+      q('est').innerHTML=`📍 <b>${esc(est.sitio||'un sitio que aún no conoce')}</b> <small>(${hace(est.desde||est.at)})</small><br>👀 ${est.ve&&est.ve.length?esc(est.ve.join(', ')):'no ve a nadie'} · 🔋 ${est.bat}%${est.carga?' cargando':''} · ${est.cuerpo?'ruedas conectadas':'sin ruedas'}${est.dormido?' · dormido':''}<br><small>Actualizado ${hace(est.at)}</small>${est.apuro?`<div style="margin-top:6px;padding:6px 8px;border-radius:10px;background:rgba(255,80,80,.18);color:#ffb3b3">⚠ ${esc(est.apuro.texto)} <small>(${hace(est.apuro.at)})</small></div>`:''}`;
+      q('sit').innerHTML=(est.sitios||[]).length?'<div style="font-size:13px;margin-bottom:4px"><b>Sitios</b> <small>(toca para bloquear: no entra y, si está dentro, se va)</small></div><div style="display:flex;flex-wrap:wrap;gap:6px">'+est.sitios.map(s=>`<button class="tbtn ${s.bloq?'on':''}" data-sid="${s.id}" style="display:flex;align-items:center;gap:6px;${s.id===est.sitioId?'outline:2px solid #ff8a3d;':''}">${s.mini?`<img src="${s.mini}" style="width:36px;height:27px;object-fit:cover;border-radius:4px">`:''}${s.bloq?'🚫 ':''}${esc(s.nombre)}</button>`).join('')+'</div>':'<small>Aún no conoce ningún sitio.</small>';
+      q('sit').querySelectorAll('[data-sid]').forEach(b=>b.onclick=async()=>{ const s=est.sitios.find(x=>x.id===b.dataset.sid); s.bloq=!s.bloq; b.classList.toggle('on',s.bloq); b.textContent=(s.bloq?'🚫 ':'')+s.nombre;
+        try{ await Mas.api(`/api/estado/${c}/bloqueos`,{method:'POST',body:JSON.stringify({valor:{ids:est.sitios.filter(x=>x.bloq).map(x=>x.id),at:Date.now(),de:localStorage.getItem('mor_yo')||''},reemplazar:true})}); toast(s.bloq?`${s.nombre}: bloqueado. Mor se entera en menos de un minuto.`:`${s.nombre}: permitido.`,5000); }catch(e){ toast('No se ha podido guardar: '+e.message); } });
+      if(est.ntfy) q('ntfy').innerHTML=`Para que te avise aunque Mor esté cerrado: instala la app gratis <b>ntfy</b> y suscríbete a <code style="user-select:all">${esc(est.ntfy)}</code>`;
+      const r=await this.leerDeMor(); const yo=Vida.norm(localStorage.getItem('mor_yo')||''); const L=(r.L||[]).filter(m=>m.de==='Mor'&&(/^(todos|familia)$/i.test(m.para||'')||Vida.norm(m.para||'')===yo)||(/^mor$/i.test(m.para||'')&&yo&&Vida.norm(m.de||'')===yo)).sort((a,b)=>(a.creado||0)-(b.creado||0)).slice(-20);
+      q('chat').innerHTML=L.map(m=>`<div style="margin:3px 0;${m.de==='Mor'?'':'text-align:right'}"><span style="display:inline-block;padding:5px 9px;border-radius:12px;background:${m.de==='Mor'?(m.tipo==='apuro'?'rgba(255,80,80,.2)':'rgba(127,216,255,.15)'):'rgba(255,138,61,.2)'}">${m.de==='Mor'?'<b>Mor:</b> ':''}${esc(m.texto)}</span></div>`).join('')||'<small>Sin mensajes.</small>'; q('chat').scrollTop=1e6; };
+    q('env').onclick=async()=>{ const yo=q('yo').value.trim(), t=q('txt').value.trim(); if(!yo){ q('yo').focus(); return toast('Pon quién eres'); } if(!t) return; localStorage.setItem('mor_yo',yo); q('txt').value='';
+      try{ await Mas.api(`/api/datos/${c}/mensajes`,{method:'POST',body:JSON.stringify({de:yo,para:'Mor',texto:t,estado:'pendiente'})}); setTimeout(pinta,400); setTimeout(pinta,5000); setTimeout(pinta,12000); }catch(e){ toast('No se ha podido enviar: '+e.message); } };
+    q('txt').addEventListener('keydown',e=>{ if(e.key==='Enter') q('env').click(); });
+    try{ if(window.Notification&&Notification.permission==='default') Notification.requestPermission(); }catch(e){}
+    pinta(); const iv=setInterval(pinta,15000); } };
+/* el robot publica su estado y atiende lo que le escriben; los demás aparatos leen lo de Mor */
+setInterval(()=>{ if(Modo.robot()) Remoto.publicar(); },10000);
+const _rev165=Mas.revisarMensajes.bind(Mas); Mas.revisarMensajes=async function(){ try{ if(Modo.robot()) await Remoto.atender(); else await Remoto.leerDeMor(); }catch(e){} return _rev165(); };
+setInterval(()=>{ if(!MorNube.ws) Mas.revisarMensajes(); },Modo.robot()?30000:60000);
+CMDS.splice(2,0,['/dondemor','Ver desde aquí dónde está Mor, bloquear sitios y escribirle',()=>Remoto.panel()]);
+/* apuros */
+const Apuros={ volcadoT:0, camT:0, ruedasT:0, vueltas:[] };
+setInterval(()=>{ if(!Modo.robot()) return; const ahora=Date.now(), sit=(Mapa.aqui()||{}).nombre;
+  if(Sentidos.volcado){ Apuros.volcadoT=Apuros.volcadoT||ahora; if(ahora-Apuros.volcadoT>30000) Remoto.apuro('volcado',`Me he caído${sit?' en '+sit:''} y no puedo levantarme solo.`); } else Apuros.volcadoT=0;
+  if(Ahorro.bat<=.1&&!Ahorro.carga) Remoto.apuro('bateria',`Me queda un ${Math.round(Ahorro.bat*100)}% de batería${sit?' (estoy en '+sit+')':''}. ¿Me enchufáis?`);
+  if(Ojos.fallos>=3){ Apuros.camT=Apuros.camT||ahora; if(ahora-Apuros.camT>60000) Remoto.apuro('camara','No consigo abrir la cámara: estoy ciego.'); } else Apuros.camT=0;
+  if(localStorage.getItem('mor_cuerpo')&&Cuerpo.dev&&!Cuerpo.on){ Apuros.ruedasT=Apuros.ruedasT||ahora; if(ahora-Apuros.ruedasT>120000) Remoto.apuro('ruedas','He perdido la conexión con mis ruedas.'); } else Apuros.ruedasT=0;
+  Apuros.vueltas=Apuros.vueltas.filter(t=>ahora-t<120000); if(Apuros.vueltas.length>=3){ Apuros.vueltas=[]; Remoto.apuro('atascado',`Creo que me he atascado${sit?' en '+sit:''}: no encuentro por dónde pasar.`); } },5000);
+const _res165=Navegar.resolver.bind(Navegar); Navegar.resolver=async function(h){ const r=await _res165(h); if(r&&r.d==='vuelta') Apuros.vueltas.push(Date.now()); return r; };
 
 /* =====================================================================
    15. DESPERTAR
