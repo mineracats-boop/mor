@@ -7577,7 +7577,7 @@ const _pstream140=Prov.stream.bind(Prov); Prov.stream=async function(p,body,onTe
   return null; };
 /* 4) reflejos: sin cerebro */
 const Reflejos={ hora(){ const d=new Date(); const h=d.getHours(), m=d.getMinutes(); const hh=h%12||12; const parte=h<6?'de la madrugada':h<13?'de la mañana':h<21?'de la tarde':'de la noche';
-    return `Son las ${hh===1?'una':hh}${m?(m===15?' y cuarto':m===30?' y media':m===45?' menos cuarto':' y '+m).replace(' menos cuarto',''):' en punto'} ${parte}.`.replace(/las una/,'la una'); },
+    return `Son las ${hh===1?'una':hh}${m?(m===15?' y cuarto':m===30?' y media':m===45?' menos cuarto':' y '+(m===1?'un minuto':m)).replace(' menos cuarto',''):' en punto'} ${parte}.`.replace(/^Son las una/,'Es la una'); },
   probar(t){ const n=Vida.norm(t).replace(/[^a-z0-9ñ ]/g,' ').replace(/\s+/g,' ').trim(), q=Personas.quien();
     if(/^(mor )?(que hora es|que hora tienes|me dices la hora|dime la hora|tienes hora)( mor)?$/.test(n)) return this.hora();
     if(/^(mor )?(que dia es hoy|a que estamos hoy|que fecha es hoy|que dia es|a cuanto estamos)( mor)?$/.test(n)){ const d=new Date(); return 'Hoy es '+d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})+'.'; }
