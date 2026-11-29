@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v120</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v121</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v120 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v121 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9333,9 +9333,6 @@ setInterval(()=>Cabeza.tick(),250);
    - «mirar_bien»: para preguntas de detalle hace una FOTO de verdad (toda
      la resolución de la cámara) y la mira un modelo listo (Claude si está,
      si no Gemini).
-   - Ajedrez: Mor lleva la partida de verdad. Lee el tablero, comprueba qué
-     jugada LEGAL explica lo que ve (no se inventa nada) y sus jugadas son
-     siempre legales. Como no tiene manos, te dice qué pieza mover.
    - Sígueme desde Mor Control: sigue a quien lo pide (por su cara) y, si le
      pierde, gira buscándole y pregunta dónde está.
    - Sitio comprobado con la imagen: cada pocos minutos parado, al llegar a
@@ -9355,38 +9352,11 @@ const Foto={ async tomar(max=1280){ try{ const tr=Cam.stream&&Cam.stream.getVide
         mensajes:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}},{type:'text',text:pregunta}]}]}); return json?JSON.parse(t.replace(/^[^{\[]*/,'').replace(/[^}\]]*$/,'')):t; }catch(e){ Diag.ap('foto','claude: '+e.message); } }
     if(json) return await geminiJSON((sistema?sistema+'\n':'')+pregunta,json,[{inline_data:{mime_type:'image/jpeg',data:img}}],MODELOS_LISTOS,30000);
     return String(await gemini({systemInstruction:{parts:[{text:sistema||'Miras por la cámara de un robot de casa. Contesta en español, corto, solo lo que ves de verdad.'}]},contents:[{role:'user',parts:[{text:pregunta},{inline_data:{mime_type:'image/jpeg',data:img}}]}]},MODELOS_LISTOS,30000)); } };
-/* --- ajedrez --- */
-const Ajedrez={ C:null, juego:null, color:'b', hist:[],
-  async lib(){ if(this.C) return this.C; const m=await import('https://cdn.jsdelivr.net/npm/chess.js@1.0.0/dist/esm/chess.js'); this.C=m.Chess; return this.C; },
-  colocacion(fen){ return String(fen||'').split(' ')[0]; },
-  async empezar(color){ const C=await this.lib(); this.juego=new C(); this.color=/blanc/i.test(color||'')?'w':'b'; this.hist=[]; Diag.ap('ajedrez','partida nueva, Mor lleva '+(this.color==='w'?'blancas':'negras'));
-    return {ok:true,mor:this.color==='w'?'blancas':'negras',haz:this.color==='w'?'Empiezas tú pensando la primera jugada con juega_tu.':'Dile que empiece él (blancas) y que te avise cuando haya movido.'}; },
-  async leer(){ const r=await Foto.ver('Mira el tablero de ajedrez. Escribe la colocación de las piezas en notación FEN (solo la primera parte, de la fila 8 a la 1, vista desde las blancas). Si no se ve todo el tablero, dilo en "problema".',{json:{type:'OBJECT',properties:{fen:{type:'STRING'},problema:{type:'STRING'}},required:['fen']},sistema:'Eres muy preciso leyendo tableros de ajedrez en fotos.'}); return r; },
-  difs(a,b){ const ex=f=>{ const o=[]; for(const row of f.split('/')) for(const ch of row){ if(/\d/.test(ch)) for(let i=0;i<+ch;i++) o.push('.'); else o.push(ch); } return o; }; const A=ex(a), B=ex(b); let d=0; for(let i=0;i<64;i++) if(A[i]!==B[i]) d++; return A.length===64&&B.length===64?d:99; },
-  async heMovido(dicha){ if(!this.juego) await this.empezar('negras'); const g=this.juego; if(g.turn()===this.color) return {ok:false,haz:'Ahora le toca a Mor, no a él: usa juega_tu.'};
-    if(dicha){ try{ const m=g.move(dicha); this.hist.push(m.san); return {ok:true,jugada:m.san,explica:this.decir(m)}; }catch(e){ /* miramos el tablero */ } }
-    let vista=null; try{ vista=await this.leer(); }catch(e){}
-    if(!vista||!vista.fen) return {ok:false,haz:'No ves bien el tablero: pídele que te diga su jugada (por ejemplo «caballo a f3») o que te acerque al tablero.'};
-    let mejor=null; for(const mv of g.moves({verbose:true})){ g.move(mv); const d=this.difs(this.colocacion(g.fen()),vista.fen); g.undo(); if(!mejor||d<mejor.d) mejor={mv,d}; }
-    if(!mejor||mejor.d>4) return {ok:false,haz:'Lo que ves no encaja con ninguna jugada legal. Dile que no lo ves claro y pídele que te diga su jugada.'+(vista.problema?' ('+vista.problema+')':'')};
-    const m=g.move(mejor.mv); this.hist.push(m.san); Diag.ap('ajedrez','él: '+m.san+' (diferencias '+mejor.d+')'); return {ok:true,jugada:m.san,explica:this.decir(m),seguro:mejor.d<=1}; },
-  async juegaTu(){ if(!this.juego) await this.empezar('blancas'); const g=this.juego; if(g.isGameOver()) return {ok:false,fin:this.fin()}; if(g.turn()!==this.color) return {ok:false,haz:'Le toca a él: espera a que mueva.'};
-    const legales=g.moves(); let san=null;
-    try{ const p=`Partida de ajedrez. FEN: ${g.fen()}\nJugadas hasta ahora: ${this.hist.join(' ')||'(ninguna)'}\nJuegas con ${this.color==='w'?'blancas':'negras'} contra un chaval: juega bien pero sin ser imposible. Jugadas legales: ${legales.join(' ')}\nResponde SOLO la jugada elegida en SAN, tal cual aparece en la lista.`;
-      const t=Claude.listo()?await Claude.pedir({model:Claude.MOD.listo,max:20,timeout:25000,mensajes:[{role:'user',content:p}]}):String(await gemini({contents:[{role:'user',parts:[{text:p}]}],generationConfig:{temperature:.3,maxOutputTokens:20}},MODELOS_LISTOS,20000));
-      const c=(t.match(/[KQRBNO][\w=+#-]*|[a-h][1-8x][\w=+#]*/)||[''])[0]; if(legales.includes(c)) san=c; }catch(e){}
-    if(!san){ const caps=legales.filter(x=>/x/.test(x)); san=(caps.length?caps:legales)[Math.floor(Math.random()*(caps.length||legales.length))]; }
-    const m=g.move(san); this.hist.push(m.san); Diag.ap('ajedrez','Mor: '+m.san); return {ok:true,jugada:m.san,explica:this.decir(m),haz:'Díselo y pídele que mueva él tu pieza (no tienes manos).'+(g.isGameOver()?' '+this.fin():'')}; },
-  decir(m){ const P={p:'el peón',n:'el caballo',b:'el alfil',r:'la torre',q:'la dama',k:'el rey'}; return `${P[m.piece]} de ${m.from} a ${m.to}${m.captured?' y come '+P[m.captured]:''}${/\+/.test(m.san)?', jaque':''}`; },
-  fin(){ const g=this.juego; if(!g) return ''; if(g.isCheckmate()) return 'Jaque mate: gana '+(g.turn()===this.color?'él':'Mor')+'.'; if(g.isDraw()) return 'Tablas.'; return ''; },
-  estado(){ return this.juego?{fen:this.juego.fen(),turno:this.juego.turn()===this.color?'Mor':'él',jugadas:this.hist.join(' ')}:{sin_partida:true}; } };
 LIVE_TOOLS[0].functionDeclarations.push(
-  {name:'mirar_bien',description:'Para mirar algo con detalle por la cámara (leer un texto, ver qué es un objeto pequeño, contar cosas, un dibujo, un tablero…). Hace una foto de verdad y la mira un cerebro listo. Úsala siempre que te pregunten algo concreto de lo que ves y no estés seguro: NUNCA te inventes lo que no ves.',parameters:{type:'OBJECT',properties:{pregunta:{type:'STRING'}},required:['pregunta']}},
-  {name:'ajedrez',description:'Para jugar al ajedrez de verdad con el tablero que tienes delante. que="empezar" (con color: blancas/negras para Mor), "he_movido" (cuando él dice que ha movido; si dice cuál, pásala en jugada), "juega_tu" (te toca: te da tu jugada, siempre legal), "estado". No te inventes jugadas: usa siempre esta herramienta.',parameters:{type:'OBJECT',properties:{que:{type:'STRING'},color:{type:'STRING'},jugada:{type:'STRING'}},required:['que']}});
-const _tools179=Live.tools; Live.tools=async function(calls){ const mias=calls.filter(c=>c.name==='mirar_bien'||c.name==='ajedrez'), resto=calls.filter(c=>!mias.includes(c));
+  {name:'mirar_bien',description:'Para mirar algo con detalle por la cámara (leer un texto, ver qué es un objeto pequeño, contar cosas, un dibujo, un tablero…). Hace una foto de verdad y la mira un cerebro listo. Úsala siempre que te pregunten algo concreto de lo que ves y no estés seguro: NUNCA te inventes lo que no ves.',parameters:{type:'OBJECT',properties:{pregunta:{type:'STRING'}},required:['pregunta']}});
+const _tools179=Live.tools; Live.tools=async function(calls){ const mias=calls.filter(c=>c.name==='mirar_bien'), resto=calls.filter(c=>!mias.includes(c));
   for(const c of mias){ const a=c.args||{}; let r;
-    try{ if(c.name==='mirar_bien') r={ve:await Foto.ver(a.pregunta||'¿Qué ves?')};
-      else if(a.que==='empezar') r=await Ajedrez.empezar(a.color); else if(a.que==='he_movido') r=await Ajedrez.heMovido(a.jugada); else if(a.que==='juega_tu') r=await Ajedrez.juegaTu(); else r=Ajedrez.estado(); }
+    try{ r={ve:await Foto.ver(a.pregunta||'¿Qué ves?')}; }
     catch(e){ r={error:e.message,haz:'Di que ahora no puedes verlo bien.'}; }
     if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:c.id,name:c.name,response:r}]}})); }
   if(resto.length) return _tools179.call(this,resto); };
