@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v116</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v117</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v116 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v117 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9212,6 +9212,39 @@ const _tk175=Faces.tick; Faces.tick=async function(){ const r=await _tk175.call(
 const _rk175=Faces.rank.bind(Faces); Faces.rank=function(d){ const R=_rk175(d); try{ if(R.length&&Date.now()-(this._logR||0)>15000){ this._logR=Date.now(); Diag.ap('cara','se parece a '+R.slice(0,2).map(x=>x.p.name+' '+x.d.toFixed(2)).join(' · ')); } }catch(e){} return R; };
 /* Mor Control: más suave para el robot */
 const _pub175=Remoto.publicar.bind(Remoto); Remoto.publicar=function(ya){ if(!ya&&Date.now()-this._at<45000) return; return _pub175(ya); };
+
+/* =====================================================================
+   176. FICHAS DE LA FAMILIA DESDE MOR CONTROL
+   Desde Mor Control se mandan 4 fotos de una persona (delante, izquierda,
+   derecha y detrás), su nombre, quién es y una pequeña descripción. Mor
+   aprende la cara con la de delante y los dos perfiles (los perfiles
+   ayudan cuando no le miras de frente) y guarda la descripción en su ficha.
+   La de detrás no sirve para la cara: queda en la ficha para Mor Control.
+   ===================================================================== */
+const Familia={
+  async img(d){ const im=new Image(); im.src='data:image/jpeg;base64,'+d; await im.decode(); return im; },
+  async foto(m){ if(!(await Faces.load())) return {ok:false,msg:'no he podido cargar el reconocimiento de caras'};
+    const nombre=String(m.nombre||'').trim().slice(0,40); if(!nombre) return {ok:false,msg:'falta el nombre'};
+    let p=Faces.people.find(x=>Vida.norm(x.name)===Vida.norm(nombre)); if(!p){ p={id:'p'+Date.now(),name:nombre.replace(/^./,c=>c.toUpperCase()),rel:m.rel||'',descs:[],at:Date.now()}; Faces.people.push(p); }
+    if(m.lado==='detras'){ p.fotoDetras=true; await DB.put('people',p); return {ok:true,msg:'foto de espaldas guardada (para la ficha)'}; }
+    const im=await this.img(m.d); let r=await Faces.describe(im); if(!r||!r.length) return {ok:false,msg:'no veo ninguna cara en esta foto: que se vea bien la cara, con luz'};
+    const f=r.slice().sort((a,b)=>b.detection.box.width*b.detection.box.height-a.detection.box.width*a.detection.box.height)[0], d=Array.from(f.descriptor);
+    if(m.lado==='delante'){ p.descs=[...(p.descs||[]),d].slice(-30);
+      try{ const b=f.detection.box, c=document.createElement('canvas'); c.width=c.height=96; const pad=b.width*.25; c.getContext('2d').drawImage(im,b.x-pad,b.y-pad,b.width+2*pad,b.height+2*pad,0,0,96,96); p.mini=c.toDataURL('image/jpeg',.7); }catch(e){} }
+    else { p.descsDif=[...(p.descsDif||[]),d].slice(-12); }
+    /* ¿se parece demasiado a otra persona? avisar */
+    let otro=null; try{ const R=Faces.rank(f.descriptor).filter(x=>x.p!==p); if(R[0]&&R[0].d<.4) otro=R[0].p.name; }catch(e){}
+    await DB.put('people',p); Diag.ap('familia',`cara de ${p.name} (${m.lado})`); return {ok:true,msg:`cara ${({delante:'de frente',izq:'del lado izquierdo',der:'del lado derecho'})[m.lado]||''} aprendida${otro?' (ojo: se parece mucho a '+otro+')':''}`}; },
+  async fin(m){ const nombre=String(m.nombre||'').trim(); const p=Faces.people.find(x=>Vida.norm(x.name)===Vida.norm(nombre)); if(p){ if(m.rel) p.rel=m.rel; if(m.desc) p.desc=String(m.desc).slice(0,300); await DB.put('people',p); }
+    const f=Personas.ficha(nombre,true); if(f){ if(m.rel) f.rel=m.rel; if(m.desc){ f.datos=(f.datos||[]).filter(x=>!/^Cómo es: /.test(x.t)); Personas.apuntar(nombre,'Cómo es: '+String(m.desc).slice(0,300)); } } saveMem();
+    Remoto._at=0; Remoto.publicar(true); return {ok:true,msg:`ficha de ${nombre} guardada`}; },
+  lista(){ return Faces.people.map(p=>{ const f=Personas.buscar(p.name)||{}; return {nombre:p.name,rel:p.rel||f.rel||'',caras:(p.descs||[]).length,perfiles:(p.descsDif||[]).length,mini:p.mini||null,desc:p.desc||((f.datos||[]).find(x=>/^Cómo es: /.test(x.t))||{t:''}).t.replace(/^Cómo es: /,'')}; }); } };
+const _est176=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est176(); try{ e.familia=Familia.lista(); }catch(x){} return e; };
+const _con176=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con176(); const w=this.ws; if(!w||w._f176) return; w._f176=true;
+  w.addEventListener('message',async e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='persona') return; let r;
+    try{ r=m.accion==='fin'?await Familia.fin(m):await Familia.foto(m); }catch(x){ r={ok:false,msg:'error: '+x.message}; }
+    try{ w.send(JSON.stringify({t:'personaok',lado:m.lado||'fin',ok:r.ok,msg:r.msg})); }catch(x){} }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 
 /* =====================================================================
    15. DESPERTAR
