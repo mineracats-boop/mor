@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v102</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v103</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v102 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v103 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8468,8 +8468,8 @@ const Claude={
     return `<div class="pvIt" id="pvClaude"><div class="pvTop"><b>Claude</b><span class="pvTag">el más listo</span><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Conseguir llave</a></div>
       <small>Usa los créditos de API que vienen con el Max (no gasta el chat de Claude ni cobra nada si no hay tarjeta). Lo usa para preguntas difíciles y para la memoria.</small>
       <div class="row"><input type="text" id="clKey" placeholder="Pega aquí la llave de Claude (sk-ant-…)" value="${c.pv_claude_key?'••••••••':''}" autocomplete="off" style="flex:1"><button class="tbtn" id="clProbar">Probar</button></div>
-      <div class="row"><small style="flex:1">Tope de gasto al día (US$)</small><input type="number" id="clTope" min="0" step="0.5" value="${this.tope()}" style="width:80px"></div>
-      <small class="pvEst" id="clEst">${c.pv_claude_key?'Lista':'Sin llave'} · hoy ${g.hoy.toFixed(3)} $ (${g.n} usos) · este mes ${g.mes.toFixed(2)} $</small></div>`; }
+      <div class="row"><small style="flex:1">Tope al día de los créditos regalados (US$, no es dinero tuyo)</small><input type="number" id="clTope" min="0" step="0.5" value="${this.tope()}" style="width:80px"></div>
+      <small class="pvEst" id="clEst">${c.pv_claude_key?'Lista':'Sin llave'} · créditos regalados usados: hoy ${g.hoy.toFixed(3)} $ (${g.n} usos) · este mes ${g.mes.toFixed(2)} $ de 100 $</small></div>`; }
 };
 const _abrir163=Prov.abrir.bind(Prov); Prov.abrir=function(){ _abrir163(); try{ $('pvLista').insertAdjacentHTML('afterbegin',Claude.tarjeta());
   $('clTope').onchange=()=>{ const v=Math.max(0,parseFloat($('clTope').value)||0); Conn.set({pv_claude_tope:v}); };
