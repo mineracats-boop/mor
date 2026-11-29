@@ -922,7 +922,7 @@ const Voice={on:true,eleven:!!ELEVEN_KEY,gem:true,piper:null,piperState:'off',ge
 if(!localStorage.getItem('mor_v70cam')){ localStorage.setItem('mor_v70cam','1'); localStorage.setItem('mor_cam','user'); }
 const Cam={on:false,stream:null,prev:null,cv:document.createElement('canvas'),
   async start(){
-    try{ this.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:localStorage.getItem('mor_cam')||'user',width:640,height:480},audio:false}); }
+    try{ this.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:localStorage.getItem('mor_cam')||'user',width:{ideal:1280},height:{ideal:960},aspectRatio:{ideal:4/3}},audio:false}); }
     catch(e){ localSay('MOR no poder abrir ojos de cámara… ¿tú dar permiso?','triste'); return false; }
     const v=$('video'); v.srcObject=this.stream; await v.play(); this.on=true; $('camBox').style.display='block'; this.track();
     DB.all('people').then(p=>{ if(p.length) Faces.load(); }); if(typeof Live!=='undefined'&&Live.on) Live.videoLoop(); return true;
@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v122</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v123</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v122 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v123 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -7442,7 +7442,7 @@ CMDS.splice(2,0,['/personas','Lo que Mor sabe de cada persona de la familia',()=
 const Ojos={ fallos:0, ultimo:0, async revisar(){ if(!Modo.robot()||document.hidden) return; const ok=Cam.on&&Cam.stream&&Cam.stream.active&&Cam.stream.getVideoTracks().some(t=>t.readyState==='live');
     if(ok){ this.fallos=0; return; } if(Date.now()-this.ultimo<8000) return; this.ultimo=Date.now();
     try{ if(Cam.stream) Cam.stream.getTracks().forEach(t=>t.stop()); }catch(e){} Cam.on=false; localStorage.setItem('mor_cam','user');
-    try{ const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false}); const v=$('video'); v.srcObject=s; await v.play(); Cam.stream=s; Cam.on=true; Cam.track(); this.fallos=0; Faces.load(); }
+    try{ const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:960},aspectRatio:{ideal:4/3}},audio:false}); const v=$('video'); v.srcObject=s; await v.play(); Cam.stream=s; Cam.on=true; Cam.track(); this.fallos=0; Faces.load(); }
     catch(e){ this.fallos++; console.warn('Cámara:',e.name,e.message); if(this.fallos===3) Robot.decir('No consigo abrir mi cámara de delante. ¿Me das permiso para la cámara?','triste'); } } };
 setInterval(()=>Ojos.revisar(),3000);
 const _send137=send; send=async function(text,opts={}){ if(Modo.robot()&&text&&!(opts&&opts.event)){ Mas.dormidos={}; ultimaPalabra=Date.now(); } return _send137(text,opts); };
@@ -8135,7 +8135,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) Pantalla
 setInterval(()=>{ if(Modo.robot()) Pantalla.pedir(); else if(Pantalla.lock){ try{ Pantalla.lock.release(); }catch(e){} Pantalla.lock=null; } },5000);
 addEventListener('touchstart',()=>Pantalla.pedir(),{passive:true});
 let _ultGente=Date.now();
-const _vtick153=Vista.tick.bind(Vista); Vista.tick=function(){ if((Faces.now||[]).length||Vista.hecho) _ultGente=Date.now(); const ahorro=Date.now()-_ultGente>10*60000; if(ahorro&&(this._sk=(this._sk||0)+1)%8) return; return _vtick153(); };
+const _vtick153=Vista.tick.bind(Vista); Vista.tick=function(){ if((Faces.now||[]).length||Vista.hecho) _ultGente=Date.now(); const ahorro=Date.now()-_ultGente>10*60000&&!(Modo.robot()&&(Ahorro.bat||1)>.25);   /* v123: en modo robot sus ojos no descansan (salvo batería baja) */ if(ahorro&&(this._sk=(this._sk||0)+1)%8) return; return _vtick153(); };
 
 /* =====================================================================
    154. MODO TRANQUILO, QUIÉN HABLA CUANDO HAY VARIOS Y MODO NIÑOS
@@ -8513,7 +8513,7 @@ setTimeout(()=>{ try{ if(Claude.key()){ const g=Claude.gasto(); Diag.ap('claude'
 const Camaras={ cambiando:false, desde:0, sinTrasera:false,
   lado(){ return localStorage.getItem('mor_cam')==='environment'?'environment':'user'; },
   atras(){ return this.lado()==='environment'; },
-  async abrir(lado){ const V={width:640,height:480};
+  async abrir(lado){ const V={width:{ideal:1280},height:{ideal:960},aspectRatio:{ideal:4/3}};
     try{ return await navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:{exact:lado}},V),audio:false}); }catch(e){}
     if(lado==='environment'){ try{ const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'); const t=ds.find(d=>/back|rear|tras|environment/i.test(d.label))||(ds.length>1?ds[ds.length-1]:null);
         if(t) return await navigator.mediaDevices.getUserMedia({video:Object.assign({deviceId:{exact:t.deviceId}},V),audio:false}); }catch(e){} return null; }
@@ -9444,6 +9444,37 @@ const _est180=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const 
 const _con180=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con180(); const w=this.ws; if(!w||w._f180) return; w._f180=true;
   w.addEventListener('message',e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='explorar') return; Explorar.poner(!!m.on); try{ w.send(JSON.stringify({t:'explorarok',on:Explorar.on,motivo:Explorar.puede()})); }catch(x){} }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+
+/* =====================================================================
+   181. OJOS SIEMPRE Y EN HORIZONTAL (v123)
+   - Modo robot solo en horizontal: al empezar se bloquea en horizontal y,
+     si el móvil está en vertical, pide girarlo.
+   - Cámara con más resolución (hasta 1280×960) y la vista nunca descansa
+     en modo robot (salvo con la batería por debajo del 25 %).
+   - Caras pequeñas o lejanas (desde el suelo): si ve a una persona pero
+     no encuentra su cara, hace «zoom» a la zona de la cabeza con toda la
+     resolución de la cámara y la busca ahí.
+   - Si la cámara se apaga por lo que sea, vuelve a encenderla enseguida.
+   ===================================================================== */
+const Horizontal={ async bloquear(){ try{ if(screen.orientation&&screen.orientation.lock) await screen.orientation.lock('landscape'); }catch(e){} },
+  aviso(){ if(!Modo.robot()){ const d=$('morGira'); if(d) d.remove(); return; } const vert=innerHeight>innerWidth*1.05; let d=$('morGira');
+    if(vert&&!d){ d=document.createElement('div'); d.id='morGira'; d.style.cssText='position:fixed;inset:0;z-index:9700;background:#050b18;color:#cfefff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font:600 18px system-ui;text-align:center'; d.innerHTML='<div style="font-size:64px">📱↻</div><div>Pon el móvil en horizontal</div><div style="font:14px system-ui;opacity:.7;max-width:260px">Mor solo funciona en horizontal: así ve más y reconoce mejor los sitios.</div>'; document.body.appendChild(d); }
+    else if(!vert&&d) d.remove(); } };
+addEventListener('resize',()=>Horizontal.aviso()); setInterval(()=>Horizontal.aviso(),2000); setTimeout(()=>Horizontal.aviso(),1200);
+const _emp181=Arranque.empezar.bind(Arranque); Arranque.empezar=async function(){ await _emp181(); await Horizontal.bloquear(); };
+document.addEventListener('fullscreenchange',()=>{ if(document.fullscreenElement&&Modo.robot()) Horizontal.bloquear(); });
+/* la cámara, siempre */
+setInterval(()=>{ try{ if(Modo.robot()&&!document.hidden&&!Camaras.cambiando&&(!Cam.on||!(Cam.stream&&Cam.stream.active))&&!Life.asleep){ Diag.ap('ojos','la cámara estaba apagada: la enciendo'); Ojos.revisar?Ojos.revisar():Cam.start(); } }catch(e){} },4000);
+/* zoom a la cabeza para caras pequeñas */
+const _desc181=Faces.describe.bind(Faces); Faces.describe=async function(src){ const r=await _desc181(src);
+  try{ if(r&&r.length||!src||src.tagName!=='VIDEO'||!Modo.robot()) return r; const P=Vista.persona; if(!P||Date.now()-P.at>1500||P.vn<.3||P.y<0||P.y>1) return r;
+    const W=src.videoWidth, H=src.videoHeight; if(!W) return r; const lado=Math.max(W*.18,Math.min(W*.6,(P.tam||.2)*W*2.2)), cx=P.x*W, cy=P.y*H, x0=Math.max(0,Math.min(W-lado,cx-lado/2)), y0=Math.max(0,Math.min(H-lado,cy-lado*.45));
+    const c=this._zc||(this._zc=document.createElement('canvas')); c.width=c.height=416; c.getContext('2d').drawImage(src,x0,y0,lado,lado,0,0,416,416);
+    const z=await _desc181(c); if(!z||!z.length) return r; const k=lado/416;
+    const mapa=f=>{ const b=f.detection.box, box={x:x0+b.x*k,y:y0+b.y*k,width:b.width*k,height:b.height*k}; const pos=(f.landmarks&&f.landmarks.positions||[]).map(p=>({x:x0+p.x*k,y:y0+p.y*k}));
+      return {descriptor:f.descriptor,detection:{box,score:f.detection.score,imageWidth:W,imageHeight:H},landmarks:{positions:pos,getLeftEye:()=>pos.slice(36,42),getRightEye:()=>pos.slice(42,48),getNose:()=>pos.slice(27,36),getMouth:()=>pos.slice(48,68)},expressions:f.expressions,zoom:true}; };
+    if(Date.now()-(this._zlog||0)>20000){ this._zlog=Date.now(); Diag.ap('caras','cara pequeña: la busco con zoom'); }
+    return z.map(mapa); }catch(e){ return r; } };
 
 /* =====================================================================
    15. DESPERTAR
