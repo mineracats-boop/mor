@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v110</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v111</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v110 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v111 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8686,14 +8686,14 @@ Mapa.tick=async function(){ if(!Modo.robot()||!Cam.on||document.hidden||busy||Ro
   const movido=this._movAt>this._fijo;
   if(!movido&&cur){   /* quieto: sigue en el mismo sitio */
     if(best&&best!==cur&&pb>.9&&pc<.6){ this.racha=this.racha&&this.racha.id===best.id?{id:best.id,n:this.racha.n+1}:{id:best.id,n:1}; if(this.racha.n>=3){ this.racha=null; this.cambiar(best.id,'lo veía mal'); this._fijo=ahora; } return; }
-    this.racha=null; if(!conGente&&pc<.88&&cur.fps.length<16&&ahora-(cur._aprAt||0)>60000){ cur._aprAt=ahora; cur.fps.push(f); this.guardar(); }
+    this.racha=null; if(!conGente&&pc<.88&&cur.fps.length<24&&ahora-(cur._aprAt||0)>60000){ cur._aprAt=ahora; cur.fps.push(f); this.guardar(); }
     return; }
-  if(best&&pb>.8&&(best===cur||pb-pc>.05)){ this.novedad=0;
-    if(best===cur){ this.racha=null; this._fijo=ahora; if(!conGente&&pb<.9&&cur.fps.length<16) cur.fps.push(f); return; }
+  if(best&&pb>Mapa.UMBRAL&&(best===cur||pb-pc>.05)){ this.novedad=0;
+    if(best===cur){ this.racha=null; this._fijo=ahora; if(!conGente&&pb<.9&&cur.fps.length<24) cur.fps.push(f); return; }
     this.racha=this.racha&&this.racha.id===best.id?{id:best.id,n:this.racha.n+1}:{id:best.id,n:1};
-    if(this.racha.n>=2){ this.racha=null; this.cambiar(best.id,'me he movido'); this._fijo=ahora; if(!conGente&&pb<.9&&best.fps.length<16) best.fps.push(f); } return; }
+    if(this.racha.n>=2){ this.racha=null; this.cambiar(best.id,'me he movido'); this._fijo=ahora; if(!conGente&&pb<.9&&best.fps.length<24) best.fps.push(f); } return; }
   if(pb<.8){ const o=this.mejor(f); if(o.s&&o.p>.86&&!this.sitios.includes(o.s)) return; }   /* era otro mapa: ya ha cambiado */
-  if(cur&&pc>.7) return;   /* duda: mejor no inventar sitios */
+  if((cur&&pc>Mapa.NUEVO)||pb>Mapa.NUEVO) return;   /* duda: mejor no inventar sitios */
   if(conGente) return;   /* con gente delante no se inventan sitios nuevos */
   if(++this.novedad<3) return; this.novedad=0; this.ocupado=true;
   try{ const img=this.foto(), n=await this.nombrar(img), id='s'+ahora.toString(36);
@@ -8929,6 +8929,56 @@ const _sm169=Salir.mostrar.bind(Salir); Salir.mostrar=function(){ const ya=$('mo
   try{ ControlCx.bloque(d); }catch(e){} };
 /* si Mor Control no puede verle, que lo diga el informe */
 setInterval(()=>{ if(Modo.robot()){ const e=ControlCx.estado(); if(e.t!==ControlCx._ult){ ControlCx._ult=e.t; Diag.ap('mor control',e.t); } } },10000);
+
+/* =====================================================================
+   170. UNA HABITACIÓN = UN SITIO
+   - Antes, una misma habitación vista desde otro lado parecía «otro sitio»
+     (pedía casi la misma imagen). Ahora reconoce el sitio aunque mire hacia
+     otro lado y solo crea uno nuevo si de verdad no se parece a nada.
+   - Junta solo los sitios repetidos que ya tiene: si se parecen, o si son
+     del mismo tipo y en una casa normal solo hay uno (salón, cocina…).
+   - «Mor, ordena los sitios», «olvida todos los sitios» (pide confirmar).
+   - Desde Mor Control: renombrar, juntar, borrar y ordenar sitios.
+   ===================================================================== */
+Mapa.UMBRAL=.62; Mapa.NUEVO=.5;
+const UNICOS=/^(salón|cocina|comedor|entrada|recibidor|terraza|jardín|garaje|despacho|cuarto de juegos)$/;
+Mapa.sim=function(a,b){ const P=[]; for(const x of a.fps) for(const y of b.fps) P.push(this.parecido(x,y)); if(!P.length) return 0; P.sort((p,q)=>q-p); const k=Math.min(3,P.length); return P.slice(0,k).reduce((u,v)=>u+v,0)/k; };   /* media de las 3 vistas más parecidas (no basta con una) */
+Mapa.juntar=function(a,b,por){ if(!a||!b||a===b) return; a.fps=[...a.fps,...b.fps].slice(-24); a.con=[...new Set([...(a.con||[]),...(b.con||[])])].filter(x=>x!==a.id&&x!==b.id); a.fijo=a.fijo||b.fijo; if(!a.foto) a.foto=b.foto;
+  this.sitios=this.sitios.filter(x=>x!==b); this.sitios.forEach(x=>{ x.con=[...new Set((x.con||[]).map(o=>o===b.id?a.id:o))].filter(o=>o!==x.id); });
+  if(this.actual===b.id) this.actual=a.id; if(Bloq.es(b.id)){ Bloq.ids.delete(b.id); Bloq.ids.add(a.id); Bloq.guardar(); } (this.hist||[]).forEach(h=>{ if(h.id===b.id){ h.id=a.id; h.nombre=a.nombre; } }); Diag.ap('sitio',`junto «${b.nombre}» con «${a.nombre}»${por?' ('+por+')':''}`); };
+Mapa.consolidar=function(){ let n=0, guard=0; const tipo=s=>(s.tipo||'').toLowerCase(), k=x=>Vida.norm(x.nombre||'').replace(/^(el|la|los|las)\s+/,'');
+  while(guard++<200){ let mejor=null;
+    for(let i=0;i<this.sitios.length;i++) for(let j=i+1;j<this.sitios.length;j++){ const A=this.sitios[i], B=this.sitios[j];
+      if(A.fijo&&B.fijo&&k(A)!==k(B)) continue;   /* los que tú has nombrado distinto no se juntan */
+      const sm=this.sim(A,B), mismoTipo=tipo(A)&&tipo(A)===tipo(B)&&tipo(A)!=='otro'&&tipo(A)!=='sitio';
+      const conocidos=tipo(A)&&tipo(B)&&!/^(otro|sitio)$/.test(tipo(A))&&!/^(otro|sitio)$/.test(tipo(B)), distintoTipo=conocidos&&tipo(A)!==tipo(B);
+      const ok=k(A)===k(B)||(distintoTipo?sm>=.88:mismoTipo?(UNICOS.test(tipo(A))?sm>=.4:sm>=.62):sm>=.75);
+      if(ok&&(!mejor||sm>mejor.sm)) mejor={A,B,sm}; }
+    if(!mejor) break; const {A,B}=mejor; const queda=(A.fijo&&!B.fijo)?A:(B.fijo&&!A.fijo)?B:(A.at<=B.at?A:B); this.juntar(queda,queda===A?B:A,'se parecen '+mejor.sm.toFixed(2)); n++; }
+  if(n){ this.guardar(); try{ Remoto.publicar(true); }catch(e){} } return n; };
+setTimeout(()=>{ try{ const n=Mapa.consolidar(); if(n) Diag.ap('sitios',`he juntado ${n} sitios repetidos; quedan ${Mapa.sitios.length}`); }catch(e){} },12000);
+setInterval(()=>{ try{ Mapa.consolidar(); }catch(e){} },10*60000);
+/* justo después de crear un sitio, mirar si en realidad ya lo conocía */
+const _sn170=Aprende.sitioNuevo.bind(Aprende); Aprende.sitioNuevo=function(S){ const n=Mapa.consolidar(); if(n&&!Mapa.sitios.includes(S)) return; return _sn170(S); };
+Mapa.borrar=function(id){ const s=this.sitios.find(x=>x.id===id); if(!s) return; this.sitios=this.sitios.filter(x=>x!==s); this.sitios.forEach(x=>x.con=(x.con||[]).filter(o=>o!==id)); if(this.actual===id) this.actual=null; Bloq.ids.delete(id); Bloq.guardar(); this.guardar(); Diag.ap('sitio','borro «'+s.nombre+'»'); };
+Mapa.borrarTodo=function(){ this.sitios=[]; this.actual=null; this.hist=[]; try{ localStorage.removeItem('mor_hist_sitios'); }catch(e){} Bloq.ids.clear(); Bloq.guardar(); this.guardar(); Diag.ap('sitio','olvido todos los sitios'); };
+/* por voz */
+const _send170=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<80){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,'').trim();
+    if(/^(mor )?(ordena|junta|arregla) (los |tus )?sitios( repetidos)?$/.test(n)){ logChat('u',t); const a=Mapa.sitios.length, k=Mapa.consolidar(); Robot.decir(k?`Hecho. Tenía ${a} sitios y ahora ${Mapa.sitios.length}.`:`No veo sitios repetidos. Tengo ${a}.`,'feliz'); return; }
+    if(/^(mor )?(olvida|borra) (todos )?(los |tus )?sitios$/.test(n)){ logChat('u',t); Mapa._borrarPend=Date.now(); Robot.decir(`¿Seguro? Olvidaría los ${Mapa.sitios.length} sitios que conozco. Si quieres, di: sí, olvídalos.`,'pensativo'); return; }
+    if(Mapa._borrarPend&&Date.now()-Mapa._borrarPend<40000&&/^(si|vale)( olvidalos| borralos)?$/.test(n)){ logChat('u',t); Mapa._borrarPend=0; Mapa.borrarTodo(); try{ Remoto.publicar(true); }catch(e){} Robot.decir('Vale, los he olvidado. Iré aprendiendo los sitios otra vez, uno por habitación.','neutral'); return; } }
+  return _send170(text,opts); };
+/* órdenes desde Mor Control */
+const _con170=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con170(); const w=this.ws; if(!w||w._sit) return; w._sit=true;
+  w.addEventListener('message',e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='sitio') return;
+    const S=id=>Mapa.sitios.find(x=>x.id===id); let r='';
+    if(m.accion==='renombrar'&&S(m.id)&&m.nombre){ const s=S(m.id); s.nombre=String(m.nombre).slice(0,40); s.fijo=true; Mapa.guardar(); Mapa.fusionar(); r='renombrado'; }
+    else if(m.accion==='juntar'&&S(m.id)&&S(m.con)){ Mapa.juntar(S(m.con),S(m.id),'Mor Control'); Mapa.guardar(); r='juntados'; }
+    else if(m.accion==='borrar'&&S(m.id)){ Mapa.borrar(m.id); r='borrado'; }
+    else if(m.accion==='ordenar'){ r='juntados '+Mapa.consolidar(); }
+    else if(m.accion==='borrarTodo'){ Mapa.borrarTodo(); r='todos borrados'; }
+    if(r){ Remoto._at=0; Remoto.publicar(true); try{ w.send(JSON.stringify({t:'sitiook',r,quedan:Mapa.sitios.length})); }catch(x){} } }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 
 /* =====================================================================
    15. DESPERTAR
