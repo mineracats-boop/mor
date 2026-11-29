@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v109</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v110</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v109 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v110 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8387,8 +8387,8 @@ const _sys160=systemPrompt; systemPrompt=function(){ const b=_sys160.apply(this,
 Faces.calidad=function(f){ try{ const b=f.detection.box, vw=$('video').videoWidth||640, sc=f.detection.score||1; const L=f.landmarks.positions;
     const media=(a,z)=>{ let x=0,y=0; for(let i=a;i<=z;i++){ x+=L[i].x; y+=L[i].y; } const n=z-a+1; return {x:x/n,y:y/n}; };
     const ojoI=media(36,41), ojoD=media(42,47), nariz=L[30], dx=ojoD.x-ojoI.x, dy=Math.abs(ojoD.y-ojoI.y);
-    const giro=dx>0?(nariz.x-ojoI.x)/dx:.5, frontal=giro>.3&&giro<.7&&dy/Math.max(1,dx)<.25, grande=Math.min(b.width,b.height)>=vw*.1;
-    return {ok:grande&&sc>=.55&&giro>.18&&giro<.82, buena:grande&&sc>=.7&&frontal, frontal}; }catch(e){ return {ok:true,buena:false}; } };
+    const giro=dx>0?(nariz.x-ojoI.x)/dx:.5, frontal=giro>.3&&giro<.7&&dy/Math.max(1,dx)<.25, grande=Math.min(b.width,b.height)>=vw*.1, vale=Math.min(b.width,b.height)>=vw*.06;
+    return {ok:vale&&sc>=.5&&giro>.15&&giro<.85, buena:grande&&sc>=.7&&frontal, frontal, peque:!grande}; }catch(e){ return {ok:true,buena:false}; } };
 /* ---- forma de la cara en 3D (MediaPipe) ---- */
 const Geo={ ult:null, PARES:[[33,133],[362,263],[133,362],[1,168],[98,327],[61,291],[234,454],[172,397],[10,152],[168,1],[1,152],[33,61],[263,291],[105,334],[4,0]],
   vec(lm){ const d=(a,b)=>Math.hypot(lm[a].x-lm[b].x,lm[a].y-lm[b].y,(lm[a].z-lm[b].z)); const io=d(33,263)||1; return this.PARES.map(([a,b])=>d(a,b)/io); },
@@ -8613,9 +8613,12 @@ Faces.tick=async function(){
       if(!q.ok){ if(tr.n){ names.push(tr.n); cajas.push({n:tr.n,x,at:ahora}); } continue; }
       let p=this.match(f.descriptor); if(typeof Geo!=='undefined') p=Geo.decidir(f,x,p); const c=p?p.name:'desconocido', claro=p&&p._seguro&&ahora-p._seguro<1500;
       tr.hist=[...tr.hist,c].slice(-4); const dos=tr.hist.length>=2&&tr.hist.slice(-2).every(h=>h===c), tres=tr.hist.slice(-3).filter(h=>h===c).length>=2&&tr.hist.length>=3;
-      if(claro||dos||(tres&&c!=='desconocido')) tr.n=c; tr.pend=tr.n!==c;
+      if(claro||dos||(tres&&c!=='desconocido')){ if(c!=='desconocido'||!tr.n||ahora-(tr.okAt||0)>20000) tr.n=c; } if(tr.n&&tr.n!=='desconocido'&&c===tr.n) tr.okAt=ahora; tr.pend=tr.n!==c;
       if(tr.n){ names.push(tr.n); cajas.push({n:tr.n,x,at:ahora}); } }
-    this.tracks=this.tracks.filter(t=>ahora-t.at<15000); this.now=names; this.cajas=cajas;
+    /* quien ya estaba reconocido sigue ahí aunque ahora mire al tablero (mientras se vea a alguien) */
+    const hayAlguien=(r0||[]).length>0||(Vista.persona&&ahora-Vista.persona.at<5000);
+    for(const t of this.tracks) if(!usados.has(t)&&t.n&&t.n!=='desconocido'&&hayAlguien&&ahora-(t.okAt||t.at)<90000&&!names.includes(t.n)){ names.push(t.n); cajas.push({n:t.n,x:t.x,at:ahora,recordado:true}); }
+    this.tracks=this.tracks.filter(t=>ahora-t.at<15000||(t.n&&t.n!=='desconocido'&&ahora-(t.okAt||0)<90000)); this.now=names; this.cajas=cajas;
     for(const n of names){ if(n==='desconocido') continue; const p=this.people.find(x=>x.name===n);
       if(!this.seen[n]||ahora-this.seen[n]>15*60000){ const first=!this.seen[n]; this.seen[n]=ahora;
         if(Live.on) Live.note(`ahora mismo ves por la cámara${Camaras.atras()?' de ATRÁS (está detrás de ti)':''} a ${n}${p&&p.rel?' ('+p.rel+')':''}`);
@@ -8675,7 +8678,7 @@ setInterval(()=>{ try{ if(Sentidos.estado==='llevado'||Date.now()-(Cuerpo._mov||
 Mapa.nota=function(s,f){ const P=s.fps.map(q=>this.parecido(f,q)).sort((a,b)=>b-a); return P.length?(P[0]+(P[1]??P[0]))/2:0; };
 Mapa.cambiar=function(id,por){ const antes=this.actual; if(antes===id) return; this.unir(antes,id); this.actual=id; this._entroAt=Date.now(); const s=this.aqui(); if(s) s.visto=Date.now(); this.guardar(); Diag.ap('sitio',(s?s.nombre:'?')+' ('+por+')'); };
 Mapa.tick=async function(){ if(!Modo.robot()||!Cam.on||document.hidden||busy||Robot.linterna||this.ocupado) return; try{ if(Fuera.esExterior()) return; }catch(e){}
-  if(Camaras.atras()||Camaras.cambiando) return; if((Faces.now||[]).length) return;
+  if(Camaras.atras()||Camaras.cambiando) return; const conGente=(Faces.now||[]).length>0;
   const ahora=Date.now(), seMueve=ahora-this._movAt<90000; if(ahora-this._ult<(seMueve?3500:20000)) return; this._ult=ahora;
   const f=this.huella(); if(!f||f.luz<.12) return;
   const cur=this.aqui(), pc=cur?this.nota(cur,f):0; let best=null,pb=0;
@@ -8683,14 +8686,15 @@ Mapa.tick=async function(){ if(!Modo.robot()||!Cam.on||document.hidden||busy||Ro
   const movido=this._movAt>this._fijo;
   if(!movido&&cur){   /* quieto: sigue en el mismo sitio */
     if(best&&best!==cur&&pb>.9&&pc<.6){ this.racha=this.racha&&this.racha.id===best.id?{id:best.id,n:this.racha.n+1}:{id:best.id,n:1}; if(this.racha.n>=3){ this.racha=null; this.cambiar(best.id,'lo veía mal'); this._fijo=ahora; } return; }
-    this.racha=null; if(pc<.88&&cur.fps.length<16&&ahora-(cur._aprAt||0)>60000){ cur._aprAt=ahora; cur.fps.push(f); this.guardar(); }
+    this.racha=null; if(!conGente&&pc<.88&&cur.fps.length<16&&ahora-(cur._aprAt||0)>60000){ cur._aprAt=ahora; cur.fps.push(f); this.guardar(); }
     return; }
   if(best&&pb>.8&&(best===cur||pb-pc>.05)){ this.novedad=0;
-    if(best===cur){ this.racha=null; this._fijo=ahora; if(pb<.9&&cur.fps.length<16) cur.fps.push(f); return; }
+    if(best===cur){ this.racha=null; this._fijo=ahora; if(!conGente&&pb<.9&&cur.fps.length<16) cur.fps.push(f); return; }
     this.racha=this.racha&&this.racha.id===best.id?{id:best.id,n:this.racha.n+1}:{id:best.id,n:1};
-    if(this.racha.n>=2){ this.racha=null; this.cambiar(best.id,'me he movido'); this._fijo=ahora; if(pb<.9&&best.fps.length<16) best.fps.push(f); } return; }
+    if(this.racha.n>=2){ this.racha=null; this.cambiar(best.id,'me he movido'); this._fijo=ahora; if(!conGente&&pb<.9&&best.fps.length<16) best.fps.push(f); } return; }
   if(pb<.8){ const o=this.mejor(f); if(o.s&&o.p>.86&&!this.sitios.includes(o.s)) return; }   /* era otro mapa: ya ha cambiado */
   if(cur&&pc>.7) return;   /* duda: mejor no inventar sitios */
+  if(conGente) return;   /* con gente delante no se inventan sitios nuevos */
   if(++this.novedad<3) return; this.novedad=0; this.ocupado=true;
   try{ const img=this.foto(), n=await this.nombrar(img), id='s'+ahora.toString(36);
     const S={id,tipo:n.tipo,nombre:n.nombre,foto:img,fps:[f],con:[],at:ahora,visto:ahora}; this.sitios.push(S); this.cambiar(id,'sitio nuevo'); this._fijo=ahora; Aprende.sitioNuevo(S); }
