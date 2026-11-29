@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v115</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v116</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v115 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v116 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -1679,19 +1679,19 @@ ESTÁS EN UNA CONVERSACIÓN DE VOZ EN DIRECTO, como una llamada. Habla en españ
   },
   async micStart(){
     try{
-      this.micCtx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000});
+      const ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000}); try{ if(this.micCtx&&this.micCtx!==ctx&&this.micCtx.state!=='closed') this.micCtx.close().catch(()=>{}); }catch(x){} this.micCtx=ctx;   /* v116: cada arranque con su propio contexto (antes dos arranques seguidos se mezclaban y cortaban el micro) */
       const code=`class P extends AudioWorkletProcessor{constructor(){super();this.b=[];}process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++)this.b.push(c[k]);if(this.b.length>=1600){const o=new Int16Array(this.b.length);for(let k=0;k<this.b.length;k++){const s=Math.max(-1,Math.min(1,this.b[k]));o[k]=s<0?s*32768:s*32767;}this.port.postMessage(o.buffer,[o.buffer]);this.b=[];}}return true;}}registerProcessor('mic16',P);`;
-      const src=this.micCtx.createMediaStreamSource(this.mic), rate=this.micCtx.sampleRate;
+      const src=ctx.createMediaStreamSource(this.mic), rate=ctx.sampleRate;
       const sendPcm=buf=>{ if(!this.ws||this.ws.readyState!==1) return;
         this.ws.send(JSON.stringify({realtimeInput:{audio:{data:this.b64(buf),mimeType:'audio/pcm;rate='+rate}}})); };
       try{
-        await this.micCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'application/javascript'})));
-        this.node=new AudioWorkletNode(this.micCtx,'mic16'); this.node.port.onmessage=e=>sendPcm(e.data); src.connect(this.node);
+        await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'application/javascript'})));
+        if(this.micCtx!==ctx){ ctx.close().catch(()=>{}); return; } this.node=new AudioWorkletNode(ctx,'mic16'); this.node.port.onmessage=e=>sendPcm(e.data); src.connect(this.node);
       }catch(we){ // navegadores sin AudioWorklet: método clásico
-        this.node=this.micCtx.createScriptProcessor(2048,1,1);
+        if(this.micCtx!==ctx){ ctx.close().catch(()=>{}); return; } this.node=ctx.createScriptProcessor(2048,1,1);
         this.node.onaudioprocess=e=>{ const c=e.inputBuffer.getChannelData(0), o=new Int16Array(c.length);
           for(let k=0;k<c.length;k++){ const v=Math.max(-1,Math.min(1,c[k])); o[k]=v<0?v*32768:v*32767; } sendPcm(o.buffer); };
-        const mute=this.micCtx.createGain(); mute.gain.value=0; src.connect(this.node); this.node.connect(mute); mute.connect(this.micCtx.destination);
+        const mute=ctx.createGain(); mute.gain.value=0; src.connect(this.node); this.node.connect(mute); mute.connect(ctx.destination);
       }
     }catch(e){ console.warn('micro directo',e); this.stop('Mor no puede usar el micrófono en este aparato.'); }
   },
@@ -6614,7 +6614,8 @@ const Sentidos={ estado:'quieto', a:[], base:null, volcado:false, ultimo:{}, sue
     const gx=this.a.slice(-8).reduce((s,p)=>s+p.x,0)/8, gy=this.a.slice(-8).reduce((s,p)=>s+p.y,0)/8, gz=this.a.slice(-8).reduce((s,p)=>s+p.z,0)/8, gm=Math.hypot(gx,gy,gz)||1;
     if(varz<.25){ if(!this.base){ this.base=[gx/gm,gy/gm,gz/gm]; return; }
       const ang=Math.acos(Math.max(-1,Math.min(1,(gx*this.base[0]+gy*this.base[1]+gz*this.base[2])/gm)))*180/Math.PI;
-      if(!this.volcado&&ang>55){ this.volcadoT=this.volcadoT||t; if(t-this.volcadoT>2000){ this.volcado=true; this.reaccion('volcado','Me he caído… ¿me ayudas a ponerme de pie?','triste',15000); } }
+      if(!this.volcado&&ang>55){ this.volcadoT=this.volcadoT||t; if(t-this.volcadoT>2000){ if(!localStorage.getItem('mor_cuerpo')){ this.base=[gx/gm,gy/gm,gz/gm]; this.volcadoT=0; return; }   /* sin ruedas: le han dejado en otra postura, no se ha caído */
+        this.volcado=true; this.reaccion('volcado','Me he caído… ¿me ayudas a ponerme de pie?','triste',15000); } }
       else if(ang<25){ this.volcadoT=0; if(this.volcado){ this.volcado=false; this.reaccion('depie','¡Gracias! Ya estoy de pie otra vez.','feliz',5000); } } } },
   recalibrar(){ this.base=null; this.volcado=false; toast('Postura de pie apuntada: así está derecho'); },
   async fotoTrasera(){ let s=null, frontal=false;
@@ -8757,12 +8758,12 @@ const Remoto={ _fir:'', _at:0, apuro:null, apuros:{},
   async mini(s){ if(s.mini||!s.foto) return s.mini||null; try{ const im=new Image(); im.src=s.foto; await im.decode(); const c=document.createElement('canvas'); c.width=96; c.height=72; c.getContext('2d').drawImage(im,0,0,96,72); s.mini=c.toDataURL('image/jpeg',.6); Mapa.guardar(); }catch(e){} return s.mini||null; },
   async estado(){ const s=Mapa.aqui(); const L=[]; for(const x of Mapa.sitios) L.push({id:x.id,nombre:x.nombre,bloq:Bloq.es(x.id),mini:MorNube.listo?await this.mini(x):null});
     return {sitio:s?s.nombre:null,sitioId:s?s.id:null,desde:Mapa._entroAt,sitios:L,ve:[...new Set((Faces.now||[]).filter(n=>n&&n!=='desconocido'))],
-      bat:Math.round((Ahorro.bat||0)*100),carga:!!Ahorro.carga,cuerpo:!!Cuerpo.on,apuro:this.apuro&&Date.now()-this.apuro.at<3600000?this.apuro:null,ntfy:Vida.ntfy(),dormido:!awake,at:Date.now()}; },
+      bat:Math.round((Ahorro.bat||0)*100),carga:!!Ahorro.carga,cuerpo:!!Cuerpo.on,apuro:this.ultApuro&&Date.now()-this.ultApuro.at<3600000?this.ultApuro:null,ntfy:Vida.ntfy(),dormido:!awake,at:Date.now()}; },
   async publicar(ya){ if(!Modo.robot()||!Mas.codigo()) return; const ahora=Date.now(); if(!ya&&ahora-this._at<(MorNube.listo?20000:180000)) return;
     const e=await this.estado(), fir=JSON.stringify(Object.assign({},e,{at:0,desde:0})); if(!ya&&fir===this._fir&&ahora-this._at<15*60000) return;
     this._fir=fir; this._at=ahora; try{ await Mas.api(`/api/estado/${Mas.codigo()}/robot`,{method:'POST',body:JSON.stringify({valor:e,reemplazar:true})}); }catch(x){ this._at=ahora-15000; } },
   /* avisar a la familia si está en apuros */
-  async apuro(tipo,texto){ const ahora=Date.now(); if(ahora-(this.apuros[tipo]||0)<30*60000) return; this.apuros[tipo]=ahora; this.apuro={tipo,texto,at:ahora}; Diag.ap('apuro',texto);
+  async apuro(tipo,texto){ const ahora=Date.now(); if(ahora-(this.apuros[tipo]||0)<30*60000) return; this.apuros[tipo]=ahora; this.ultApuro={tipo,texto,at:ahora}; Diag.ap('apuro',texto);
     const c=Mas.codigo(); if(c) try{ await Mas.api(`/api/datos/${c}/mensajes`,{method:'POST',body:JSON.stringify({de:'Mor',para:'todos',texto,estado:'de-mor',tipo:'apuro'})}); }catch(e){}
     try{ await fetch('https://ntfy.sh/'+Vida.ntfy(),{method:'POST',headers:{Title:'Mor necesita ayuda',Priority:'high',Tags:'robot'},body:texto}); }catch(e){}
     this.publicar(true); },
@@ -8900,7 +8901,7 @@ Mirador.bucle=async function(){ if(this.lazo) return; this.lazo=true; let n=0, u
       const v=$('video'); if(!v.videoWidth){ dime('la cámara aún no da imagen'); try{ await v.play(); }catch(e){} await sleep(800); continue; }
       const d=Cam.snapshot(320); if(!d){ dime('no puedo sacar la imagen'); await sleep(800); continue; }
       if(w.bufferedAmount<250000){ w.send(JSON.stringify({t:'frame',d,lado:Camaras.lado(),at:Date.now()})); dime('mandando imagen'); }
-      await sleep(500); } }
+      await sleep(1000); } }
   catch(e){ this.responder('error: '+e.message); }
   finally{ this.lazo=false; this.aviso(); } };
 
@@ -9186,6 +9187,31 @@ const _sys174=systemPrompt; systemPrompt=function(extra){ let t=_sys174(extra); 
       else t+=`\nESTÁS EN ${String(m.nombre||'otro sitio').toUpperCase()} (no es tu casa). Aún no conoces sus salas: las irás aprendiendo.`; } }catch(e){} return t; };
 /* el mapa de un sitio nuevo empieza aprendiendo solo */
 const _cm174=Mas.cambiarMapa.bind(Mas); Mas.cambiarMapa=function(id,sil){ const r=_cm174(id,sil); try{ const m=Mas.mapas.lista[id]; if(m&&m.manual==null&&id!=='casa'){ m.manual=false; Mas.guardarMapas(); } Remoto.publicar(true); }catch(e){} return r; };
+
+/* =====================================================================
+   175. ARREGLOS DEL INFORME (v116)
+   - Pantalla: al abrir el modo robot, «Toca para empezar» (pantalla
+     completa + pantalla siempre encendida). Si el móvil quita el permiso,
+     lo vuelve a pedir, y además un vídeo mudo invisible la mantiene viva.
+   - Caras: el informe dice a quién ve y, si no reconoce, a quién se parece.
+   - Mor Control mirando la cámara: 1 imagen por segundo (antes 2), para no
+     frenar al robot; y el estado se publica con menos frecuencia.
+   ===================================================================== */
+const Arranque={ vid:null, ok:false,
+  video(){ if(this.vid) return; try{ const c=document.createElement('canvas'); c.width=2; c.height=2; const x=c.getContext('2d'); let k=0; setInterval(()=>{ x.fillStyle=(k++%2)?'#000':'#010101'; x.fillRect(0,0,2,2); },1000);
+      const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.setAttribute('playsinline',''); v.loop=true; v.srcObject=c.captureStream(1); v.style.cssText='position:fixed;width:1px;height:1px;opacity:.01;bottom:0;left:0;pointer-events:none'; document.body.appendChild(v); v.play().catch(()=>{}); this.vid=v; }catch(e){} },
+  async empezar(){ this.ok=true; try{ if(!document.fullscreenElement&&document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({navigationUI:'hide'}); }catch(e){} try{ AC.resume&&AC.resume(); }catch(e){}
+    this.video(); Pantalla.lock=null; await Pantalla.pedir(); const d=$('morEmpezar'); if(d) d.remove(); Diag.ap('pantalla','empezado: pantalla completa y siempre encendida'); },
+  mostrar(){ if(this.ok||$('morEmpezar')||!Modo.robot()) return; const d=document.createElement('div'); d.id='morEmpezar'; d.style.cssText='position:fixed;inset:0;z-index:9600;background:rgba(3,8,18,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#cfefff;font:15px system-ui;text-align:center';
+    d.innerHTML='<button style="padding:22px 34px;border-radius:24px;border:0;background:#ff8a3d;color:#1b0d02;font-size:22px;font-weight:800">Toca para empezar</button><div style="max-width:260px;opacity:.8">Así Mor se pone en pantalla completa y la pantalla no se apaga sola.</div>';
+    d.onclick=()=>this.empezar(); document.body.appendChild(d); } };
+setTimeout(()=>Arranque.mostrar(),1500); setInterval(()=>{ if(Modo.robot()&&!Arranque.ok) Arranque.mostrar(); },5000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&Modo.robot()){ Pantalla.lock=null; Pantalla.pedir(); if(Arranque.vid) Arranque.vid.play().catch(()=>{}); } });
+/* caras en el informe */
+const _tk175=Faces.tick; Faces.tick=async function(){ const r=await _tk175.call(this); try{ const n=[...new Set(this.now||[])].sort().join(', ')||'nadie'; if(n!==this._logN){ this._logN=n; Diag.ap('caras','veo: '+n); } }catch(e){} return r; };
+const _rk175=Faces.rank.bind(Faces); Faces.rank=function(d){ const R=_rk175(d); try{ if(R.length&&Date.now()-(this._logR||0)>15000){ this._logR=Date.now(); Diag.ap('cara','se parece a '+R.slice(0,2).map(x=>x.p.name+' '+x.d.toFixed(2)).join(' · ')); } }catch(e){} return R; };
+/* Mor Control: más suave para el robot */
+const _pub175=Remoto.publicar.bind(Remoto); Remoto.publicar=function(ya){ if(!ya&&Date.now()-this._at<45000) return; return _pub175(ya); };
 
 /* =====================================================================
    15. DESPERTAR
