@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v108</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v109</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v108 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v109 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8894,6 +8894,37 @@ Mirador.bucle=async function(){ if(this.lazo) return; this.lazo=true; let n=0, u
       await sleep(500); } }
   catch(e){ this.responder('error: '+e.message); }
   finally{ this.lazo=false; this.aviso(); } };
+
+/* =====================================================================
+   169. CONECTAR CON MOR CONTROL DESDE EL PROPIO ROBOT (menú ⚙)
+   En el menú de salir del modo robot sale si Mor Control puede verle y,
+   si falta algo (código de la familia o contraseña de sincronizar), se
+   pone ahí mismo sin salir del modo robot.
+   ===================================================================== */
+const ControlCx={
+  estado(){ if(!Mas.codigo()) return {ok:false,t:'Falta el código de la familia'}; if(!localStorage.getItem('mor_synckey')) return {ok:false,t:'Falta la contraseña de sincronizar'};
+    if(!MorNube.listo) return {ok:false,t:'Conectando con DatabasePro…'}; if(!(MorNube.ws&&MorNube.ws.readyState===1)) return {ok:false,t:'Sin aviso al instante (reintentando)'}; return {ok:true,t:'Mor Control puede verme ✓'}; },
+  bloque(d){ const e=this.estado(), c=Mas.codigo(), st='width:240px;padding:10px 12px;border-radius:12px;border:1px solid rgba(127,216,255,.35);background:#071226;color:#fff;font-size:15px';
+    const box=document.createElement('div'); box.style.cssText='display:flex;flex-direction:column;gap:8px;align-items:center;max-width:300px;text-align:center;color:#cfefff;font:14px system-ui';
+    box.innerHTML=`<div style="font-weight:700">Mor Control (${MOR_VER}): <span style="color:${e.ok?'#3ddc84':'#ffc24d'}">${esc(e.t)}</span></div>
+      ${c?'':`<input data-cx="cod" placeholder="Código de la familia (mor-…)" autocapitalize="off" style="${st}">`}
+      ${localStorage.getItem('mor_synckey')?'':`<input data-cx="pass" type="password" placeholder="Contraseña de sincronizar" style="${st}">`}
+      ${e.ok&&localStorage.getItem('mor_synckey')&&c?'':`<button data-cx="ok" style="min-width:240px;padding:12px;border-radius:18px;border:0;background:#ff8a3d;color:#1b0d02;font-size:15px;font-weight:700">Conectar con Mor Control</button>`}<small data-cx="m"></small>`;
+    d.appendChild(box); const q=x=>box.querySelector('[data-cx='+x+']');
+    box.addEventListener('focusin',()=>{ d._fijo=true; });
+    if(q('ok')) q('ok').onclick=async ev=>{ ev.stopPropagation(); d._fijo=true; const m=q('m');
+      try{ if(q('cod')){ const v=q('cod').value.trim().toLowerCase(); if(!/^mor-[a-z0-9]{8,30}$/.test(v)){ m.textContent='El código es como mor-abc123…'; return; } localStorage.setItem('mor_familia',v); }
+        if(q('pass')){ const p=q('pass').value; if(!p){ m.textContent='Pon la contraseña (la misma que en Mor Control)'; return; } m.textContent='Un momento…'; await Sync.clave(p); }
+        m.textContent='Conectando…'; MorNube.listo=false; if(MorNube.ws){ try{ MorNube.ws.onclose=null; MorNube.ws.close(); }catch(x){} MorNube.ws=null; }
+        await MorNube.probar(); await sleep(1500); await Remoto.publicar(true); const e2=this.estado();
+        m.textContent=e2.ok?'¡Listo! Ya puedes usar Mor Control.':(MorNube.listo?e2.t:'No conecta: puede que la contraseña no sea la de esta familia.'); if(e2.ok) setTimeout(()=>{ d._fijo=false; d.remove(); },2500); }
+      catch(x){ m.textContent='Error: '+x.message; } }; } };
+const _sm169=Salir.mostrar.bind(Salir); Salir.mostrar=function(){ const ya=$('morSalir'); _sm169(); const d=$('morSalir'); if(!d||ya||d._cx) return; d._cx=true;
+  const rm=d.remove.bind(d); d.remove=function(){ if(d._fijo) return; rm(); };
+  d.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b&&!b.dataset.cx) d._fijo=false; },true);
+  try{ ControlCx.bloque(d); }catch(e){} };
+/* si Mor Control no puede verle, que lo diga el informe */
+setInterval(()=>{ if(Modo.robot()){ const e=ControlCx.estado(); if(e.t!==ControlCx._ult){ ControlCx._ult=e.t; Diag.ap('mor control',e.t); } } },10000);
 
 /* =====================================================================
    15. DESPERTAR
