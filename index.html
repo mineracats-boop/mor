@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v125</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v126</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v125 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v126 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9541,6 +9541,230 @@ const _con183=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con1
     else t=`${r.seguro>=.55?'creo que estoy en':'no estoy seguro; puede que en'} ${r.sala} (${Math.round(r.seguro*100)} %)${r.cambio?' — lo he corregido':r.confirmar?' — lo confirmo en unos segundos':''}`;
     Remoto._at=0; await Remoto.publicar(true); try{ w.send(JSON.stringify({t:'sitiook',r:t,quedan:Mapa.sitios.length,donde:true})); }catch(x){} }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+
+/* =====================================================================
+   184. RECONOCER DE VERDAD: CARAS NUEVAS, SALAS NUEVAS Y LLAMADA SIN CORTES (v126)
+   - Caras: un segundo reconocimiento mucho mejor (Human: encuentra caras de
+     lado, desde abajo y medio tapadas, y su «huella» distingue mejor a las
+     personas y a los juguetes). Va dentro del móvil: las caras no salen de él.
+     Se aprende con las fichas de Mor Control y solo, cuando el reconocimiento
+     de antes y el nuevo están de acuerdo.
+   - Salas: «huella» nueva de cada sala con DINOv2 (un modelo que reconoce
+     sitios aunque cambie la luz o el punto de vista). Se calibra sola con las
+     fotos de cada sala. Las fotos se guardan para poder volver a aprender.
+   - Personas: arreglado «junto Guille con Guille» (la misma ficha repetida
+     se juntaba consigo misma y podía borrar la cara guardada).
+   - Llamada en directo: Google la corta cada ~10 minutos; ahora Mor abre la
+     siguiente antes del corte y sigue la misma conversación.
+   ===================================================================== */
+/* ---- almacén de imágenes para volver a aprender (fotos de salas y caras) ---- */
+const VDB={p:null,
+  open(){ return this.p||(this.p=new Promise(res=>{ try{ const q=indexedDB.open('mor_vision',1); q.onupgradeneeded=()=>{ const d=q.result; if(!d.objectStoreNames.contains('img')) d.createObjectStore('img',{keyPath:'id'}); }; q.onsuccess=()=>res(q.result); q.onerror=()=>res(null); }catch(e){ res(null); } })); },
+  async all(){ const d=await this.open(); if(!d) return []; return new Promise(r=>{ const q=d.transaction('img').objectStore('img').getAll(); q.onsuccess=()=>r(q.result||[]); q.onerror=()=>r([]); }); },
+  async put(v){ const d=await this.open(); if(!d) return; return new Promise(r=>{ const t=d.transaction('img','readwrite'); t.objectStore('img').put(v); t.oncomplete=r; t.onerror=r; }); },
+  async del(id){ const d=await this.open(); if(!d) return; return new Promise(r=>{ const t=d.transaction('img','readwrite'); t.objectStore('img').delete(id); t.oncomplete=r; t.onerror=r; }); } };
+const V184={
+  b64(q){ let s=''; for(let i=0;i<q.length;i+=0x8000) s+=String.fromCharCode.apply(null,q.subarray(i,i+0x8000)); return btoa(s); },
+  /* vector normalizado → bytes con signo en base64 (el mismo formato que ya compara Vista.parecido) */
+  cuant(v){ let m=0; for(const x of v) m=Math.max(m,Math.abs(x)); m=m||1; const q=new Uint8Array(v.length); for(let i=0;i<v.length;i++){ const k=Math.round(v[i]/m*127); q[i]=k<0?k+256:k; } return this.b64(q); },
+  lienzo(src,w){ const W=src.videoWidth||src.naturalWidth||src.width, H=src.videoHeight||src.naturalHeight||src.height; if(!W||!H) return null; const c=document.createElement('canvas'); c.width=w; c.height=Math.max(1,Math.round(w*H/W)); const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(src,0,0,c.width,c.height);
+    /* poca luz: aclarar antes */ try{ const d=x.getImageData(0,0,c.width,c.height).data; let m=0,n=0; for(let i=0;i<d.length;i+=64){ m+=(d[i]+d[i+1]+d[i+2])/765; n++; } m/=n||1; if(m<.3){ x.filter=`brightness(${Math.min(4,.42/Math.max(.03,m)).toFixed(2)}) contrast(1.15)`; x.drawImage(src,0,0,c.width,c.height); x.filter='none'; } }catch(e){} return c; },
+  async img(url){ const im=new Image(); im.src=url; await im.decode(); return im; },
+  jpeg(src,w,q){ const c=this.lienzo(src,w); return c?c.toDataURL('image/jpeg',q||.75):null; }
+};
+
+/* =====================================================================
+   CARAS: Human
+   ===================================================================== */
+const Caras2={ H:null, estado:'off', pend:[], cosas:(()=>{ try{ return JSON.parse(localStorage.getItem('mor_caras_cosas_hd')||'[]'); }catch(e){ return []; } })(),
+  async cargar(){ if(this.estado==='listo') return true; if(this.estado!=='off') return false; this.estado='cargando';
+    try{ const {Human}=await import('./lib/human/human.esm.js');
+      this.H=new Human({modelBasePath:new URL('./lib/human/',location.href).href,backend:'webgl',debug:false,async:false,warmup:'none',cacheSensitivity:0,
+        face:{enabled:true,detector:{rotation:true,maxDetected:5,minConfidence:.3,minSize:20,return:false},mesh:{enabled:true},iris:{enabled:false},description:{enabled:true},emotion:{enabled:false},antispoof:{enabled:false},liveness:{enabled:false},attention:{enabled:false}},
+        body:{enabled:false},hand:{enabled:false},object:{enabled:false},gesture:{enabled:false},segmentation:{enabled:false},filter:{enabled:false}});
+      await this.H.load(); this.estado='listo'; Diag.ap('caras','reconocimiento de caras nuevo listo'); setTimeout(()=>this.semillas(),1500); return true; }
+    catch(e){ console.warn('Caras2',e); this.estado='fallo'; Diag.ap('caras','no carga el reconocimiento nuevo: '+(e.message||e)); return false; } },
+  /* caras de una imagen, vídeo o lienzo: caja, puntuación, giro y huella */
+  async detectar(src){ if(this.estado!=='listo') return []; while(this.ocupado) await sleep(40); this.ocupado=true;
+    try{ const r=await this.H.detect(src); return (r.face||[]).filter(f=>f.embedding&&f.embedding.length>=64).map(f=>({box:f.box,score:f.score||f.boxScore||0,emb:Array.from(f.embedding,v=>Math.round(v*1e4)/1e4),yaw:f.rotation&&f.rotation.angle?f.rotation.angle.yaw:0,mesh:f.mesh})); }
+    catch(e){ if(!this._err){ this._err=1; Diag.ap('caras','fallo del reconocimiento nuevo: '+(e.message||e)); } return []; } finally{ this.ocupado=false; } },
+  /* parecido 0..1 (la fórmula de Human: más de .5 suele ser la misma persona) */
+  sim(a,b){ if(!a||!b||a.length!==b.length) return 0; let s=0; for(let i=0;i<a.length;i++){ const d=a[i]-b[i]; s+=d*d; } const n=(1-Math.sqrt(25*s)/100-.2)/.6; return Math.max(0,Math.min(1,n)); },
+  muestras(p){ return [...(p.hdescs||[]),...(p.hdescsDif||[]),...(p.hdAuto||[])]; },
+  rank(hd){ const R=[]; for(const p of Faces.people){ const M=this.muestras(p); if(!M.length) continue; const s=M.map(m=>this.sim(hd,m)).sort((a,b)=>b-a); const k=Math.min(2,s.length); R.push({p,s:.6*(s.slice(0,k).reduce((a,b)=>a+b,0)/k)+.4*s[0],n:M.length}); }
+    return R.sort((a,b)=>b.s-a.s); },
+  cosa(hd){ let b=0,o=null; for(const c of this.cosas){ const s=this.sim(hd,c.d); if(s>b){ b=s; o=c; } } return {s:b,o}; },
+  guardarCosas(){ try{ localStorage.setItem('mor_caras_cosas_hd',JSON.stringify(this.cosas.slice(-40))); }catch(e){} },
+  /* la decisión: persona, null (seguro que no es nadie conocido) o undefined (no lo sé: decide lo de antes) */
+  decidir(f,pAntes){ if(!f||!f.hd) return undefined; const R=this.rank(f.hd), c=this.cosa(f.hd); const [a,b]=R; const s1=a?a.s:0, s2=b?b.s:0;
+    if(c.s>=.58&&c.s>=s1){ f.esCosaHd=true; return null; }
+    if(!a) return undefined;
+    /* clarísimo: manda la huella nueva */
+    if(s1>=.67&&s1-s2>=.1){ a.p._seguro=Date.now(); a.p._hdSeguro=Date.now(); return a.p; }
+    /* lo de antes dice una persona que sí tiene huella nueva, pero la huella nueva no se le parece: no es ella */
+    if(pAntes&&this.muestras(pAntes).length>=3){ const m=R.find(x=>x.p===pAntes); if(!m||m.s<.36) return null; }
+    if(s1<.3&&Faces.people.length&&Faces.people.every(p=>this.muestras(p).length>=3)) return null;
+    return undefined; },
+  /* añadir una muestra sin repetir y sin pasarse */
+  anadir(p,emb,tipo){ if(!p||!emb) return false; tipo=tipo||'hdAuto'; const L=p[tipo]||[]; const max=tipo==='hdescs'?24:tipo==='hdescsDif'?12:16;
+    if(L.length>=3&&L.some(m=>this.sim(emb,m)>.93)) return false; L.push(emb); while(L.length>max) L.shift(); p[tipo]=L; return true; },
+  async guardar(p){ try{ await DB.put('people',p); }catch(e){} },
+  async guardarCara(p,src,f){ try{ const b=f.box, c=document.createElement('canvas'); c.width=c.height=160; const lado=Math.max(b[2],b[3])*1.15, cx=b[0]+b[2]/2, cy=b[1]+b[3]/2; c.getContext('2d').drawImage(src,cx-lado/2,cy-lado/2,lado,lado,0,0,160,160);
+      await VDB.put({id:'c:'+p.id+':'+Date.now(),pid:p.id,img:c.toDataURL('image/jpeg',.8),at:Date.now()}); }catch(e){} },
+  /* lo que ya había: la foto pequeña de cada ficha y las caras guardadas */
+  async semillas(){ if(this.estado!=='listo') return; let n=0; const imgs=await VDB.all();
+    for(const p of [...Faces.people]){ if(this.muestras(p).length) continue; const fuentes=[...imgs.filter(x=>x.pid===p.id).map(x=>x.img)]; if(p.mini) fuentes.push(p.mini);
+      for(const u of fuentes){ try{ const im=await V184.img(u); const c=document.createElement('canvas'); c.width=c.height=256; c.getContext('2d').drawImage(im,0,0,256,256); const F=(await this.detectar(c)).sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3]); if(F[0]&&this.anadir(p,F[0].emb,'hdescs')) n++; }catch(e){} }
+      if(this.muestras(p).length) await this.guardar(p); }
+    if(n) Diag.ap('caras',`huella nueva sacada de ${n} fotos que ya tenía`); },
+  /* con quién se junta cada cara del vídeo */
+  junta(caras,H){ const usados=new Set(); for(const f of caras){ const b=f.detection.box, cx=b.x+b.width/2, cy=b.y+b.height/2; let mejor=null, md=1e9;
+      for(const h of H){ if(usados.has(h)) continue; const hx=h.box[0]+h.box[2]/2, hy=h.box[1]+h.box[3]/2, d=Math.hypot(cx-hx,cy-hy); if(d<Math.max(b.width,h.box[2])*.6&&d<md){ md=d; mejor=h; } }
+      if(mejor){ usados.add(mejor); f.hd=mejor.emb; f.hYaw=mejor.yaw; f.hScore=mejor.score; f.hBox=mejor.box; } }
+    return H.filter(h=>!usados.has(h)); },
+  /* una cara que solo ve Human: se le saca también la huella de antes (para que todo lo demás siga funcionando) */
+  async cara(src,h){ if(!Faces.api||h.score<.45||Math.min(h.box[2],h.box[3])<28) return null;
+    try{ const lado=Math.max(h.box[2],h.box[3])*1.1, cx=h.box[0]+h.box[2]/2, cy=h.box[1]+h.box[3]/2, c=document.createElement('canvas'); c.width=c.height=150; c.getContext('2d').drawImage(src,cx-lado/2,cy-lado/2,lado,lado,0,0,150,150);
+      let d=await Faces.api.computeFaceDescriptor(c); if(Array.isArray(d)) d=d[0]; if(!d) return null;
+      const W=src.videoWidth||src.naturalWidth||src.width, H=src.videoHeight||src.naturalHeight||src.height, M=h.mesh||[], P=i=>M[i]?{x:M[i][0],y:M[i][1]}:{x:cx,y:cy};
+      const ojoA=[P(33),P(133)], ojoB=[P(362),P(263)], pos=Array.from({length:68},()=>({x:cx,y:cy}));
+      for(let i=36;i<42;i++) pos[i]=ojoA[i%2]; for(let i=42;i<48;i++) pos[i]=ojoB[i%2]; pos[30]=P(1); pos[27]=P(168); pos[33]=P(2); pos[48]=P(61); pos[54]=P(291);
+      return {descriptor:d,detection:{box:{x:h.box[0],y:h.box[1],width:h.box[2],height:h.box[3],area:h.box[2]*h.box[3]},score:Math.max(.5,h.score),imageWidth:W,imageHeight:H},
+        landmarks:{positions:pos,getLeftEye:()=>pos.slice(36,42),getRightEye:()=>pos.slice(42,48),getNose:()=>pos.slice(27,36),getMouth:()=>pos.slice(48,68)},expressions:{},hd:h.emb,hYaw:h.yaw,hScore:h.score,hBox:h.box,soloHuman:true}; }catch(e){ return null; } }
+};
+/* el detector de caras: lo de antes + Human en el mismo fotograma */
+const _desc184=Faces.describe.bind(Faces); Faces.describe=async function(src){ const r0=await _desc184(src); const r=(r0||[]).slice();
+  if(Caras2.estado!=='listo'||!src) return r0;
+  try{ const fuente=(src.tagName==='VIDEO'&&this.oscuro&&this._lc&&this._lc.width)?this._lc:src; const H=await Caras2.detectar(fuente); if(!H.length) return r0;
+    const sobran=Caras2.junta(r,H); for(const h of sobran){ const f=await Caras2.cara(fuente,h); if(f) r.push(f); }
+    if(r.length>(r0||[]).length&&Date.now()-(this._hlog||0)>20000){ this._hlog=Date.now(); Diag.ap('caras',`el reconocimiento nuevo encuentra ${r.length-(r0||[]).length} cara(s) más`); }
+    this._ult=r; return r; }catch(e){ return r0; } };
+/* la decisión final: Human manda cuando está claro */
+const _dec184=Geo.decidir.bind(Geo); Geo.decidir=function(f,x,p){ const q=_dec184(f,x,p); try{ const h=Caras2.decidir(f,q);
+    if(h!==undefined){ if(h!==q&&Date.now()-(Caras2._dlog||0)>15000){ Caras2._dlog=Date.now(); Diag.ap('caras','la huella nueva dice '+(h?h.name:'nadie conocido')+(q?' (la de antes decía '+q.name+')':'')); } Caras2.aprende(f,h,q); return h; }
+    Caras2.aprende(f,q,q); }catch(e){} return q; };
+/* Faces.match puede cambiarse un momento (lo hace el tick): sea cual sea, pasa siempre por la huella nueva */
+(()=>{ const envolver=fn=>{ if(!fn||fn.__w184) return fn; const w=function(desc){ const p=fn.call(this,desc); try{ const f=(Faces._ult||[]).find(x=>x.descriptor===desc); if(f){ const h=Caras2.decidir(f,p); if(h!==undefined) return h; } }catch(e){} return p; }; w.__w184=true; return w; };
+  let _mw=envolver(Faces.match.bind(Faces)); Object.defineProperty(Faces,'match',{configurable:true,get(){ return _mw; },set(v){ _mw=envolver(v); }}); })();
+const _eo184=Faces.esObjeto.bind(Faces); Faces.esObjeto=function(desc){ const o=_eo184(desc); if(o) return o; try{ const f=(this._ult||[]).find(x=>x.descriptor===desc); if(f&&f.hd){ const c=Caras2.cosa(f.hd); if(c.s>=.58) return c.o; } }catch(e){} return null; };
+/* aprender solo, con cuidado: cuando los dos reconocimientos están de acuerdo, o el nuevo está clarísimo */
+Caras2._apr={};
+Caras2.aprende=function(f,p,antes){ if(!p||!f||!f.hd||(Faces._ult||[]).length!==1) return; const ahora=Date.now(); if(Math.abs(f.hYaw||0)>.7||(f.hScore||0)<.55) return;
+  const b=f.hBox||[0,0,0,0], vw=$('video').videoWidth||640; if(Math.min(b[2],b[3])<vw*.08) return;
+  const R=this.rank(f.hd), top=R[0], suyo=R.find(x=>x.p===p), n=this.muestras(p).length;
+  const deAcuerdo=antes===p&&p._seguro&&ahora-p._seguro<1500&&(!top||top.p===p||n<3)&&(!suyo||suyo.s>=.4||n<3);
+  const clarisimo=top&&top.p===p&&top.s>=.62&&(!R[1]||top.s-R[1].s>=.12);
+  if(!deAcuerdo&&!clarisimo) return; if(ahora-(this._apr[p.id]||0)<(n<6?20000:120000)) return;
+  if(this.anadir(p,f.hd,'hdAuto')){ this._apr[p.id]=ahora; this.guardar(p); if(n<6) Diag.ap('caras','aprendo la huella nueva de '+p.name+' ('+(n+1)+')'); } };
+/* fichas desde Mor Control: también la huella nueva (y la foto, para el futuro) */
+const _ff184=Familia.foto.bind(Familia); Familia.foto=async function(m){ const r=await _ff184(m); try{ if(m.lado==='detras') return r; await Caras2.cargar(); if(Caras2.estado!=='listo') return r;
+    const p=Faces.people.find(x=>Vida.norm(x.name)===Vida.norm(String(m.nombre||'').trim())); if(!p) return r; const im=await this.img(m.d);
+    const F=(await Caras2.detectar(im)).sort((a,b)=>b.box[2]*b.box[3]-a.box[2]*a.box[3]); if(!F[0]){ return r; }
+    Caras2.anadir(p,F[0].emb,m.lado==='delante'?'hdescs':'hdescsDif'); await Caras2.guardarCara(p,im,F[0]); await Caras2.guardar(p);
+    if(!r.ok){ r.ok=true; r.msg='cara aprendida con el reconocimiento nuevo'; } else r.msg+=' · huella nueva lista';
+    try{ const otro=Caras2.rank(F[0].emb).find(x=>x.p!==p&&x.s>=.6); if(otro) r.msg+=` (ojo: se parece a ${otro.p.name})`; }catch(e){} }catch(e){} return r; };
+const _fl184=Familia.lista.bind(Familia); Familia.lista=function(){ const L=_fl184(); try{ for(const x of L){ const p=Faces.people.find(q=>q.name===x.nombre); if(p) x.nuevas=Caras2.muestras(p).length; } }catch(e){} return L; };
+/* presentar a alguien por la cámara: también la huella nueva */
+const _enr184=Faces.enroll.bind(Faces); Faces.enroll=async function(name,rel){ await _enr184(name,rel); try{ await Caras2.cargar(); const p=this.people.find(x=>Vida.norm(x.name)===Vida.norm(name)); if(!p||Caras2.estado!=='listo') return; let n=0;
+    for(let k=0;k<6&&n<4;k++){ await sleep(500); const F=await Caras2.detectar($('video')); if(F.length===1&&Caras2.anadir(p,F[0].emb,'hdescs')){ n++; if(n===1) await Caras2.guardarCara(p,$('video'),F[0]); } }
+    if(n){ await Caras2.guardar(p); Diag.ap('caras',`huella nueva de ${p.name}: ${n} fotos`); } }catch(e){} };
+/* alguien nuevo que se presenta hablando */
+const _dn184=Vida.descNuevo.bind(Vida); Vida.descNuevo=function(){ const d=_dn184(); try{ if(d){ const f=(Faces._ult||[]).find(x=>x.descriptor&&x.descriptor[0]===d[0]&&x.descriptor[5]===d[5]); if(f&&f.hd){ Caras2.pend=[...Caras2.pend.filter(x=>Date.now()-x.at<300000),{hd:f.hd,at:Date.now()}].slice(-6); } } }catch(e){} return d; };
+const _apr184=Vida.aprender.bind(Vida); Vida.aprender=async function(nombre){ const ok=await _apr184(nombre); try{ if(ok){ const p=Faces.people.find(x=>Vida.norm(x.name)===Vida.norm(String(nombre||'').trim())); if(p){ let n=0; for(const x of Caras2.pend) if(Caras2.anadir(p,x.hd,'hdescs')) n++; Caras2.pend=[]; if(n) await Caras2.guardar(p); } } }catch(e){} return ok; };
+const _ec184=Vida.esCosa.bind(Vida); Vida.esCosa=function(t){ const ok=_ec184(t); try{ if(ok&&Caras2.pend.length){ for(const x of Caras2.pend) Caras2.cosas.push({d:x.hd,n:'juguete',at:Date.now()}); Caras2.pend=[]; Caras2.guardarCosas(); } }catch(e){} return ok; };
+/* personas: juntar bien, no consigo mismas, y fuera los nombres que son «Mor» mal oído */
+const NOMBRE_MOR=/^(h?umor|amor|mor|mors|moor|more|morr?o)$/i;
+const _jp184=Faces.juntarPersonas.bind(Faces); Faces.juntarPersonas=async function(a,b){ if(!a||!b||a===b) return;
+  if(a.id===b.id){ this.people=this.people.filter(x=>x!==b); return; }   /* era la misma ficha repetida: solo se quita la copia (antes se borraba la cara guardada) */
+  for(const k of ['hdescs','hdescsDif','hdAuto']) a[k]=[...(a[k]||[]),...(b[k]||[])].slice(k==='hdescs'?-24:k==='hdescsDif'?-12:-16); return _jp184(a,b); };
+const _lim184=Faces.limpiar.bind(Faces); Faces.limpiar=async function(){ const vistos=new Set(), antes=this.people.length; this.people=this.people.filter(p=>{ if(!p||vistos.has(p.id)) return false; vistos.add(p.id); return true; });
+  for(const p of [...this.people]) if(p.name&&NOMBRE_MOR.test(String(p.name).trim())) await this.borrarPersona(p);
+  if(this.people.length<antes&&Date.now()-(this._dlog||0)>60000){ this._dlog=Date.now(); Diag.ap('personas',`quito ${antes-this.people.length} ficha(s) repetida(s) o mal oída(s)`); }
+  return _lim184(); };
+const _bp184=Faces.borrarPersona.bind(Faces); Faces.borrarPersona=async function(p){ try{ const ahora=Date.now(); if((p.descs||[]).some(d=>this.objetos.some(o=>o.d===d&&ahora-(o.at||0)<5000))){ for(const d of Caras2.muestras(p)) Caras2.cosas.push({d,n:'juguete',at:ahora}); Caras2.guardarCosas(); } }catch(e){}
+  return _bp184(p); };
+/* si ya está cargando, esperar a que acabe (antes una ficha que llegaba mientras cargaba fallaba) */
+const _fload184=Faces.load.bind(Faces); Faces.load=async function(){ for(let i=0;i<300&&this.state==='loading';i++) await sleep(100); return _fload184(); };
+/* cargar cuando ya funcionan las caras de antes */
+setInterval(()=>{ if(Caras2.estado==='off'&&Faces.state==='ready'&&Cam.on&&!document.hidden) Caras2.cargar(); },3000);
+
+/* =====================================================================
+   SALAS: DINOv2
+   ===================================================================== */
+const Salas2={ ID:'Xenova/dinov2-small', TJS:'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1', estado:'off', ult:null, cal:null, calAt:0,
+  async cargar(){ if(this.estado!=='off') return; this.estado='cargando'; Diag.ap('sitio','cargo los ojos nuevos para reconocer salas (unos 25 MB la primera vez)');
+    try{ const T=await import(window.__TJS||this.TJS); this.T=T; T.env.allowLocalModels=false; if(window.__TJS_HOST) T.env.remoteHost=window.__TJS_HOST; if(window.__TJS_WASM) T.env.backends.onnx.wasm.wasmPaths=window.__TJS_WASM;
+      this.proc=await T.AutoProcessor.from_pretrained(this.ID); this.modelo=await T.AutoModel.from_pretrained(this.ID,{dtype:'q8'});
+      this.estado='listo'; Diag.ap('sitio','ojos nuevos para las salas listos'); setTimeout(()=>this.reaprender(),800); }
+    catch(e){ console.warn('Salas2',e); this.estado='fallo'; Diag.ap('sitio','no cargan los ojos nuevos para las salas: '+(e.message||e)); } },
+  /* huella de 768 números: lo general (CLS) + la media de los trozos de la imagen */
+  async huellaDe(src){ if(this.estado!=='listo') return null; while(this.ocupado) await sleep(50); this.ocupado=true;
+    try{ const c=V184.lienzo(src,320); if(!c) return null; const inp=await this.proc(this.T.RawImage.fromCanvas(c)); const out=await this.modelo(inp); const h=out.last_hidden_state||out.pooler_output; const dims=h.dims, a=h.data;
+      const N=dims.length===3?dims[1]:1, D=dims[dims.length-1], cls=new Float32Array(D), med=new Float32Array(D);
+      for(let k=0;k<D;k++) cls[k]=a[k]; for(let t=1;t<N;t++) for(let k=0;k<D;k++) med[k]+=a[t*D+k];
+      const nrm=v=>{ let s=0; for(const x of v) s+=x*x; s=Math.sqrt(s)||1; return Array.from(v,x=>x/s); };
+      return V184.cuant([...nrm(cls),...(N>1?nrm(med):[])]); }
+    catch(e){ if(!this._err){ this._err=1; Diag.ap('sitio','fallo de los ojos nuevos: '+(e.message||e)); } return null; } finally{ this.ocupado=false; } },
+  /* mirar cada pocos segundos (solo en modo robot y con la cámara) */
+  async tick(){ if(this.estado!=='listo'||!Modo.robot()||!Cam.on||document.hidden||this.ocupado||Camaras.cambiando) return; const v=$('video'); if(!v.videoWidth||v.readyState<2) return;
+    const d=await this.huellaDe(v); if(d) this.ult={d,at:Date.now()}; },
+  todas(){ const L=[]; try{ for(const id in Mas.mapas.lista){ const m=Mas.mapas.lista[id]; for(const s of (m.sitios||[])) if(!L.includes(s)) L.push(s); } }catch(e){} for(const s of Mapa.sitios) if(!L.includes(s)) L.push(s); return L; },
+  /* calibrar con lo que hay: cómo se parecen las vistas de la misma sala y las de salas distintas */
+  calibrar(){ if(Date.now()-this.calAt<60000&&this.cal) return this.cal; this.calAt=Date.now(); const S=Mapa.sitios.map(s=>({s,d:(s.fps||[]).filter(f=>f.d).map(f=>f.d).slice(-12)})).filter(x=>x.d.length);
+    const dentro=[], fuera=[]; for(let i=0;i<S.length;i++){ const A=S[i].d; for(let a=0;a<A.length;a++) for(let b=a+1;b<A.length;b++) dentro.push(Vista.parecido(A[a],A[b]));
+      for(let j=i+1;j<S.length;j++){ const B=S[j].d; for(const x of A.slice(-4)) for(const y of B.slice(-4)) fuera.push(Vista.parecido(x,y)); } }
+    const med=L=>{ const s=[...L].sort((a,b)=>a-b); return s[Math.floor(s.length/2)]; };
+    let din=.75, fue=.45; if(dentro.length>=3&&fuera.length>=3){ din=med(dentro); fue=med(fuera); if(din-fue<.05){ din=Math.max(din,fue+.05); } }
+    this.cal={din,fue,n:dentro.length+fuera.length}; return this.cal; },
+  puntua(c){ const k=this.calibrar(); return Math.max(0,Math.min(1,.45+.35*(c-k.fue)/Math.max(.05,k.din-k.fue))); },
+  /* volver a aprender las salas con las fotos guardadas */
+  async reaprender(){ if(this.estado!=='listo'||this._reap) return; this._reap=true; let n=0;
+    try{ const imgs=await VDB.all();
+      for(const S of this.todas()){ let mias=imgs.filter(x=>x.sid===S.id);
+        if(!mias.length&&S.foto){ const v={id:'s:'+S.id+':base',sid:S.id,img:S.foto,at:Date.now()}; await VDB.put(v); mias=[v]; }
+        for(const v of mias){ if((S.fps||[]).some(f=>f.img===v.id&&f.d)) continue;
+          try{ const im=await V184.img(v.img), d=await this.huellaDe(im); if(!d) continue; let f=(S.fps||[]).find(x=>x.foto&&!x.d&&!x.img);
+            if(!f){ f=Mapa.huellaDeImagen(im); S.fps=[f,...(S.fps||[])]; const fo=S.fps.filter(x=>x.foto); if(fo.length>12){ const quita=fo[fo.length-1]; S.fps=S.fps.filter(x=>x!==quita); } }
+            f.d=d; f.img=v.id; n++; await sleep(60); }catch(e){} } }
+      if(n){ Mapa.guardar(); this.calAt=0; Diag.ap('sitio',`huella nueva de las salas: ${n} fotos aprendidas`); } }
+    finally{ this._reap=false; } }
+};
+setInterval(()=>Salas2.tick(),2500);
+setInterval(()=>{ if(Salas2.estado==='off'&&Modo.robot()&&Vista.estado==='listo'&&Cam.on&&!document.hidden) Salas2.cargar(); },5000);
+/* cada vista que guarda el mapa lleva la huella nueva si es reciente */
+const _hu184=Mapa.huella.bind(Mapa); Mapa.huella=function(){ const f=_hu184(); try{ if(f&&Salas2.ult&&Date.now()-Salas2.ult.at<4000) f.d=Salas2.ult.d; }catch(e){} return f; };
+/* comparar: si las dos vistas tienen huella nueva, manda la nueva (calibrada) */
+const _pa184=Mapa.parecido.bind(Mapa); Mapa.parecido=function(a,b){ const p=_pa184(a,b); try{ if(a&&b&&a.d&&b.d) return .8*Salas2.puntua(Vista.parecido(a.d,b.d))+.2*p; }catch(e){} return p; };
+/* fotos de las salas desde Mor Control: se guardan (para volver a aprender) y llevan la huella nueva */
+const _fs184=Mapa.fotoSala.bind(Mapa); Mapa.fotoSala=async function(nombre,id,dataUrl){ const S=await _fs184(nombre,id,dataUrl);
+  try{ const im=await V184.img(dataUrl), url=V184.jpeg(im,480,.78), vid='s:'+S.id+':'+Date.now(); await VDB.put({id:vid,sid:S.id,img:url,at:Date.now()});
+    const f=(S.fps||[]).filter(x=>x.foto&&!x.img).pop(); if(f){ f.img=vid; if(Salas2.estado==='listo'){ const d=await Salas2.huellaDe(im); if(d){ f.d=d; Salas2.calAt=0; this.guardar(); } } else this.guardar(); } }catch(e){}
+  return S; };
+/* al borrar una sala, fuera sus fotos guardadas */
+setInterval(async()=>{ try{ if(Date.now()-(Salas2._limp||0)<600000) return; Salas2._limp=Date.now(); const ids=new Set(Salas2.todas().map(s=>s.id)); for(const v of await VDB.all()) if(v.sid&&!ids.has(v.sid)) await VDB.del(v.id); }catch(e){} },60000);
+
+/* =====================================================================
+   LLAMADA EN DIRECTO SIN CORTES: reanudar la misma conversación
+   ===================================================================== */
+Live._renov={n:0,at:0};
+const _con184=Live.connect.bind(Live); Live.connect=function(i){ const WS=window.WebSocket, self=this; let conHandle=null;
+  window.WebSocket=function(u){ const w=new WS(u); const s0=w.send.bind(w); w.send=function(d){ try{ const j=JSON.parse(d); if(j.setup&&Modo.robot()&&!self.mode){ conHandle=self.resumeH||null; j.setup.sessionResumption=conHandle?{handle:conHandle}:{}; d=JSON.stringify(j); } }catch(e){} return s0(d); }; return w; };
+  window.WebSocket.prototype=WS.prototype; Object.assign(window.WebSocket,{OPEN:1,CLOSED:3,CONNECTING:0,CLOSING:2});
+  try{ _con184(i); } finally{ window.WebSocket=WS; }
+  const ws=this.ws; if(!ws||ws._r184) return; ws._r184=true; let listo=false; const om=ws.onmessage, oc=ws.onclose;
+  ws.onmessage=async ev=>{ try{ const raw=typeof ev.data==='string'?ev.data:await ev.data.text(); const j=JSON.parse(raw);
+      if(j.setupComplete!==undefined) listo=true;
+      const u=j.sessionResumptionUpdate; if(u&&u.newHandle&&u.resumable!==false) self.resumeH=u.newHandle;
+      if(j.goAway&&self.ws===ws) self.renovar('aviso de corte'); }catch(e){}
+    return om&&om.call(ws,ev); };
+  ws.onclose=e=>{ if(self.ws===ws&&self.on&&Modo.robot()&&!self.mode){
+      if(!listo&&conHandle){ self.resumeH=null; Diag.ap('directo','no se pudo seguir la conversación anterior: empiezo una nueva'); self.connect(i); return; }
+      if(listo&&e.code!==1000&&self.resumeH&&self.renovar('cortada ('+e.code+')')) return; }
+    return oc&&oc.call(ws,e); }; };
+Live.renovar=function(por){ const a=Date.now(); if(a-this._renov.at>120000) this._renov.n=0; if(this._renov.n>=3) return false; this._renov.n++; this._renov.at=a;
+  const viejo=this.ws, idx=Math.max(0,LIVE_MODELOS.indexOf(this.model)); Diag.ap('directo','sigo la misma conversación en una llamada nueva ('+por+')');
+  try{ if(viejo){ viejo.onclose=null; setTimeout(()=>{ try{ viejo.close(); }catch(e){} },1500); } }catch(e){}
+  this.connect(idx); return true; };
 
 /* =====================================================================
    15. DESPERTAR
