@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v126</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v127</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v126 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v127 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9765,6 +9765,209 @@ Live.renovar=function(por){ const a=Date.now(); if(a-this._renov.at>120000) this
   const viejo=this.ws, idx=Math.max(0,LIVE_MODELOS.indexOf(this.model)); Diag.ap('directo','sigo la misma conversación en una llamada nueva ('+por+')');
   try{ if(viejo){ viejo.onclose=null; setTimeout(()=>{ try{ viejo.close(); }catch(e){} },1500); } }catch(e){}
   this.connect(idx); return true; };
+
+/* =====================================================================
+   185. SABER DÓNDE ESTÁ Y QUIÉN ES, SIN EQUIVOCARSE (v127)
+   Dónde está:
+   - Paseo de aprendizaje: desde Mor Control (o «Mor, apréndete esta sala,
+     es la cocina») aprende una sala desde SU altura, dando una vuelta.
+   - Si duda, gira el cuello y mira a varios lados antes de decidir.
+   - Brújula del móvil: cada vista sabe hacia dónde miraba.
+   - Radio: el cuerpo escucha las redes Wi-Fi (y balizas Bluetooth si las
+     hay); cada sala tiene su «huella» de señal, que no depende de la luz.
+   Quién es:
+   - Sesión de fotos: «Mor, apréndete mi cara» (o desde Mor Control).
+   - Cara y voz juntas: si coinciden, seguro; si no, no se lo inventa.
+   - La ropa del día: te reconoce de espaldas o viendo solo las piernas.
+   - Si duda, pregunta «¿eres …?» y aprende de la respuesta.
+   ===================================================================== */
+const N185=s=>Vida.norm(String(s||'').trim());
+const decir185=(t,e)=>{ try{ Robot.decir(t,e||'neutral'); }catch(x){ try{ Casa.decir(t,e); }catch(y){} } };
+
+/* ---------------- brújula ---------------- */
+const Rumbo={ v:null, at:0,
+  ang(){ if(this.v==null||Date.now()-this.at>5000) return null; let r=this.v; try{ r+=(screen.orientation&&screen.orientation.angle)||0; }catch(e){} try{ if(Cuerpo.on&&typeof Cuello!=='undefined') r+=90-(Cuello.env||90); }catch(e){} return ((r%360)+360)%360; },
+  dif(a,b){ const d=Math.abs(a-b)%360; return d>180?360-d:d; } };
+try{ addEventListener('deviceorientationabsolute',e=>{ if(e.alpha!=null){ Rumbo.v=360-e.alpha; Rumbo.at=Date.now(); } },true); }catch(e){}
+
+/* ---------------- radio (lo escucha el cuerpo) ---------------- */
+const Radio={ ult:null, w:{}, b:{}, pedidoAt:0,
+  linea(l){ const p=l.split(','); if(p[0]==='w'||p[0]==='b'){ const k=p[0]; if(p[1]==='fin'){ const v=Object.assign({},this.ult&&Date.now()-this.ult.at<60000&&k==='b'?this.ult.v:{}); for(const [m,r] of Object.entries(this[k])) v[k+':'+m]=r;
+        if(k==='w'){ for(const m of Object.keys(v)) if(m.startsWith('b:')&&!(m in this.b)) delete v[m]; }
+        this[k]={}; const n=Object.keys(v).length; if(n){ this.ult={v,at:Date.now()}; if(Date.now()-(this._log||0)>120000){ this._log=Date.now(); Diag.ap('radio',`${Object.keys(v).filter(x=>x[0]==='w').length} redes Wi-Fi, ${Object.keys(v).filter(x=>x[0]==='b').length} Bluetooth`); } } return; }
+      const r=+p[2]; if(p[1]&&isFinite(r)) this[k][p[1]]=r; return; }
+    if(p[0]==='B'){ Cuerpo.suelo={i:p[1]==='1',d:p[2]==='1',at:Date.now()}; if(!(Cuerpo.suelo.i&&Cuerpo.suelo.d)) Diag.ap('cuerpo','borde: no veo suelo delante'); } },
+  /* lo que se guarda en cada vista: las 12 señales más fuertes */
+  huella(){ if(!this.ult||Date.now()-this.ult.at>45000) return null; const e=Object.entries(this.ult.v).sort((a,b)=>b[1]-a[1]).slice(0,12); return e.length>=2?Object.fromEntries(e):null; },
+  /* misma sala: las mismas redes con señal parecida (±3–6 dB); otra sala: 10–20 dB de diferencia o redes distintas */
+  parecido(a,b){ const K=new Set([...Object.keys(a),...Object.keys(b)]); let s=0,n=0,com=0; for(const k of K){ const c=k in a&&k in b, x=a[k]??-95, y=b[k]??-95, w=c?1:.4; if(c) com++; s+=w*Math.min(25,Math.abs(x-y)); n+=w; }
+    if(!n||com<2) return 0; return Math.exp(-(s/n)/18)*Math.sqrt(Math.min(1,com/Math.min(Object.keys(a).length,Object.keys(b).length))); },
+  pedir(){ if(!Cuerpo.on||!Modo.robot()) return; const a=Date.now(), quieto=!(Cuerpo.l||Cuerpo.r||Cuerpo.modo);
+    if(a-this.pedidoAt<(quieto?25000:60000)) return; this.pedidoAt=a; Cuerpo.enviar('W'); if(quieto) setTimeout(()=>{ if(!(Cuerpo.l||Cuerpo.r||Cuerpo.modo)) Cuerpo.enviar('R'); },6000); } };
+setInterval(()=>Radio.pedir(),5000);
+/* escuchar también lo que manda el cuerpo (además de lo de antes) */
+Cuerpo.oirRadio=async function(){ try{ if(!this.dev||!this.dev.gatt.connected||this._radioOk===this.dev) return; const sv=await this.dev.gatt.getPrimaryService('6e400001-b5a3-f393-e0a9-e50e24dcca9e'), tx=await sv.getCharacteristic('6e400003-b5a3-f393-e0a9-e50e24dcca9e'); let b='';
+    tx.addEventListener('characteristicvaluechanged',e=>{ b+=new TextDecoder().decode(e.target.value); let i; while((i=b.indexOf('\n'))>=0){ const l=b.slice(0,i).trim(); b=b.slice(i+1); if(/^[wbB],/.test(l)) Radio.linea(l); } if(b.length>200) b=''; });
+    this._radioOk=this.dev; }catch(e){} };
+setInterval(()=>{ if(Cuerpo.on) Cuerpo.oirRadio(); },3000);
+
+/* ---------------- cada vista del mapa: rumbo y radio ---------------- */
+const _hu185=Mapa.huella.bind(Mapa); Mapa.huella=function(){ const f=_hu185(); try{ if(f){ const r=Rumbo.ang(); if(r!=null) f.rumbo=Math.round(r); const q=Radio.huella(); if(q) f.r=q; } }catch(e){} return f; };
+const _pa185=Mapa.parecido.bind(Mapa); Mapa.parecido=function(a,b){ let p=_pa185(a,b); try{ if(!a||!b) return p;
+    if(a.r&&b.r){ const rs=Radio.parecido(a.r,b.r); p=.72*p+.28*rs; }
+    if(a.rumbo!=null&&b.rumbo!=null){ const d=Rumbo.dif(a.rumbo,b.rumbo); if(d>45) p*=1-Math.min(.18,(d-45)/135*.18); } }catch(e){} return p; };
+
+/* ---------------- si duda: girar el cuello y mirar a varios lados ---------------- */
+Cuello.pausa=0; const _ct185=Cuello.tick.bind(Cuello); Cuello.tick=function(){ if(Date.now()<this.pausa) return; return _ct185(); };
+Mapa.mirarAlrededor=async function(por){ if(this._mirando||!Cuerpo.on||!Cam.on||Cuerpo.l||Cuerpo.r||Cuerpo.modo||Camaras.atras()||this.ensenando) return null; if(Date.now()-(this._mirAt||0)<60000) return null;
+  this._mirando=true; this._mirAt=Date.now(); const votos={}, ANG=[40,65,90,115,140]; Diag.ap('sitio','dudo: miro a mi alrededor girando el cuello'+(por?' ('+por+')':''));
+  try{ for(const a of ANG){ Cuello.pausa=Date.now()+4000; Cuerpo.enviar('C,'+a); Cuello.env=a; Cuello.ang=a; await sleep(900); if((Faces.now||[]).length) continue;
+      const f=this.huella(); if(!f) continue; if(Salas2.estado==='listo'){ const d=await Salas2.huellaDe($('video')); if(d) f.d=d; }
+      const L=this.sitios.map(s=>({s,p:this.nota(s,f)})).sort((x,y)=>y.p-x.p); if(!L[0]) continue; const m=L[0].p-(L[1]?L[1].p:0);
+      votos[L[0].s.id]=(votos[L[0].s.id]||0)+1+(m>.08?.5:0); }
+  } finally{ Cuello.pausa=Date.now()+600; Cuerpo.enviar('C,90'); Cuello.env=90; Cuello.ang=90; this._mirando=false; }
+  const V=Object.entries(votos).sort((a,b)=>b[1]-a[1]); if(!V.length) return null; const [id,v]=V[0], segundo=V[1]?V[1][1]:0, S=this.sitios.find(s=>s.id===id);
+  Diag.ap('sitio','mirando alrededor: '+V.map(([i,x])=>(this.sitios.find(s=>s.id===i)||{}).nombre+' '+x).join(' · '));
+  if(S&&v>=3&&v-segundo>=1.5){ if(this.actual!==id){ this.cambiar(id,'he mirado alrededor'); this._fijo=Date.now(); } return S; } return null; };
+const _dud185=Mapa.dudar; Mapa.dudar=function(f,notas,cur){ const r=_dud185.call(this,f,notas,cur); if(r&&Cuerpo.on) setTimeout(()=>this.mirarAlrededor('dudo entre dos salas'),300); return r; };
+
+/* ---------------- paseo de aprendizaje ---------------- */
+const Paseo={ on:false,
+  sala(nombre){ const k=N185(nombre); return Mapa.sitios.find(s=>N185(s.nombre)===k)||Mapa.sitios.find(s=>N185(s.nombre).includes(k)||k.includes(N185(s.nombre))); },
+  async empezar(S,seg,avisa){ if(this.on) return 'ya estoy aprendiendo una sala'; if(!S) return 'no conozco esa sala';
+    if(!Cam.on||Camaras.atras()){ try{ await Camaras.poner('user','paseo de aprendizaje'); }catch(e){} }
+    this.on=true; Mapa.ensenando=true; Mapa.cambiar(S.id,'paseo de aprendizaje'); Mapa._fijo=Date.now(); seg=Math.max(15,Math.min(90,+seg||45));
+    decir185(`Vale, me aprendo ${S.nombre}. ${Cuerpo.on?'Voy a dar una vuelta despacio.':'Llévame despacio por la sala, a mi altura, y gírame para que lo vea todo.'}`,'curioso');
+    let n=0; const fin=Date.now()+seg*1000;
+    try{ while(Date.now()<fin&&this.on){
+        if(Cuerpo.on){ Cuerpo.mover(-32,32,420); await sleep(1000); } else await sleep(2200);
+        const v=$('video'); if(!Cam.on||!v.videoWidth||(Faces.now||[]).length) continue;
+        const f=Mapa.huella(); if(!f||f.luz<.03) continue; if(Salas2.estado==='listo'){ const d=await Salas2.huellaDe(v); if(d) f.d=d; }
+        if(S.fps.some(q=>Mapa.parecido(f,q)>.97)) continue; f.paseo=true; f.at=Date.now(); S.fps.push(f); n++;
+        if(n%3===1){ try{ const id='s:'+S.id+':p'+Date.now(); await VDB.put({id,sid:S.id,img:V184.jpeg(v,480,.75),at:Date.now()}); f.img=id; }catch(e){} }
+        const quitar=S.fps.filter(q=>!q.foto&&!q.paseo); while(S.fps.length>40&&quitar.length) S.fps=S.fps.filter(q=>q!==quitar.shift());
+        if(avisa&&n%4===0) avisa(`${S.nombre}: ${n} vistas…`); } }
+    finally{ this.on=false; Mapa.ensenando=false; if(Cuerpo.on) Cuerpo.parar(); Mapa.guardar(); Salas2.calAt=0; }
+    decir185(n?`Ya me he aprendido ${S.nombre}: ${n} vistas nuevas.`:`No he podido sacar vistas de ${S.nombre}. ¿Hay luz?`,n?'feliz':'triste'); return n; } };
+/* «Mor, apréndete esta sala, es la cocina» */
+const _send185=send; send=async function(text,opts={}){ const t=String(text||'');
+  if(Modo.robot()&&t&&!(opts&&opts.event)&&t.length<120){
+    const m=t.match(/apr[eé]nde(?:te)?(?: bien)? (?:esta sala|este sitio|esta habitaci[oó]n|d[oó]nde estamos)[,:]? ?(?:es |que es )?(?:el |la )?(.{3,40})?$/i);
+    if(m){ logChat('u',t); const S=m[1]?Paseo.sala(m[1]):Mapa.aqui(); if(!S){ decir185(m[1]?`No tengo «${m[1]}» en el plano. Dime una sala que conozca.`:'Dime qué sala es: «apréndete esta sala, es la cocina».','curioso'); return; } Paseo.empezar(S,45); return; }
+    const c=t.match(/\b(?:apr[eé]nde(?:te)?(?: bien)? mi cara|s[aá]came (?:una )?sesi[oó]n de fotos|hazme (?:una )?sesi[oó]n de fotos)\b/i);
+    if(c){ logChat('u',t); const q=Ver185.quienDelante()||(Vida.ultimoQuien&&Date.now()-Vida.ultimoQuien.at<20000?Vida.ultimoQuien.n:null); if(!q){ decir185('Primero dime quién eres: «soy …», y luego me lo pides otra vez.','curioso'); return; } Sesion.hacer(q); return; }
+    if(Pregunta.oir(t)) { logChat('u',t); return; } }
+  return _send185(text,opts); };
+
+/* ---------------- quién es: utilidades ---------------- */
+const Ver185={
+  quienDelante(){ const L=(Faces.now||[]).filter(n=>n&&n!=='desconocido'); return L.length===1?L[0]:null; },
+  persona(n){ return Faces.people.find(p=>N185(p.name)===N185(n)); } };
+
+/* ---------------- sesión de fotos ---------------- */
+const Sesion={ on:false,
+  async hacer(nombre,seg){ const p=Ver185.persona(nombre); if(!p) return 'no conozco a «'+nombre+'»'; if(this.on) return 'ya estoy haciendo una sesión'; await Caras2.cargar(); if(Caras2.estado!=='listo') return 'el reconocimiento nuevo no está listo';
+    if(!Cam.on||Camaras.atras()){ try{ await Camaras.poner('user','sesión de fotos'); }catch(e){} }
+    this.on=true; let n=0,v=0,sin=0; const fin=Date.now()+(seg||22)*1000;
+    decir185(`${p.name}, ponte delante de mí y gira despacio la cabeza a un lado, al otro, arriba y abajo.`,'feliz');
+    try{ await sleep(2500); while(Date.now()<fin){ await sleep(450); const F=await Caras2.detectar($('video')); if(F.length!==1){ sin++; continue; } const f=F[0]; if(f.score<.5) continue;
+        if(Caras2.anadir(p,f.emb,Math.abs(f.yaw||0)>.35?'hdescsDif':'hdescs')){ n++; if(n%5===1) await Caras2.guardarCara(p,$('video'),f);
+          if(v<4&&Faces.api){ try{ const c=document.createElement('canvas'); c.width=c.height=150; const b=f.box, l=Math.max(b[2],b[3])*1.1; c.getContext('2d').drawImage($('video'),b[0]+b[2]/2-l/2,b[1]+b[3]/2-l/2,l,l,0,0,150,150); let d=await Faces.api.computeFaceDescriptor(c); if(Array.isArray(d)) d=d[0]; if(d){ p.descs=[...(p.descs||[]),Array.from(d)].slice(-40); v++; } }catch(e){} } }
+        if(n>=16) break; } }
+    finally{ this.on=false; await Caras2.guardar(p); }
+    decir185(n?`¡Listo! Ya te conozco mejor, ${p.name}: ${n} fotos nuevas.`:'No te he visto bien la cara. Ponte más cerca y con luz, y lo repetimos.',n?'feliz':'triste');
+    Diag.ap('caras',`sesión de fotos de ${p.name}: ${n} huellas nuevas`); return n?`${n} fotos nuevas de ${p.name}`:'no le he visto bien la cara'; } };
+
+/* ---------------- cara y voz juntas ---------------- */
+const Voces185={ ult:null,
+  /* quién es solo por la voz (sin mirar la cara) */
+  votar(h){ const cand=Faces.people.filter(p=>(p.voces2||[]).length>=3); if(!h||!cand.length) return null; const sd=Voz2.sd()||new Array(25).fill(1), v=Voz2.vector(h);
+    const sc=cand.map(p=>{ const ds=p.voces2.map(x=>Voz2.dist(v,Voz2.vector(x),sd)).sort((a,b)=>a-b); const k=Math.min(3,ds.length); const V=p.voces2.map(x=>Voz2.vector(x)); let intra=0,c=0; for(let i=0;i<V.length;i++) for(let j=i+1;j<V.length;j++){ intra+=Voz2.dist(V[i],V[j],sd); c++; }
+      return {p,d:ds.slice(0,k).reduce((a,b)=>a+b,0)/k,intra:c?intra/c:1}; }).sort((a,b)=>a.d-b.d);
+    const [b,s2]=sc; const ok=b.d<=b.intra*1.3&&(!s2||s2.d-b.d>Math.max(.08,b.d*.12)); return {n:b.p.name,ok,d:b.d}; } };
+Vida.quienHabla=function(){ const caras=[...new Set((Faces.now||[]).filter(n=>n&&n!=='desconocido'))]; const h=this.tomarHuellaVoz(); const vv=h&&h.n>=20?Voces185.votar(h):null;
+  if(vv&&vv.ok) Voces185.ult={n:vv.n,at:Date.now()};
+  if(caras.length===1){ const p=Ver185.persona(caras[0]);
+    /* cara y voz dicen personas distintas: no se lo inventa */
+    if(vv&&vv.ok&&vv.n!==caras[0]&&!(p&&Date.now()-(p._hdSeguro||0)<4000)){ Diag.ap('quién habla',`la cara dice ${caras[0]} y la voz ${vv.n}: no estoy seguro`); Pregunta.duda(p,Ver185.persona(vv.n),'cara y voz no coinciden'); return null; }
+    if(vv&&vv.ok&&vv.n===caras[0]&&p){ p._seguro=Date.now(); }
+    /* solo se guarda la voz si la cara era segura (antes se guardaba siempre y podía mezclar voces) */
+    if(h&&h.n>=30&&p&&(Date.now()-(p._seguro||0)<5000||(vv&&vv.ok&&vv.n===caras[0]))){ p.voces2=(p.voces2||[]).concat([h]).slice(-20); DB.put('people',p); }
+    return caras[0]; }
+  if(!vv) return null; Diag.ap('voz',`${vv.n} ${vv.d.toFixed(2)}${vv.ok?'':' → no seguro'}`);
+  return vv.ok&&(caras.length<2||caras.includes(vv.n))?vv.n:null; };
+
+/* ---------------- la ropa del día ---------------- */
+const Ropa={ hoy:(()=>{ try{ const o=JSON.parse(localStorage.getItem('mor_ropa')||'{}'); return o.dia===new Date().toDateString()?o.p||{}:{}; }catch(e){ return {}; } })(), visto:null, cv:document.createElement('canvas'),
+  guardar(){ try{ localStorage.setItem('mor_ropa',JSON.stringify({dia:new Date().toDateString(),p:this.hoy})); }catch(e){} },
+  /* histograma de color (tono × saturación + grises) de un trozo de la imagen */
+  hist(src,x,y,w,h){ const W=src.videoWidth||src.width, H=src.videoHeight||src.height; x=Math.max(0,x); y=Math.max(0,y); w=Math.min(W-x,w); h=Math.min(H-y,h); if(w<12||h<12) return null;
+    const c=this.cv; c.width=24; c.height=24; const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(src,x,y,w,h,0,0,24,24); const d=g.getImageData(0,0,24,24).data, H2=new Array(28).fill(0);
+    for(let i=0;i<d.length;i+=4){ const r=d[i]/255,gg=d[i+1]/255,b=d[i+2]/255, mx=Math.max(r,gg,b), mn=Math.min(r,gg,b), s=mx?(mx-mn)/mx:0;
+      if(s<.2||mx<.12){ H2[24+Math.min(3,Math.floor(mx*4))]++; continue; } let hu=mx===r?((gg-b)/(mx-mn))%6:mx===gg?(b-r)/(mx-mn)+2:(r-gg)/(mx-mn)+4; hu=(hu<0?hu+6:hu)/6; H2[Math.min(7,Math.floor(hu*8))*3+Math.min(2,Math.floor(s*3))]++; }
+    const t=H2.reduce((a,b)=>a+b,0)||1; return H2.map(v=>v/t); },
+  igual(a,b){ if(!a||!b) return 0; let s=0; for(let i=0;i<a.length;i++) s+=Math.min(a[i],b[i]); return s; },
+  /* trozos del cuerpo a partir de la pose (normalizada 0..1) */
+  trozos(src,P){ const W=src.videoWidth, H=src.videoHeight, v=i=>P[i]&&(P[i].visibility==null||P[i].visibility>.5); const out={};
+    if(v(11)&&v(12)&&v(23)&&v(24)){ const xs=[P[11].x,P[12].x,P[23].x,P[24].x], ys=[P[11].y,P[12].y,P[23].y,P[24].y]; const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys); out.t=this.hist(src,(x0+(x1-x0)*.15)*W,(y0+(y1-y0)*.1)*H,(x1-x0)*.7*W,(y1-y0)*.8*H); }
+    if(v(23)&&v(24)&&v(25)&&v(26)){ const xs=[P[23].x,P[24].x,P[25].x,P[26].x], ys=[P[23].y,P[24].y,P[25].y,P[26].y]; const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys); out.p=this.hist(src,(x0-(x1-x0)*.1)*W,(y0+(y1-y0)*.15)*H,(x1-x0)*1.2*W,(y1-y0)*.8*H); }
+    return out; },
+  /* aprender: cuando está clarísimo quién es */
+  aprende(p,f){ try{ const v=$('video'); if(!p||!v.videoWidth) return; const a=Date.now(), y=this.hoy[p.id]; if(y&&a-y.at<20000) return; let t=null,pn=null;
+      const P=Vista._lm&&a-Vista._lmAt<1500&&Vista._lmN===1?Vista._lm:null; if(P){ const q=this.trozos(v,P); t=q.t; pn=q.p; }
+      if(!t&&f&&f.detection){ const b=f.detection.box; t=this.hist(v,b.x-b.width*.4,b.y+b.height*1.35,b.width*1.8,b.height*1.8); }
+      if(!t&&!pn) return; const mez=(o,n)=>!o?n:!n?o:o.map((x,i)=>x*.6+n[i]*.4); this.hoy[p.id]={n:p.name,t:mez(y&&y.t,t),p:mez(y&&y.p,pn),at:a}; this.guardar(); }catch(e){} },
+  /* reconocer: alguien sin cara a la vista */
+  tick(){ try{ if(!Modo.robot()||!Cam.on) return; const a=Date.now(), P=Vista._lm&&a-Vista._lmAt<1500?Vista._lm:null; if(!P) return; if((Faces.now||[]).some(n=>n&&n!=='desconocido')) return;
+      const q=this.trozos($('video'),P); if(!q.t&&!q.p) return; const L=Object.values(this.hoy).map(r=>{ const s=[]; if(q.t&&r.t) s.push(this.igual(q.t,r.t)); if(q.p&&r.p) s.push(this.igual(q.p,r.p)); return {n:r.n,s:s.length?s.reduce((x,y)=>x+y,0)/s.length:0}; }).sort((x,y)=>y.s-x.s);
+      const [b,c]=L; if(b&&b.s>=.72&&(!c||b.s-c.s>=.1)){ if(!this.visto||this.visto.n!==b.n) Diag.ap('ropa',`veo a ${b.n} sin verle la cara (por la ropa de hoy, ${Math.round(b.s*100)} %)`); this.visto={n:b.n,s:b.s,at:a}; } }catch(e){} } };
+const _vc185=Vista.cuerpo.bind(Vista); Vista.cuerpo=function(r){ try{ const L=r&&r.landmarks||[]; Vista._lm=L[0]||null; Vista._lmN=L.length; Vista._lmAt=Date.now(); }catch(e){} return _vc185(r); };
+setInterval(()=>Ropa.tick(),2500);
+const _sys185=systemPrompt; systemPrompt=function(){ const b=_sys185.apply(this,arguments); if(!Modo.robot()) return b; const v=Ropa.visto; return v&&Date.now()-v.at<8000?b+`\nAHORA VES A ALGUIEN SIN VERLE LA CARA (de espaldas o solo el cuerpo). Por la ropa de hoy parece ${v.n}; si hace falta, pregúntale si es ${v.n} en vez de darlo por hecho.`:b; };
+
+/* ---------------- preguntar cuando duda ---------------- */
+const Pregunta={ pend:null, cuenta:{}, hechas:{}, nombre:null,
+  /* una duda: varias veces seguidas → pregunta */
+  duda(p,otro,por){ if(!p||!Modo.robot()) return; const a=Date.now(), k=p.id, c=this.cuenta[k]=this.cuenta[k]&&a-this.cuenta[k].at<15000?{n:this.cuenta[k].n+1,at:a}:{n:1,at:a};
+    if(c.n<3||this.pend||a-(this.hechas[k]||0)<3*60000||busy||Sesion.on||Paseo.on) return; if(a-(Ears.ultimaCharla||0)<6000) return;
+    const f=(Faces._ult||[]).length===1?Faces._ult[0]:null; this.hechas[k]=a; this.cuenta[k]=null;
+    this.pend={p,otro,hd:f&&f.hd,desc:f&&f.descriptor?Array.from(f.descriptor):null,at:a}; Diag.ap('caras',`dudo (${por}): pregunto si es ${p.name}`);
+    decir185(otro?`¿Eres ${p.name} o ${otro.name}?`:`¿Eres ${p.name}?`,'curioso'); },
+  si(p){ const P=this.pend; this.pend=null; if(!p) return; if(P&&P.hd) Caras2.anadir(p,P.hd,'hdescs'); if(P&&P.desc) p.descs=[...(p.descs||[]),P.desc].slice(-40); p._seguro=Date.now(); Caras2.guardar(p); Diag.ap('caras','me confirman que es '+p.name+': lo aprendo'); },
+  /* lo que contestan (en texto o en directo); true si era la respuesta */
+  oir(t){ const a=Date.now(), n=N185(t);
+    if(this.nombre&&a-this.nombre.at<30000){ const m=n.match(/^(?:soy |me llamo |es )?([a-zñáéíóú]{2,20})$/i)||n.match(/(?:soy|me llamo) ([a-zñáéíóú]{2,20})/i); if(m){ const q=Ver185.persona(m[1]); const P=this.nombre; this.nombre=null; if(q){ this.pend=P; this.si(q); decir185(`¡Ah, ${q.name}! Perdona, ahora ya lo sé.`,'feliz'); return true; } } }
+    const P=this.pend; if(!P||a-P.at>25000) return false;
+    if(P.otro){ if(n.includes(N185(P.otro.name))){ this.si(P.otro); return false; } if(n.includes(N185(P.p.name))){ this.si(P.p); return false; } }
+    if(/^(s[ií]|claro|exacto|eso es|correcto|soy yo|el mismo|la misma|afirmativo)\b/.test(n)){ this.si(P.p); return false; }
+    if(/^(no|que no|nop|negativo)\b/.test(n)){ this.pend=null; this.nombre={hd:P.hd,desc:P.desc,at:a}; if(P.hd) Caras2.pend=[...Caras2.pend,{hd:P.hd,at:a}].slice(-6); decir185('Vaya, perdona. ¿Quién eres entonces?','avergonzado'); return true; }
+    return false; } };
+/* en directo: lo que dice la persona también pasa por aquí (Gemini contesta igual, Mor solo aprende) */
+const _td185=Live.turnDone.bind(Live); Live.turnDone=function(){ try{ const u=(this.inT||'').trim(); if(u&&Modo.robot()) Pregunta.oir(u); }catch(e){} return _td185(); };
+/* las dudas salen de la decisión de cada cara */
+const _dec185=Geo.decidir.bind(Geo); Geo.decidir=function(f,x,p){ const q=_dec185(f,x,p); try{ if(!f||(Faces._ult||[]).length!==1) return q;
+    if(q&&Date.now()-(q._hdSeguro||0)<1500) Ropa.aprende(q,f);
+    if(f.hd){ const R=Caras2.rank(f.hd), a=R[0], b=R[1]; const v=Voces185.ult&&Date.now()-Voces185.ult.at<10000?Ver185.persona(Voces185.ult.n):null;
+      if(a&&!q){
+        /* cara «casi» + voz de la misma persona = es ella */
+        if(v&&v===a.p&&a.s>=.55&&a.s-(b?b.s:0)>=.06){ a.p._seguro=Date.now(); Diag.ap('caras',`cara casi segura y voz de ${a.p.name}: es ${a.p.name}`); return a.p; }
+        if(a.s>=.52&&a.s<.67&&a.s-(b?b.s:0)>=.08) Pregunta.duda(a.p,b&&a.s-b.s<.12?b.p:null,'la cara se parece pero no del todo');
+        /* sin cara clara: la ropa de hoy */
+      }
+      if(q&&v&&v!==q&&Date.now()-(q._hdSeguro||0)>4000) Pregunta.duda(q,v,'cara y voz no coinciden'); } }catch(e){} return q; };
+
+/* ---------------- Mor Control: paseo y sesión de fotos ---------------- */
+/* las órdenes de personas que no son fotos no deben contestarse como si fueran una foto (contestaba «error» antes que la respuesta buena) */
+const _ff185=Familia.foto.bind(Familia); Familia.foto=function(m){ if(m&&m.accion&&!/^(foto)$/.test(m.accion)&&/^(borrar|juntar|cosa|sesion)$/.test(m.accion)) return new Promise(()=>{}); return _ff185(m); };
+const _con185=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con185(); const w=this.ws; if(!w||w._f185) return; w._f185=true;
+  w.addEventListener('message',async e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; }
+    const resp=o=>{ try{ w.send(JSON.stringify(o)); }catch(x){} };
+    if(m.t==='sitio'&&m.accion==='paseo'){ const S=Paseo.sala(m.sala); if(!S){ resp({t:'sitiook',paseo:true,r:'no tengo esa sala en el plano'}); return; } if(Paseo.on){ resp({t:'sitiook',paseo:true,r:'ya estoy aprendiendo una sala'}); return; }
+      resp({t:'sitiook',paseo:true,r:`empiezo a aprenderme ${S.nombre} (${m.seg||45} s). ${Cuerpo.on?'Daré una vuelta yo solo.':'Llévalo despacio por la sala, a su altura, y gíralo.'}`});
+      const n=await Paseo.empezar(S,m.seg||45,t=>resp({t:'sitiook',paseo:true,r:t})); Remoto._at=0; try{ await Remoto.publicar(true); }catch(x){} resp({t:'sitiook',paseo:true,fin:true,r:typeof n==='number'?`terminado: ${n} vistas nuevas de ${S.nombre}`:n}); return; }
+    if(m.t==='persona'&&m.accion==='sesion'){ const p=Ver185.persona(m.nombre); if(!p){ resp({t:'personaok',ok:false,msg:'no conozco a «'+m.nombre+'»'}); return; }
+      resp({t:'personaok',ok:true,msg:`Empiezo: que ${p.name} se ponga delante de Mor y gire despacio la cabeza (unos 20 s).`}); const r=await Sesion.hacer(p.name); Remoto._at=0; try{ await Remoto.publicar(true); }catch(x){} resp({t:'personaok',ok:true,fin:true,msg:'Sesión de fotos: '+r}); } }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 
 /* =====================================================================
    15. DESPERTAR

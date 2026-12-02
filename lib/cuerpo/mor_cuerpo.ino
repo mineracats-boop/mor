@@ -1,21 +1,30 @@
 /* =====================================================================
-   M.O.R. — CUERPO  (ESP32 DevKit V1 30 pines + DRV8833 + 2 motores N20
-                     + servo MG90S del cuello + HC-SR04 + power bank)
+   M.O.R. — CUERPO  (ESP32 DevKit V1 30 pines + 2 DRV8833 + 4 motores N20
+                     + 2 servos MG90S (cuello y cabeza) + HC-SR04
+                     + 2 TCRT5000 de borde + power bank)
+   4 ruedas: los dos motores de cada lado van al mismo DRV8833 y a los
+   mismos pines (IN1/IN2 y IN3/IN4 en paralelo), así que el programa sigue
+   viendo «izquierda» y «derecha».
    Habla con la mente (la app de Mor en Chrome de Android) por Bluetooth
    BLE con el servicio UART de Nordic. Contrato completo: CONTRATO.md
      mente → cuerpo:  "M,izq,der\n"  (-100..100)   "S\n" parar
                       "C,grados\n"   cuello 0..180 (90 = de frente)
                       "P\n"          sigo aquí
-     cuerpo → mente:  "D,cm\n" cada 150 ms   "E,obstaculo\n"   "E,hola\n"
+                      "W\n" escanear Wi-Fi   "R\n" escanear Bluetooth (balizas)
+     cuerpo → mente:  "D,cm\n" cada 150 ms   "E,obstaculo\n"   "E,borde\n"
+                      "B,izq,der\n" (1 = hay suelo) al cambiar
+                      "w,<bssid>,<rssi>\n"… "w,fin\n"   "b,<mac>,<rssi>\n"… "b,fin\n"
    Seguridad propia: sin órdenes 0,6 s → para; si se pierde la conexión →
-   para y cuello al centro; si va hacia delante y hay algo a < 15 cm → no
-   avanza (sí puede ir marcha atrás o girar).
+   para y cuello al centro; si va hacia delante y hay algo a < 15 cm, o
+   uno de los sensores de borde no ve suelo (mesa, escalón) → no avanza
+   (sí puede ir marcha atrás o girar).
    Núcleo Arduino-ESP32 2.x o 3.x. Sin librerías extra.
    ===================================================================== */
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <BLE2902.h>
+#include <WiFi.h>
 
 // ---- pines (los del montaje visual) ----
 const int IN1 = 26, IN2 = 27;   // motor izquierdo (DRV8833 OUT1/OUT2)
@@ -24,6 +33,9 @@ const int SERVO = 18;           // servo del cuello: girar (cable naranja)
 const int SERVO2 = 21;          // servo de la cabeza: subir y bajar (opcional, cable naranja)
 const int INCL_REPOSO = 100;    // cabeza: 90 = recto, más = mirando hacia arriba
 const int TRIG = 5, ECHO = 19;  // HC-SR04 (ECHO con divisor 1k / 2k)
+const int BORDE_I = 34, BORDE_D = 35;   // TCRT5000 de borde (salida DO), mirando al suelo delante
+const int SUELO = LOW;          // el módulo da LOW cuando ve suelo (luz verde encendida). Si va al revés, pon HIGH
+const bool CON_BORDES = true;   // false si aún no has montado los TCRT5000
 const int VEL_MAX = 255;        // bájalo si va demasiado rápido
 const int FRENO_CM = 15;        // no avanza si hay algo más cerca que esto
 
@@ -38,6 +50,8 @@ String buf = "";
 int velI = 0, velD = 0;     // lo último que pidió la mente
 long dist = 400;
 bool avisadoObs = false;
+bool sueloI = true, sueloD = true, avisadoBorde = false;
+bool escaneandoWifi = false, pideBLE = false;
 
 // ---- servo con LEDC (50 Hz) ----
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -72,6 +86,7 @@ void motor(int a, int b, int v) {                       // v de -100 a 100
 void aplicar() {
   int i = velI, d = velD;
   if (dist < FRENO_CM && i > 0 && d > 0) { i = 0; d = 0; }   // no avanzar contra un obstáculo
+  if (CON_BORDES && (!sueloI || !sueloD) && (i > 0 || d > 0)) { i = min(i, 0); d = min(d, 0); }   // borde delante: solo hacia atrás
   motor(IN1, IN2, i); motor(IN3, IN4, d);
 }
 void parar() { velI = velD = 0; aplicar(); }
@@ -84,6 +99,8 @@ void orden(String s) {
   char c = s[0];
   if (c == 'S') { parar(); return; }
   if (c == 'P') return;
+  if (c == 'W') { if (!escaneandoWifi) { WiFi.scanDelete(); WiFi.scanNetworks(true, true, false, 120); escaneandoWifi = true; } return; }
+  if (c == 'R') { pideBLE = true; return; }
   int a = s.indexOf(','), b = s.indexOf(',', a + 1);
   if (c == 'M' && a > 0 && b > a) { velI = s.substring(a + 1, b).toInt(); velD = s.substring(b + 1).toInt(); aplicar(); return; }
   if (c == 'C' && a > 0) { cuello(s.substring(a + 1).toInt()); return; }
@@ -102,6 +119,41 @@ class Recibir : public BLECharacteristicCallbacks {
   }
 };
 
+// ---- radio: Wi-Fi y Bluetooth de alrededor (para saber en qué sala está) ----
+String limpiarMac(String m) { m.replace(":", ""); m.toLowerCase(); return m; }
+void wifiListo() {
+  int n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_RUNNING) return;
+  if (n >= 0) { for (int i = 0; i < n && i < 16; i++) enviar("w," + limpiarMac(WiFi.BSSIDstr(i)) + "," + String(WiFi.RSSI(i)) + "\n"); }
+  enviar("w,fin\n"); WiFi.scanDelete(); escaneandoWifi = false;
+}
+const int MAXB = 14; String macB[MAXB]; int rssiB[MAXB]; int nB = 0;
+class VerBaliza : public BLEAdvertisedDeviceCallbacks {
+  void onResult(BLEAdvertisedDevice d) {
+    String m = limpiarMac(String(d.getAddress().toString().c_str())); int r = d.getRSSI();
+    for (int i = 0; i < nB; i++) if (macB[i] == m) { if (r > rssiB[i]) rssiB[i] = r; return; }
+    if (nB < MAXB) { macB[nB] = m; rssiB[nB] = r; nB++; }
+    else { int k = 0; for (int i = 1; i < MAXB; i++) if (rssiB[i] < rssiB[k]) k = i; if (r > rssiB[k]) { macB[k] = m; rssiB[k] = r; } }
+  }
+};
+void escanearBLE() {                     // ~1 s parado: solo se pide con Mor quieto
+  parar(); nB = 0;
+  static VerBaliza *cb = new VerBaliza();
+  BLEScan *sc = BLEDevice::getScan(); sc->setAdvertisedDeviceCallbacks(cb, true); sc->setActiveScan(false); sc->setInterval(100); sc->setWindow(90);
+  sc->start(1, false); sc->clearResults();
+  for (int i = 0; i < nB; i++) enviar("b," + macB[i] + "," + String(rssiB[i]) + "\n");
+  enviar("b,fin\n"); ultimaOrden = millis();
+}
+void leerBordes() {
+  if (!CON_BORDES) return;
+  bool i = digitalRead(BORDE_I) == SUELO, d = digitalRead(BORDE_D) == SUELO;
+  if (i != sueloI || d != sueloD) {
+    sueloI = i; sueloD = d; enviar("B," + String(i ? 1 : 0) + "," + String(d ? 1 : 0) + "\n");
+    if ((!i || !d) && (velI > 0 || velD > 0)) { if (!avisadoBorde) { enviar("E,borde\n"); avisadoBorde = true; } } else avisadoBorde = false;
+    aplicar();
+  }
+}
+
 long medir() {
   digitalWrite(TRIG, LOW); delayMicroseconds(2);
   digitalWrite(TRIG, HIGH); delayMicroseconds(10); digitalWrite(TRIG, LOW);
@@ -112,6 +164,8 @@ long medir() {
 void setup() {
   pinMode(IN1, OUTPUT); pinMode(IN2, OUTPUT); pinMode(IN3, OUTPUT); pinMode(IN4, OUTPUT);
   pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
+  pinMode(BORDE_I, INPUT); pinMode(BORDE_D, INPUT);
+  WiFi.mode(WIFI_STA); WiFi.disconnect();          // solo para escuchar las redes, no se conecta a ninguna
   servoIniciar(); cuello(90); cabeza(INCL_REPOSO); parar();
   BLEDevice::init("MOR-CUERPO");
   BLEServer *srv = BLEDevice::createServer(); srv->setCallbacks(new Conexion());
@@ -126,6 +180,9 @@ void setup() {
 unsigned long ultMedida = 0;
 void loop() {
   if (millis() - ultimaOrden > 600 && (velI || velD)) parar();     // sin órdenes: quieto
+  leerBordes();
+  if (escaneandoWifi) wifiListo();
+  if (pideBLE) { pideBLE = false; escanearBLE(); }
   if (millis() - ultMedida > 150) {
     ultMedida = millis(); dist = medir(); aplicar();
     if (dist < FRENO_CM && velI > 0 && velD > 0) { if (!avisadoObs) { enviar("E,obstaculo\n"); avisadoObs = true; } } else avisadoObs = false;

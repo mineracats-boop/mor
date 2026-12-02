@@ -1,6 +1,6 @@
 # Cuerpo de M.O.R.
 
-Montaje del **montaje visual**: tupper de ~12×12 cm, 2 motores N20 en las ruedas traseras, 2 ruedas libres delante, servo MG90S de cuello con la pinza del móvil, HC-SR04 delante y power bank de 10.000 mAh al fondo.
+Montaje: tupper de ~11×13 cm, **4 motores N20 con rueda de 43 mm** (dos por lado), 2 DRV8833 (uno por lado), servo MG90S de cuello y otro de cabeza en el soporte pan-tilt con la pinza del móvil (en horizontal), HC-SR04 delante, 2 TCRT5000 mirando al suelo en el borde delantero y power bank de 10.000 mAh al fondo. Es el prototipo de BenchTwin «Mor - prototipo».
 
 - `mor_cuerpo.ino`: programa de la placa (ESP32 DevKit V1 de 30 pines).
 - `CONTRATO.md`: cómo hablan la mente (app de Mor) y el cuerpo. Lo que tenga que programar otra persona o IA, que siga ese contrato.
@@ -8,14 +8,16 @@ Montaje del **montaje visual**: tupper de ~12×12 cm, 2 motores N20 en las rueda
 ## Conexiones (las del montaje visual)
 | Pieza | Va a |
 |---|---|
-| DRV8833 IN1 / IN2 | GPIO26 / GPIO27 (motor izquierdo en OUT1/OUT2) |
-| DRV8833 IN3 / IN4 | GPIO25 / GPIO33 (motor derecho en OUT3/OUT4) |
-| DRV8833 VCC (VM) / GND | VIN / GND |
+| DRV8833 **izquierdo** AIN1 y BIN1 / AIN2 y BIN2 | GPIO26 / GPIO27 (rueda delantera izq. en AOUT1/AOUT2, trasera izq. en BOUT1/BOUT2) |
+| DRV8833 **derecho** AIN1 y BIN1 / AIN2 y BIN2 | GPIO25 / GPIO33 (rueda delantera der. en AOUT1/AOUT2, trasera der. en BOUT1/BOUT2) |
+| Los dos DRV8833: VCC / GND / SLP | VIN / GND / 3V3 (si la placa trae el SLP ya puenteado, déjalo) |
 | Servo marrón / rojo / naranja | GND / VIN / GPIO18 |
 | 2.º servo (subir y bajar la cabeza) marrón / rojo / naranja | GND / VIN / GPIO21 |
 | HC-SR04 VCC / GND / TRIG | VIN / GND / GPIO5 |
 | HC-SR04 ECHO | 1 kΩ → GPIO19, y 2 kΩ de GPIO19 a GND |
-| Condensador 470–1000 µF | VIN (+) y GND (−, la franja) |
+| TCRT5000 izquierdo VCC / GND / DO | 3V3 / GND / GPIO34 (AO sin conectar) |
+| TCRT5000 derecho VCC / GND / DO | 3V3 / GND / GPIO35 (AO sin conectar) |
+| Condensador 470–1000 µF | VIN (+) y GND (−, la franja), lo más cerca posible de los servos |
 | Power bank | USB del ESP32 |
 
 ## Programar la placa
@@ -28,9 +30,11 @@ Montaje del **montaje visual**: tupper de ~12×12 cm, 2 motores N20 en las rueda
 1. Ruedas en el aire: adelante y atrás en `/cuerpo`. Si un lado gira al revés: «invertir».
 2. Cuello: ponte delante y muévete; debe seguirte. Si va al lado contrario: «gira al lado contrario».
 3. Sensor: avanza hacia la mano; a menos de 15 cm se para solo.
-4. Seguridad: con las ruedas moviéndose, cierra Mor en el móvil; en menos de 1 s se para.
+4. Bordes: gira el potenciómetro azul de cada TCRT5000 hasta que su luz se encienda a 1 cm del suelo y se apague al levantarlo. Pon a Mor en el borde de una mesa (con la mano debajo): no debe avanzar. Si hace lo contrario, en el programa cambia `SUELO = LOW` por `HIGH`.
+5. Radio: en el informe deben salir líneas «radio: N redes». Es lo que usa para saber la sala por la señal Wi-Fi (y por balizas Bluetooth si un día pones una en cada sala).
+6. Seguridad: con las ruedas moviéndose, cierra Mor en el móvil; en menos de 1 s se para.
 
-> No se ha podido compilar aquí (sin placa ni Arduino). Si al subirlo da un error, pega el mensaje.
+> Comprobado aquí solo que el código está bien escrito (sin placa ni el compilador de Arduino). Si al subirlo da un error, pega el mensaje.
 
 
 ## Cabeza que sube y baja (2.º servo)

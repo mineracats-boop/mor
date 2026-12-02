@@ -1,6 +1,6 @@
 # Contrato mente ↔ cuerpo de M.O.R.
 
-**Mente:** la app de Mor (Chrome en el móvil Android). **Cuerpo:** ESP32 con 2 motores N20 (ruedas traseras), servo del cuello, HC-SR04.
+**Mente:** la app de Mor (Chrome en el móvil Android). **Cuerpo:** ESP32 con 4 motores N20 (dos por lado, en paralelo), servos del cuello y de la cabeza, HC-SR04 y 2 sensores de borde TCRT5000.
 
 ## Conexión
 Bluetooth **BLE**, servicio UART de Nordic. El cuerpo se anuncia como **`MOR-CUERPO`**.
@@ -21,6 +21,8 @@ Mensajes de texto ASCII, uno por línea, terminados en `\n`, campos separados po
 | `C,<grados>` | cuello de 0 a 180. **90 = de frente**, 0 = todo a la derecha de Mor, 180 = todo a su izquierda |
 | `A,<grados>` | cabeza arriba/abajo (2.º servo, opcional) de 45 a 160. **90 = recto**, más = mirando hacia arriba. Reposo: 100 |
 | `P` | «sigo aquí» (no cambia nada) |
+| `W` | escanear las redes Wi-Fi de alrededor (no se conecta a ninguna) |
+| `R` | escanear Bluetooth de alrededor (balizas): ~1 s, para los motores mientras tanto. Solo con Mor quieto |
 
 La mente manda una orden cada 200 ms mientras está conectada (`M`, `S` o `P`).
 
@@ -30,11 +32,16 @@ La mente manda una orden cada 200 ms mientras está conectada (`M`, `S` o `P`).
 | `D,<cm>` | distancia al obstáculo de delante, cada ~150 ms (400 = nada) |
 | `E,obstaculo` | ha frenado solo porque había algo a menos de 15 cm delante |
 | `V,<mV>` | opcional: voltaje de batería (con power bank no hace falta) |
+| `B,<izq>,<der>` | sensores de borde al cambiar: 1 = ve suelo, 0 = no (borde de mesa, escalón, o lo han levantado) |
+| `E,borde` | ha frenado solo porque delante no hay suelo |
+| `w,<bssid>,<rssi>` … `w,fin` | resultado de `W`: hasta 16 redes (bssid sin «:», rssi en dBm) |
+| `b,<mac>,<rssi>` … `b,fin` | resultado de `R`: hasta 14 aparatos Bluetooth |
 
 ## Seguridad del cuerpo (aunque la mente falle)
 1. Sin ninguna orden en **600 ms** → para.
 2. Si se pierde la conexión → para, cuello a 90 y cabeza a 100.
 3. Si las dos ruedas van hacia delante y `D` < **15 cm** → no avanza (sí deja ir atrás y girar).
+4. Si un sensor de borde no ve suelo → solo deja ir hacia atrás.
 
 ## Qué hace la mente con esto (ya programado en Mor)
 - «Mor, ven», «sígueme», «adelante», «atrás», «gira», «date una vuelta», «baila», «para».
