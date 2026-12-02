@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v128</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v129</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v128 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v129 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10033,9 +10033,14 @@ const Navidad={
   async pintar(){ let el=document.getElementById('gorroNavidad'); const on=this.activa()&&Modo.robot();
     if(!on){ if(el) el.remove(); return; } if(el) return; if(this._sinGorro) return;
     try{ const r=await fetch('lib/navidad/gorro.png',{method:'HEAD'}); if(!r.ok){ this._sinGorro=true; return; } }catch(e){ this._sinGorro=true; return; }
-    el=document.createElement('img'); el.id='gorroNavidad'; el.src='lib/navidad/gorro.png'; el.alt=''; el.style.cssText='position:fixed;left:50%;top:2vh;transform:translateX(-50%) rotate(-8deg);height:22vh;pointer-events:none;z-index:5;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))'; document.body.appendChild(el); }
+    el=document.createElement('img'); el.id='gorroNavidad'; el.src='lib/navidad/gorro.png'; el.alt=''; el.style.cssText='position:fixed;pointer-events:none;z-index:9450;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:left .4s,top .4s,width .4s'; document.body.appendChild(el); this.colocar(); },
+  /* en la esquina de arriba de lo que ve Mor (sus ojos); si no está, encima de la cara */
+  colocar(){ const el=document.getElementById('gorroNavidad'); if(!el) return; const v=document.getElementById('morVe'), f=document.getElementById('face');
+    let r=v&&getComputedStyle(v).display!=='none'?v.getBoundingClientRect():null; if(!r||r.width<60) r=null;
+    if(r){ const w=Math.max(70,r.width*.36); el.style.width=w+'px'; el.style.left=(r.left-w*.3)+'px'; el.style.top=(r.top-w*.5)+'px'; el.style.transform='rotate(-18deg)'; return; }
+    const q=f?f.getBoundingClientRect():{left:0,top:0,width:innerWidth,height:innerHeight}; const w=Math.min(q.width*.28,innerHeight*.32); el.style.width=w+'px'; el.style.left=(q.left+q.width/2-w/2)+'px'; el.style.top=Math.max(0,q.top-w*.15)+'px'; el.style.transform='rotate(-8deg)'; }
 };
-setInterval(()=>Navidad.pintar(),30000); setTimeout(()=>Navidad.pintar(),3000);
+setInterval(()=>Navidad.pintar(),30000); setTimeout(()=>Navidad.pintar(),3000); setInterval(()=>Navidad.colocar(),1500); addEventListener('resize',()=>Navidad.colocar());
 /* cómo habla en Navidad */
 const _sys186=systemPrompt; systemPrompt=function(){ const b=_sys186.apply(this,arguments); if(!Navidad.activa()) return b; const d=Navidad.dia();
   return b+`\nESTAMOS EN NAVIDAD (modo navideño encendido): ${d<24?`quedan ${24-d} días para Nochebuena`:d===24?'hoy es Nochebuena':d===25?'hoy es Navidad':d===28?'hoy es el Día de los Inocentes (puedes gastar una broma inocente y avisar enseguida de que es broma)':d===31?'hoy es Nochevieja: mañana empieza el año':'son las fiestas de Navidad'}. Ten espíritu navideño SIN PASARTE: un detalle de vez en cuando (las luces, el turrón, los regalos, el frío), no en cada frase. Tienes un calendario de adviento del 1 al 24: cada persona abre una casilla al día cuando la ves por primera vez o si pide «¿qué me toca hoy?».`; };
