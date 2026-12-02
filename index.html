@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v129</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v130</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v129 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v130 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -9967,99 +9967,6 @@ const _con185=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con1
       const n=await Paseo.empezar(S,m.seg||45,t=>resp({t:'sitiook',paseo:true,r:t})); Remoto._at=0; try{ await Remoto.publicar(true); }catch(x){} resp({t:'sitiook',paseo:true,fin:true,r:typeof n==='number'?`terminado: ${n} vistas nuevas de ${S.nombre}`:n}); return; }
     if(m.t==='persona'&&m.accion==='sesion'){ const p=Ver185.persona(m.nombre); if(!p){ resp({t:'personaok',ok:false,msg:'no conozco a «'+m.nombre+'»'}); return; }
       resp({t:'personaok',ok:true,msg:`Empiezo: que ${p.name} se ponga delante de Mor y gire despacio la cabeza (unos 20 s).`}); const r=await Sesion.hacer(p.name); Remoto._at=0; try{ await Remoto.publicar(true); }catch(x){} resp({t:'personaok',ok:true,fin:true,msg:'Sesión de fotos: '+r}); } }); };
-if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
-
-/* =====================================================================
-   186. MODO NAVIDEÑO Y CALENDARIO DE ADVIENTO (v128)
-   - Se enciende solo del 1 al 31 de diciembre y se apaga solo el 1 de enero.
-   - Lo puedes quitar (y volver a poner) cuando quieras: «Mor, quita el modo
-     navideño» / «pon el modo navideño», desde Mor Control o con /navidad.
-   - Calendario de adviento del 1 al 24: la primera vez que ve a cada uno
-     cada día, le da la casilla de ese día (chiste, adivinanza, reto, dato
-     curioso, mini cuento…). Si alguien se dejó casillas de días anteriores,
-     se las da también (dos como mucho de golpe). «¿Qué me toca hoy?» o
-     «abre el calendario» también la abre.
-   - Habla con más espíritu navideño (sin pasarse) y cuenta los días que faltan.
-   - Imágenes (gorro, etc.): si existe lib/navidad/gorro.png, se lo pone.
-   ===================================================================== */
-const Navidad={
-  CASILLAS:[
-    {t:'chiste',d:'¿Qué le dice un copo de nieve a otro? ¡Qué frío hace aquí fuera, vamos al congelador a calentarnos!'},
-    {t:'adivinanza',d:'Adivinanza: tengo barba blanca, traje rojo y no me afeito nunca porque solo trabajo una noche al año. ¿Quién soy?',r:'¡Papá Noel!'},
-    {t:'reto',d:'Reto de hoy: dile a alguien de casa tres cosas que te gustan de él o de ella. Luego me cuentas cómo ha reaccionado.'},
-    {t:'dato',d:'Dato curioso: los renos pueden ver la luz ultravioleta. Así encuentran comida en la nieve aunque esté todo blanco.'},
-    {t:'chiste',d:'¿Por qué el árbol de Navidad no sabe tejer? ¡Porque siempre se le caen las agujas!'},
-    {t:'juego',d:'Juego: piensa un regalo que quieras y dame tres pistas. Yo intento adivinarlo. ¡Empieza cuando quieras!'},
-    {t:'cuento',d:'Mini cuento: había una vez un muñeco de nieve que quería conocer el verano. Un niño le hizo una foto en la playa con un cubo de hielo… y desde entonces dice que ha estado de vacaciones.'},
-    {t:'adivinanza',d:'Adivinanza: de verde me visten, de bolas me llenan, y en Navidad todos me rodean. ¿Qué soy?',r:'¡El árbol de Navidad!'},
-    {t:'reto',d:'Reto: haz el baile más navideño que se te ocurra durante diez segundos. ¡Yo te miro y te puntúo!'},
-    {t:'dato',d:'Dato curioso: el turrón de Jijona y el de Alicante llevan siglos haciéndose en la Comunidad Valenciana. ¿Tú eres más de blando o de duro?'},
-    {t:'chiste',d:'¿Qué hace un reno con una escoba? ¡Re-no-var la casa!'},
-    {t:'juego',d:'Juego: di una palabra navideña que empiece por la última letra de la mía. Empiezo yo: «estrella». ¡Te toca con la A!'},
-    {t:'dato',d:'Dato curioso: en Cádiz, por Navidad, las calles se llenan de zambombas y villancicos flamencos. ¿Has ido alguna vez a una?'},
-    {t:'adivinanza',d:'Adivinanza: soy blanco, frío y redondo; me hacen con las manos y me lanzan sin querer hacer daño. ¿Qué soy?',r:'¡Una bola de nieve!'},
-    {t:'reto',d:'Reto: ayuda hoy en casa con algo sin que te lo pidan. Es el mejor regalo que se puede hacer sin gastar nada.'},
-    {t:'cuento',d:'Mini cuento: un robot pequeñito escribió su carta a los Reyes Magos. Solo pedía una cosa: que su familia se riera mucho este año. Los Reyes dijeron que ese regalo ya lo tenía.'},
-    {t:'chiste',d:'¿Cuál es el colmo de Papá Noel? ¡Que le den miedo las chimeneas!'},
-    {t:'juego',d:'Juego: cuenta hasta tres y dime lo primero que te venga a la cabeza al oír «Navidad». Yo digo lo mío: ¡luces!'},
-    {t:'dato',d:'Dato curioso: el Gordo de la lotería se sortea cada 22 de diciembre y lo cantan los niños de San Ildefonso desde hace más de doscientos años.'},
-    {t:'adivinanza',d:'Adivinanza: vienen de Oriente, son tres y traen regalos en camello. ¿Quiénes son?',r:'¡Los Reyes Magos!'},
-    {t:'reto',d:'Reto: dibuja un árbol de Navidad con los ojos cerrados. Luego abre los ojos y enséñamelo. ¡Seguro que es una obra de arte!'},
-    {t:'cuento',d:'Mini cuento: una estrella fugaz se quedó enganchada en la punta de un árbol de Navidad. Le gustó tanto el sitio que decidió quedarse a vivir allí. Por eso todos los árboles llevan una arriba.'},
-    {t:'chiste',d:'¿Qué le dice un árbol de Navidad a otro? ¡Qué bien te quedan esas bolas!'},
-    {t:'especial',d:'¡Casilla especial de Nochebuena! Esta noche es la más bonita del año. Mi regalo es este: gracias por dejarme ser parte de vuestra familia. ¡Feliz Nochebuena!'} ],
-  /* ---- estado ---- */
-  hoy(){ return new Date(); },
-  dia(){ const d=this.hoy(); return d.getMonth()===11?d.getDate():0; },
-  anio(){ return this.hoy().getFullYear(); },
-  quitada(){ return localStorage.getItem('mor_navidad_off')===String(this.anio()); },
-  activa(){ return this.dia()>0&&!this.quitada(); },
-  poner(on){ if(on) localStorage.removeItem('mor_navidad_off'); else localStorage.setItem('mor_navidad_off',String(this.anio())); this.pintar(); try{ Remoto._at=0; Remoto.publicar(true); }catch(e){} },
-  abiertas(){ try{ const o=JSON.parse(localStorage.getItem('mor_adviento')||'{}'); return o.a===this.anio()?o.p||{}:{}; }catch(e){ return {}; } },
-  guardarAbiertas(p){ try{ localStorage.setItem('mor_adviento',JSON.stringify({a:this.anio(),p})); }catch(e){} },
-  falta(){ const d=this.dia(); return d&&d<24?24-d:0; },
-  /* ---- abrir casillas ---- */
-  async regalo(nombre,pedido){ if(!this.activa()) return false; const d=this.dia(); if(d>24){ if(pedido){ Robot.decir(d===25?'¡Hoy es Navidad! El calendario de adviento ya está completo. ¡Feliz Navidad!':'El calendario de adviento ya está completo. ¡Nos vemos el año que viene con uno nuevo!','feliz'); return true; } return false; }
-    const k=nombre?Vida.norm(nombre):'familia', A=this.abiertas(), mias=A[k]||[]; const pend=[]; for(let i=1;i<=d;i++) if(!mias.includes(i)) pend.push(i);
-    if(!pend.length){ if(pedido) Robot.decir(`${nombre?nombre+', ya':'Ya'} has abierto la casilla de hoy. ${d<24?'¡Mañana hay otra!':'¡Era la última!'}`,'feliz'); return pedido; }
-    const dar=pend.includes(d)?[d,...pend.filter(x=>x!==d).slice(-1)]:pend.slice(-2);
-    for(const n of dar){ const c=this.CASILLAS[n-1]; if(!c) continue; mias.push(n);
-      const intro=n===d?`${nombre?nombre+', ¡':'¡'}casilla ${n} del calendario de adviento!`:`Y te queda la casilla ${n}, que no abriste:`;
-      Robot.decir(`${intro} ${c.d}`,'feliz'); if(c.r) setTimeout(()=>Robot.decir(`La respuesta: ${c.r}`,'feliz'),12000); await sleep(c.r?14000:4000); }
-    A[k]=mias; this.guardarAbiertas(A); Diag.ap('navidad',`casilla${dar.length>1?'s':''} ${dar.join(', ')} para ${nombre||'la familia'}`);
-    if(d<24&&dar.includes(d)&&Math.random()<.5) setTimeout(()=>Robot.decir(`Quedan ${24-d} días para Nochebuena.`,'feliz'),3000);
-    return true; },
-  /* ---- gorro: solo si hay imagen (no la dibuja Mor) ---- */
-  async pintar(){ let el=document.getElementById('gorroNavidad'); const on=this.activa()&&Modo.robot();
-    if(!on){ if(el) el.remove(); return; } if(el) return; if(this._sinGorro) return;
-    try{ const r=await fetch('lib/navidad/gorro.png',{method:'HEAD'}); if(!r.ok){ this._sinGorro=true; return; } }catch(e){ this._sinGorro=true; return; }
-    el=document.createElement('img'); el.id='gorroNavidad'; el.src='lib/navidad/gorro.png'; el.alt=''; el.style.cssText='position:fixed;pointer-events:none;z-index:9450;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:left .4s,top .4s,width .4s'; document.body.appendChild(el); this.colocar(); },
-  /* en la esquina de arriba de lo que ve Mor (sus ojos); si no está, encima de la cara */
-  colocar(){ const el=document.getElementById('gorroNavidad'); if(!el) return; const v=document.getElementById('morVe'), f=document.getElementById('face');
-    let r=v&&getComputedStyle(v).display!=='none'?v.getBoundingClientRect():null; if(!r||r.width<60) r=null;
-    if(r){ const w=Math.max(70,r.width*.36); el.style.width=w+'px'; el.style.left=(r.left-w*.3)+'px'; el.style.top=(r.top-w*.5)+'px'; el.style.transform='rotate(-18deg)'; return; }
-    const q=f?f.getBoundingClientRect():{left:0,top:0,width:innerWidth,height:innerHeight}; const w=Math.min(q.width*.28,innerHeight*.32); el.style.width=w+'px'; el.style.left=(q.left+q.width/2-w/2)+'px'; el.style.top=Math.max(0,q.top-w*.15)+'px'; el.style.transform='rotate(-8deg)'; }
-};
-setInterval(()=>Navidad.pintar(),30000); setTimeout(()=>Navidad.pintar(),3000); setInterval(()=>Navidad.colocar(),1500); addEventListener('resize',()=>Navidad.colocar());
-/* cómo habla en Navidad */
-const _sys186=systemPrompt; systemPrompt=function(){ const b=_sys186.apply(this,arguments); if(!Navidad.activa()) return b; const d=Navidad.dia();
-  return b+`\nESTAMOS EN NAVIDAD (modo navideño encendido): ${d<24?`quedan ${24-d} días para Nochebuena`:d===24?'hoy es Nochebuena':d===25?'hoy es Navidad':d===28?'hoy es el Día de los Inocentes (puedes gastar una broma inocente y avisar enseguida de que es broma)':d===31?'hoy es Nochevieja: mañana empieza el año':'son las fiestas de Navidad'}. Ten espíritu navideño SIN PASARTE: un detalle de vez en cuando (las luces, el turrón, los regalos, el frío), no en cada frase. Tienes un calendario de adviento del 1 al 24: cada persona abre una casilla al día cuando la ves por primera vez o si pide «¿qué me toca hoy?».`; };
-/* casilla al ver a alguien por primera vez hoy, y órdenes por voz */
-const _send186=send; send=async function(text,opts={}){ const t=String(text||'');
-  if(!text&&opts&&opts.event&&Navidad.activa()&&Modo.robot()){ const m=String(opts.event).match(/^PRIMERA VEZ QUE VES HOY A ([^.(]+?)(?: \(|\.| Y )/); if(m){ const n=TT(m[1]); const r=await _send186(text,opts); setTimeout(()=>Navidad.regalo(n),5000); return r; } }
-  if(t&&!(opts&&opts.event)&&t.length<100){
-    if(/\b(quita|apaga|desactiva|para|fuera)\b.*\b(modo navide[nñ]o|navidad)\b|\bsin navidad\b/i.test(t)){ logChat('u',t); Navidad.poner(false); Robot.decir('Vale, quito el modo navideño. Si lo echas de menos, dime «pon el modo navideño».','neutral'); return; }
-    if(/\b(pon|activa|enciende|vuelve)\b.*\b(modo navide[nñ]o|navidad)\b/i.test(t)){ logChat('u',t); if(!Navidad.dia()){ Robot.decir('El modo navideño solo va en diciembre. ¡Ya queda menos!','neutral'); return; } Navidad.poner(true); Robot.decir('¡Modo navideño encendido! Jo, jo, jo.','feliz'); return; }
-    if(Navidad.activa()&&/\b(qu[eé] me toca hoy|abre (el|mi) calendario|calendario de adviento|mi casilla|casilla de hoy)\b/i.test(t)){ logChat('u',t); let q=null; try{ q=Vida.quienHabla()||(Vida.ultimoQuien&&Date.now()-Vida.ultimoQuien.at<30000?Vida.ultimoQuien.n:null)||Ver185.quienDelante(); }catch(e){} await Navidad.regalo(q,true); return; } }
-  return _send186(text,opts); };
-/* en directo también: «¿qué me toca hoy?» */
-const _td186=Live.turnDone.bind(Live); Live.turnDone=function(){ try{ const u=(this.inT||'').trim(); if(u&&Navidad.activa()&&Modo.robot()&&/\b(qu[eé] me toca hoy|abre (el|mi) calendario|calendario de adviento|casilla de hoy)\b/i.test(u)){ const q=Vida.ultimoQuien&&Date.now()-Vida.ultimoQuien.at<30000?Vida.ultimoQuien.n:Ver185.quienDelante(); setTimeout(()=>Navidad.regalo(q,true),1500); } }catch(e){} return _td186(); };
-CMDS.splice(2,0,['/navidad','Modo navideño: encender o apagar',()=>{ const on=!Navidad.activa(); if(on&&!Navidad.dia()){ toast('El modo navideño solo va en diciembre'); return; } Navidad.poner(on); toast(on?'Modo navideño encendido':'Modo navideño apagado'); }]);
-/* Mor Control: ver y cambiar */
-const _est186=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est186(); const d=Navidad.dia(); e.navidad=d?{on:Navidad.activa(),dia:d}:null; return e; };
-const _con186=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con186(); const w=this.ws; if(!w||w._f186) return; w._f186=true;
-  w.addEventListener('message',e=>{ if(e.data==='pong') return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='navidad') return; if(Navidad.dia()) Navidad.poner(!!m.on);
-    try{ w.send(JSON.stringify({t:'navidadok',on:Navidad.activa(),dia:Navidad.dia()})); }catch(x){} }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 
 /* =====================================================================
