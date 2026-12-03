@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v137</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v138</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v137 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v138 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10898,6 +10898,36 @@ const _cam193=GeoPlano.camino.bind(GeoPlano); GeoPlano.camino=function(desde,has
 /* si entra sin permiso, el «salir de una sala bloqueada» de siempre le saca */
 /* el cerebro lo sabe */
 const _sys193=systemPrompt; systemPrompt=function(){ const b=_sys193.apply(this,arguments); if(!Modo.robot()) return b; const L=(Mapa.sitios||[]).filter(s=>Banos.es(s)).map(s=>s.nombre); return L.length?b+`\nBAÑOS: a ${L.join(', ')} solo vas si te lo piden expresamente; nunca entras a buscar a nadie ni a mirar.`:b; };
+/* =====================================================================
+   194. APARCAR EN SU BASE
+   Al decirle «este es tu refugio» guarda cómo se ve el fondo (el dibujo
+   «Base de Mor») y a qué distancia está la pared. Al volver: gira hasta
+   ver lo más parecido a esa imagen, avanza recto despacio y se para a la
+   misma distancia de la pared. Si está oscuro, enciende su luz mientras.
+   ===================================================================== */
+const Aparcar={ on:false, pend:null,
+  async hacer(){ const R=MEM.refugio; if(!Cuerpo.on||!R||!R.huella||this.on) return; this.on=true; Diag.ap('aparcar','empiezo');
+    let luz=false; try{ const b=Robot.brillo(); if(b!=null&&b<25&&!Luz.on){ await Luz.encender('aparcar'); luz=true; await sleep(800); } }catch(e){}
+    try{
+      /* 1. vuelta completa mirando: ¿hacia dónde se ve la base? */
+      let best=-1, bestTh=Odom.th; for(let i=0;i<12&&Cuerpo.on;i++){ const f=Mapa.huella(); if(f){ const p=Mapa.parecido(f,R.huella); if(p>best){ best=p; bestTh=Odom.th; } }
+        Cuerpo.modo='paso'; Cuerpo.mover(36,-36,260); await sleep(900); }
+      Diag.ap('aparcar','la base se parece un '+Math.round(best*100)+' %');
+      /* 2. ponerse de cara */
+      for(let k=0;k<30&&Cuerpo.on;k++){ const e=angDif(bestTh,Odom.th); if(Math.abs(e)<.15) break; Cuerpo.modo='paso'; Cuerpo.mover(e>0?34:-34,e>0?-34:34,150); await sleep(350); }
+      Cuerpo.mover(0,0);
+      /* 3. entrar recto hasta la distancia de siempre */
+      const fin=(R.dFondo&&R.dFondo<120?R.dFondo:14)+2, t0=Date.now();
+      while(Cuerpo.on&&Date.now()-t0<12000&&Cuerpo.dist>fin){ Cuerpo.modo='paso'; Cuerpo.mover(32,32,400); await sleep(200); }
+      Cuerpo.mover(0,0); Cuerpo.modo=null; Odom.fijar(0,0,'aparcado en la base'); Diag.ap('aparcar','aparcado a '+Cuerpo.dist+' cm');
+    }catch(e){ Diag.ap('aparcar-error',e.message); }
+    if(luz) try{ await Luz.apagar('aparcado'); }catch(e){}
+    this.on=false; } };
+/* al guardar el refugio: también la distancia a la pared del fondo */
+const _rg194=Refugio.guardar.bind(Refugio); Refugio.guardar=function(){ _rg194(); try{ if(Cuerpo.on&&Cuerpo.dist<120){ MEM.refugio.dFondo=Cuerpo.dist; saveMem(); } }catch(e){} };
+/* al llegar al refugio (por el plano o por lo que ha andado), aparcar antes de dormir */
+const _fij194=Odom.fijar.bind(Odom); Odom.fijar=function(x,y,motivo){ const r=_fij194(x,y,motivo); if(motivo==='he llegado al refugio'&&!Aparcar.on) Aparcar.pend=Aparcar.hacer().finally(()=>{ Aparcar.pend=null; }); return r; };
+const _dor194=Horario.dormir.bind(Horario); Horario.dormir=async function(m){ if(Aparcar.pend){ this._yendo=true; await Aparcar.pend; } return _dor194(m); };
 /* =====================================================================
    15. DESPERTAR
    ===================================================================== */
