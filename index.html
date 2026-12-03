@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v135</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v136</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v135 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v136 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10672,6 +10672,201 @@ const _est191=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const 
 const _sys191=systemPrompt; systemPrompt=function(){ const b=_sys191.apply(this,arguments); if(!Modo.robot()||!Ubic.dudo) return b; const s=Mapa.aqui();
   return b+`\nUBICACIÓN: te han movido y NO sabes seguro en qué sala estás${s?' (antes estabas en '+s.nombre+')':''}. Si te preguntan dónde estás, dilo así y pide que te lo digan; no afirmes una sala.`; };
 
+/* =====================================================================
+   192. LOCALIZARSE EN EL PLANO (estilo Google Maps), CON EL CUERPO
+   Tres cosas juntas:
+   1. Wi-Fi: la placa escucha las redes de alrededor; cada sala tiene su
+      huella (qué redes y con qué fuerza). Aprende la huella cuando sabe
+      seguro dónde está (se lo decís, Mor Control o el paseo) y después la
+      reconoce sola, aunque le hayáis llevado en brazos.
+   2. Lo que anda y gira (ruedas + brújula).
+   3. El sensor de distancia contra las paredes del plano: «la pared está
+      a 80 cm, así que estoy aquí».
+   Se combinan con un «filtro de partículas» (como los robots aspiradores):
+   cientos de posiciones posibles que se mueven con él y se quedan las que
+   cuadran con el Wi-Fi y con las paredes. El resultado es un punto en el
+   plano que Mor Control dibuja en directo.
+   Con «/simular» y un plano cargado, el cuerpo de mentira anda por el
+   plano de verdad y hasta se inventa el Wi-Fi, para probarlo todo.
+   ===================================================================== */
+/* el plano guarda su escala (unidades → metros) */
+const _cargar192=Mapa.cargarPlano.bind(Mapa); Mapa.cargarPlano=function(P,o){ const r=_cargar192(P,o); try{ if(P&&P.escala){ this.plano.escala=+P.escala; localStorage.setItem('mor_plano',JSON.stringify(this.plano)); } }catch(e){} GeoPlano.k=''; return r; };
+
+/* ---------------- geometría del plano ---------------- */
+const GeoPlano={ k:'', segs:[], R:[], cm(){ return ((Mapa.plano&&Mapa.plano.escala)||.02)*100; },
+  listo(){ const P=Mapa.plano; if(!P||!Array.isArray(P.salas)||!P.salas.length) return false; const key=JSON.stringify([P.salas.map(s=>s.rects),P.puertas]); if(key!==this.k){ this.k=key; this.construir(P); } return this.R.length>0; },
+  construir(P){ const R=[]; P.salas.forEach(s=>(s.rects||[]).forEach(r=>R.push({s:s.id,r}))); this.R=R; const segs=[];
+    const huecos=(P.puertas||[]).map(d=>({x:+d.x,y:+d.y,w:d.abierto?420:46}));
+    const dentroMisma=(x,y,sid)=>R.some(q=>q.s===sid&&x>q.r[0]&&x<q.r[0]+q.r[2]&&y>q.r[1]&&y<q.r[1]+q.r[3]);
+    for(const {s,r} of R){ const [x,y,w,h]=r; const E=[[x,y,x+w,y,0,-1],[x,y+h,x+w,y+h,0,1],[x,y,x,y+h,-1,0],[x+w,y,x+w,y+h,1,0]];
+      for(const [x1,y1,x2,y2,nx,ny] of E){ const L=Math.hypot(x2-x1,y2-y1), n=Math.max(1,Math.ceil(L/6)), hor=y1===y2; let ini=null;
+        for(let i=0;i<=n;i++){ let ok=false, px=0, py=0;
+          if(i<n){ const t=(i+.5)/n; px=x1+(x2-x1)*t; py=y1+(y2-y1)*t;
+            const interno=dentroMisma(px+nx*3,py+ny*3,s), hueco=huecos.some(d=>hor?(Math.abs(d.y-py)<16&&Math.abs(d.x-px)<d.w/2):(Math.abs(d.x-px)<16&&Math.abs(d.y-py)<d.w/2));
+            ok=!interno&&!hueco; }
+          if(ok&&ini==null) ini=i; if(!ok&&ini!=null){ const a=ini/n, b=i/n; segs.push([x1+(x2-x1)*a,y1+(y2-y1)*a,x1+(x2-x1)*b,y1+(y2-y1)*b]); ini=null; } } } }
+    this.segs=segs; Diag.ap('plano',`geometría: ${R.length} rectángulos, ${segs.length} trozos de pared`); },
+  dentro(x,y){ for(const q of this.R){ const r=q.r; if(x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3]) return q.s; } return null; },
+  sitio(planoId){ return planoId&&Mapa.plano.ids?Mapa.plano.ids[planoId]:null; },
+  planoDe(sitioId){ const S=(Mapa.sitios||[]).find(s=>s.id===sitioId); return S&&S.plano||null; },
+  rectsDe(planoId){ return this.R.filter(q=>q.s===planoId).map(q=>q.r); },
+  centro(planoId){ const L=this.rectsDe(planoId); if(!L.length) return null; const r=L.reduce((A,B)=>A[2]*A[3]>=B[2]*B[3]?A:B); return {x:r[0]+r[2]/2,y:r[1]+r[3]/2}; },
+  /* distancia hasta la pared en una dirección (en unidades del plano) */
+  rayo(x,y,th,max){ const dx=Math.cos(th), dy=Math.sin(th); let best=max||1e9;
+    for(const s of this.segs){ const ex=s[2]-s[0], ey=s[3]-s[1], den=dx*ey-dy*ex; if(Math.abs(den)<1e-9) continue; const t=((s[0]-x)*ey-(s[1]-y)*ex)/den, u=((s[0]-x)*dy-(s[1]-y)*dx)/den; if(t>0&&u>=0&&u<=1&&t<best) best=t; } return best; },
+  cruza(x1,y1,x2,y2){ const dx=x2-x1, dy=y2-y1; for(const s of this.segs){ const ex=s[2]-s[0], ey=s[3]-s[1], den=dx*ey-dy*ex; if(Math.abs(den)<1e-9) continue; const t=((s[0]-x1)*ey-(s[1]-y1)*ex)/den, u=((s[0]-x1)*dy-(s[1]-y1)*dx)/den; if(t>=0&&t<=1&&u>=0&&u<=1) return true; } return false; },
+  /* paredes entre dos puntos (para el Wi-Fi simulado) */
+  paredes(x1,y1,x2,y2){ let n=0; const dx=x2-x1, dy=y2-y1; for(const s of this.segs){ const ex=s[2]-s[0], ey=s[3]-s[1], den=dx*ey-dy*ex; if(Math.abs(den)<1e-9) continue; const t=((s[0]-x1)*ey-(s[1]-y1)*ex)/den, u=((s[0]-x1)*dy-(s[1]-y1)*dx)/den; if(t>=0&&t<=1&&u>=0&&u<=1) n++; } return n; },
+  /* camino por las puertas: lista de puntos hasta el centro de la sala de destino */
+  camino(desdePl,hastaPl){ const P=Mapa.plano, prev={[desdePl]:null}, q=[desdePl];
+    while(q.length){ const id=q.shift(); if(id===hastaPl) break; for(const d of P.puertas||[]){ const e=d.entre||[]; if(!e.includes(id)) continue; const o=e[0]===id?e[1]:e[0]; if(o&&!(o in prev)){ prev[o]={id,d}; q.push(o); } } }
+    if(!(hastaPl in prev)) return null; const pts=[]; let c=hastaPl; while(prev[c]){ pts.unshift({x:+prev[c].d.x,y:+prev[c].d.y,puerta:true}); c=prev[c].id; } const ce=this.centro(hastaPl); if(ce) pts.push(ce); return pts; } };
+const gauss=()=>{ let u=0,v=0; while(!u) u=Math.random(); while(!v) v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const angDif=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+
+/* ---------------- 1. WI-FI POR SALA ---------------- */
+const WifiSala={ probs:null, probsAt:0, racha:null,
+  L(){ return MEM.wifiSalas=(MEM.wifiSalas||{}); },
+  /* ¿sé seguro en qué sala estoy ahora mismo? */
+  seguro(){ const a=Date.now();
+    if(!Mapa.actual||Ubic.dudo) return null; if(a-(Mapa._fijo||0)<120000) return Mapa.actual;
+    if(Loc.est&&Loc.est.cm<70&&Loc.est.sitio===Mapa.actual&&a-Loc.salaDesde>20000) return Mapa.actual; return null; },
+  aprender(v,id){ const L=this.L(), A=L[id]=(L[id]||[]); if(A.some(x=>Radio.parecido(x.v,v)>.95)) return; A.push({v,at:Date.now()}); if(A.length>60) A.splice(0,A.length-60); try{ saveMem(); }catch(e){} },
+  clasificar(v){ const L=this.L(), S={}; let tot=0;
+    for(const id in L){ if(!(Mapa.sitios||[]).some(s=>s.id===id)) continue; const s=L[id].map(x=>Radio.parecido(x.v,v)).sort((a,b)=>b-a).slice(0,3); if(!s.length) continue; const m=s.reduce((a,b)=>a+b,0)/s.length; S[id]=Math.pow(Math.max(.01,m),5); tot+=S[id]; }
+    if(!tot) return null; for(const id in S) S[id]/=tot; const o=Object.entries(S).sort((a,b)=>b[1]-a[1]); return {probs:S,best:o[0][0],p:o[0][1],p2:o[1]?o[1][1]:0}; },
+  nueva(v){ if(!v||!Modo.robot()) return; const w={}; for(const k in v) if(k[0]==='w') w[k]=v[k]; if(Object.keys(w).length<2) return;
+    const id=this.seguro(); if(id) this.aprender(w,id);
+    const c=this.clasificar(w); if(!c) return; this.probs=c.probs; this.probsAt=Date.now(); Loc.wifi(c.probs);
+    const S=(Mapa.sitios||[]).find(s=>s.id===c.best); Diag.ap('wifi',`parece ${S?S.nombre:'?'} (${Math.round(c.p*100)} %)`);
+    /* sin plano (o sin posición), el Wi-Fi decide la sala él solo si lo tiene claro dos veces seguidas */
+    if(Loc.activo()) return; if(c.p<.6||c.p-c.p2<.2){ this.racha=null; return; }
+    this.racha=this.racha&&this.racha.id===c.best?{id:c.best,n:this.racha.n+1}:{id:c.best,n:1};
+    if(this.racha.n>=2&&(Mapa.actual!==c.best||Ubic.dudo)){ this.racha=null; if(Mapa.actual!==c.best) Mapa.cambiar(c.best,'por dónde voy (wifi)'); Ubic.dudo=null; Ubic.preg=null; Diag.ap('sitio','por el Wi-Fi estoy en '+(S?S.nombre:'?')); } } };
+/* cada escaneo nuevo de la placa pasa por aquí */
+const _lin192=Radio.linea.bind(Radio); Radio.linea=function(l){ const antes=this.ult; _lin192(l); try{ if(this.ult&&this.ult!==antes&&/^w,fin/.test(l)) WifiSala.nueva(this.ult.v); }catch(e){ Diag.ap('wifi-error',e.message); } };
+/* escanear más a menudo (y al momento si le han movido) */
+Radio.pedir=function(){ if(!Cuerpo.on||!Modo.robot()) return; const a=Date.now(), quieto=!(Cuerpo.l||Cuerpo.r||Cuerpo.modo), cada=Ubic.dudo||Loc.perdido?5000:quieto?20000:9000;
+  if(a-this.pedidoAt<cada) return; this.pedidoAt=a; Cuerpo.enviar('W'); };
+
+/* ---------------- 2 y 3. FILTRO DE PARTÍCULAS ---------------- */
+const Loc={ N:260, P:[], prev:null, est:null, perdido:false, salaDesde:0, cand:null, ultPub:0, ultSensor:0,
+  activo(){ return Cuerpo.on&&GeoPlano.listo()&&this.P.length>0; },
+  nuevaParticula(planoId){ const L=planoId?GeoPlano.rectsDe(planoId):GeoPlano.R.map(q=>q.r); if(!L.length) return null; const area=L.map(r=>r[2]*r[3]), tot=area.reduce((a,b)=>a+b,0); let k=Math.random()*tot, r=L[0]; for(let i=0;i<L.length;i++){ k-=area[i]; if(k<=0){ r=L[i]; break; } }
+    const o=this.offset(); return {x:r[0]+Math.random()*r[2],y:r[1]+Math.random()*r[3],th:o!=null?Odom.th+o+gauss()*.15:Math.random()*Math.PI*2,w:1}; },
+  /* diferencia entre el norte de la brújula y el del plano (se aprende sola) */
+  offset(){ const R=MEM.planoRumbo; return R&&R.n>=3?R.v:null; },
+  aprenderRumbo(){ const e=this.est; if(!e||!e.rumboSeguro||e.cm>60) { this._rs=0; return; } const a=Date.now(); if(!this._rs) this._rs=a; if(a-this._rs<5000||a-(this._rsAt||0)<5000) return; this._rsAt=a;
+    const d=angDif(e.th,Odom.th), R=MEM.planoRumbo||{v:d,n:0}; R.v=R.v+angDif(d,R.v)*(R.n<5?.5:.1); R.n=Math.min(50,R.n+1); MEM.planoRumbo=R; if(R.n===3) Diag.ap('posición','ya sé cómo está girado el plano respecto a la brújula'); },
+  iniciar(sitioId,motivo){ if(!GeoPlano.listo()) return; const pl=sitioId?GeoPlano.planoDe(sitioId):null; const P=[]; for(let i=0;i<this.N;i++){ const p=this.nuevaParticula(pl); if(p) P.push(p); }
+    this.P=P; this.prev=null; this.perdido=!pl; this.estimar(); Diag.ap('posición',`busco dónde estoy en el plano ${pl?'(en '+((Mapa.sitios.find(s=>s.id===sitioId)||{}).nombre)+')':'(en toda la casa)'}${motivo?' – '+motivo:''}`); },
+  /* se mueve con lo que anda (cuenta de las ruedas y la brújula) */
+  mover(){ const o={x:Odom.x,y:Odom.y,th:Odom.th}; if(!this.prev){ this.prev=o; return; } const p0=this.prev; this.prev=o;
+    const dx=o.x-p0.x, dy=o.y-p0.y, dth=angDif(o.th,p0.th); let dd=Math.hypot(dx,dy); if(dd>.01&&Math.cos(Math.atan2(dy,dx)-p0.th)<0) dd=-dd;
+    if(Math.abs(dd)<.3&&Math.abs(dth)<.004) return false; const cm=GeoPlano.cm();
+    for(const p of this.P){ p.th+=dth+gauss()*.015+Math.abs(dth)*gauss()*.1; const d=dd/cm*(1+gauss()*.08); const nx=p.x+Math.cos(p.th)*d, ny=p.y+Math.sin(p.th)*d;
+      if(GeoPlano.cruza(p.x,p.y,nx,ny)||!GeoPlano.dentro(nx,ny)) p.w*=.03; else { p.x=nx; p.y=ny; } }
+    return true; },
+  /* el sensor de distancia contra las paredes del plano */
+  sensor(){ const z=Cuerpo.dist; if(z==null) return; const cm=GeoPlano.cm(), max=420/cm, of=this.offset();
+    if(of!=null) for(const p of this.P){ const d=angDif(p.th,Odom.th+of); p.w*=Math.exp(-d*d/(2*.35*.35))+.02; }
+    for(const p of this.P){ const e=GeoPlano.rayo(p.x,p.y,p.th,max)*cm; let lik;
+      if(z>=380) lik=e>320?1:.3;
+      else { const g=Math.exp(-((z-e)*(z-e))/(2*22*22)); lik=.12+.88*g+(z<e-25?.3:0); }   /* algo más cerca que la pared: puede ser un mueble */
+      p.w*=lik; } },
+  wifi(probs){ if(!this.activo()) return; let masa=0;
+    for(const p of this.P){ const s=GeoPlano.sitio(GeoPlano.dentro(p.x,p.y)); const q=s?(probs[s]||0):0; p.w*=.08+q; masa+=q; }
+    /* si el Wi-Fi dice otra cosa muy distinta, le han llevado a otro sitio: buscar de nuevo */
+    const o=Object.entries(probs).sort((a,b)=>b[1]-a[1]); if(o[0]&&o[0][1]>.7&&masa/this.P.length<.08){ this.iniciar(o[0][0],'el Wi-Fi dice otra sala'); return; }
+    /* unas pocas partículas nuevas donde dice el Wi-Fi, por si acaso */
+    for(const [id,q] of o) if(q>.3){ const pl=GeoPlano.planoDe(id); for(let i=0;i<Math.round(this.N*.03);i++){ const p=this.nuevaParticula(pl); if(p){ p.w=1/this.N; this.P[Math.floor(Math.random()*this.P.length)]=p; } } }
+    this.remuestrear(true); },
+  remuestrear(forzar){ const P=this.P, N=P.length; let s=0; for(const p of P) s+=p.w; if(!s||!isFinite(s)){ this.iniciar(null,'me he perdido'); return; } for(const p of P) p.w/=s;
+    let s2=0; for(const p of P) s2+=p.w*p.w; const neff=1/s2; if(!forzar&&neff>N/2) return;
+    const nuevo=[], paso=1/N; let u=Math.random()*paso, c=P[0].w, i=0; for(let m=0;m<N;m++){ const U=u+m*paso; while(U>c&&i<N-1){ i++; c+=P[i].w; } const q=P[i]; nuevo.push({x:q.x+gauss()*1.5,y:q.y+gauss()*1.5,th:q.th+gauss()*.03,w:1/N}); } this.P=nuevo; },
+  estimar(){ const P=this.P; if(!P.length){ this.est=null; return; } let s=0,x=0,y=0,cx=0,sy=0; for(const p of P){ s+=p.w; x+=p.w*p.x; y+=p.w*p.y; cx+=p.w*Math.cos(p.th); sy+=p.w*Math.sin(p.th); }
+    if(!s) return; x/=s; y/=s; let v=0; for(const p of P) v+=p.w*((p.x-x)**2+(p.y-y)**2); v/=s; const cm=Math.sqrt(v)*GeoPlano.cm(), r=Math.hypot(cx,sy)/s;
+    /* la sala: la que más peso tiene (no la del punto medio, que puede caer en una pared) */
+    const peso={}; for(const p of P){ const k=GeoPlano.dentro(p.x,p.y); if(k) peso[k]=(peso[k]||0)+p.w; } const top=Object.entries(peso).sort((a,b)=>b[1]-a[1])[0];
+    this.est={x,y,th:Math.atan2(sy,cx),cm:Math.round(cm),rumboSeguro:r>.8,sala:top?top[0]:null,salaP:top?top[1]/s:0,sitio:top?GeoPlano.sitio(top[0]):null,at:Date.now()}; },
+  decidir(){ const e=this.est; if(!e||!e.sitio) return; const a=Date.now();
+    if(e.salaP>.85){ if(!this.cand||this.cand.id!==e.sitio) this.cand={id:e.sitio,desde:a}; }
+    else this.cand=null;
+    if(this.cand&&a-this.cand.desde>2500){ if(Mapa.actual!==this.cand.id){ Mapa.cambiar(this.cand.id,'por dónde voy (plano)'); Diag.ap('posición','por el plano estoy en '+((Mapa.sitios.find(s=>s.id===this.cand.id)||{}).nombre)); }
+      if(Ubic.dudo){ Ubic.dudo=null; Ubic.preg=null; } this.perdido=false; }
+    if(Mapa.actual===e.sitio){ if(!this._sala||this._sala!==e.sitio){ this._sala=e.sitio; this.salaDesde=a; } } },
+  publicar(){ const a=Date.now(), e=this.est; if(!e||a-this.ultPub<(Cuerpo.l||Cuerpo.r?700:4000)) return; this.ultPub=a;
+    const w=MorNube.ws; if(w&&w.readyState===1) try{ w.send(JSON.stringify({t:'pos',x:Math.round(e.x),y:Math.round(e.y),th:+e.th.toFixed(2),cm:e.cm,rs:e.rumboSeguro,sala:(Mapa.sitios.find(s=>s.id===e.sitio)||{}).nombre||'',at:a})); }catch(x){} },
+  tick(){ if(!Modo.robot()) return; if(!Cuerpo.on||!GeoPlano.listo()){ if(this.P.length&&!Cuerpo.on){ this.P=[]; this.est=null; } return; }
+    if(!this.P.length){ this.iniciar(Mapa.actual&&GeoPlano.planoDe(Mapa.actual)?Mapa.actual:null,'arranco'); }
+    const a=Date.now(); const movido=this.mover();
+    if(a-this.ultSensor>(movido?300:1500)){ this.ultSensor=a; this.sensor(); }
+    this.remuestrear(false); this.estimar(); this.aprenderRumbo(); this.decidir(); this.publicar(); } };
+setInterval(()=>{ try{ Loc.tick(); }catch(e){ Diag.ap('posición-error',e.message); } },200);
+/* cuando se lo decís, las partículas se van a esa sala */
+const _camb192=Mapa.cambiar.bind(Mapa); Mapa.cambiar=function(id,por){ const r=_camb192(id,por); try{ if(Loc.activo()&&/me lo has dicho|me lo habéis dicho|Mor Control|paseo|refugio/i.test(por||'')&&this.actual===id){ const e=Loc.est; if(!e||e.sitio!==id||e.salaP<.7) Loc.iniciar(id,'me lo habéis dicho'); } }catch(e){} return r; };
+/* si le llevan en brazos con el cuerpo puesto: buscar en toda la casa */
+setInterval(()=>{ try{ if(Loc.activo()&&Ubic.dudo&&!Loc.perdido){ Loc.iniciar(null,'me han movido en brazos'); Radio.pedidoAt=0; } }catch(e){} },1000);
+/* las salas por odometría (189) no deben pelearse con el plano */
+const _zt192=ZonasOdo.tick.bind(ZonasOdo); ZonasOdo.tick=function(){ if(Loc.activo()&&Loc.est&&Loc.est.cm<150) return; return _zt192(); };
+/* Mor Control ve el punto */
+const _est192=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est192(); try{ const L=Loc.est; if(Loc.activo()&&L) e.pos={x:Math.round(L.x),y:Math.round(L.y),th:+L.th.toFixed(2),cm:L.cm,at:L.at}; e.wifiSalas=Object.fromEntries(Object.entries(WifiSala.L()).map(([k,v])=>[k,v.length])); }catch(x){} return e; };
+/* el refugio también en el plano */
+const _rg192=Refugio.guardar.bind(Refugio); Refugio.guardar=function(){ _rg192(); try{ if(Loc.activo()&&Loc.est&&Loc.est.cm<80){ MEM.refugio.pp={x:Math.round(Loc.est.x),y:Math.round(Loc.est.y)}; saveMem(); } }catch(e){} };
+
+/* ---------------- IR A LOS SITIOS CON EL PLANO (por las puertas) ---------------- */
+const IrPlano={ ruta:null, i:0, para:null,
+  objetivo(t){ if(!Loc.activo()||!Loc.est||Loc.est.cm>120||!Loc.est.rumboSeguro) return null;
+    if(t.tipo==='ir'&&t.salaId){ const pl=GeoPlano.planoDe(t.salaId); return pl?{pl,llegarSala:true}:null; }
+    if(t.tipo==='refugio'&&MEM.refugio&&MEM.refugio.pp){ const pl=GeoPlano.dentro(MEM.refugio.pp.x,MEM.refugio.pp.y); return pl?{pl,punto:MEM.refugio.pp}:null; } return null; },
+  tick(t){ const o=this.objetivo(t); if(!o) return false; const e=Loc.est, cm=GeoPlano.cm();
+    if(!this.ruta||this.para!==t.id){ const r=GeoPlano.camino(e.sala,o.pl); if(!r) return false; if(o.punto) r[r.length-1]=o.punto; this.ruta=r; this.i=0; this.para=t.id; Diag.ap('ruta',`${r.length-1} puerta(s) hasta allí`); }
+    const w=this.ruta[this.i]; if(!w) return false; const d=Math.hypot(w.x-e.x,w.y-e.y)*cm;
+    if(d<(w.puerta?30:o.punto?35:70)){ this.i++; if(this.i>=this.ruta.length){ this.ruta=null; return 'llegado'; } return true; }
+    if(Cuerpo.dist<45) return true;   /* obstáculo: decide Navegar */
+    const err=angDif(Math.atan2(w.y-e.y,w.x-e.x),e.th);
+    if(Math.abs(err)>.4) Tareas.mover(err>0?36:-36,err>0?-36:36,250); else Tareas.mover(42+err*40,42-err*40,600); return true; } };
+const _tt192=Tareas.tick.bind(Tareas); Tareas.tick=function(){ const t=this.act;
+  if(t&&Cuerpo.on&&!Navegar.ocupado&&Cuerpo.modo!=='nav'&&this.fase!=='acercar'&&(t.tipo==='ir'||t.tipo==='refugio')){
+    const r=IrPlano.tick(t);
+    if(r==='llegado'){ Cuerpo.mover(0,0); if(t.tipo==='refugio'){ this.cancelar('hecha'); Odom.fijar(0,0,'he llegado al refugio'); Casa.decir('Ya estoy en mi refugio.','cansado'); if(Horario.toca()) Horario.dormir(Bateria.baja?'batería':'horario'); return; }
+      if(Mapa.actual!==t.salaId) Mapa.cambiar(t.salaId,'por dónde voy (plano)'); return _tt192.call(this); }
+    if(r) { if(t.tipo==='ir'&&Mapa.actual===t.salaId) return _tt192.call(this); return; } }
+  return _tt192.call(this); };
+
+/* ---------------- EL CUERPO DE MENTIRA ANDA POR EL PLANO ---------------- */
+const _simEmp192=CuerpoSim.empezar.bind(CuerpoSim); CuerpoSim.empezar=function(){ this.enPlano=GeoPlano.listo(); if(this.enPlano){ const cm=GeoPlano.cm(), pl=(Mapa.actual&&GeoPlano.planoDe(Mapa.actual))||GeoPlano.R[0].s, c=GeoPlano.centro(pl); this.x=c.x*cm; this.y=c.y*cm; this.a=Math.random()*6.28;
+    const X=GeoPlano.R.flatMap(q=>[q.r[0],q.r[0]+q.r[2]]), Y=GeoPlano.R.flatMap(q=>[q.r[1],q.r[1]+q.r[3]]); this.b={x0:Math.min(...X),y0:Math.min(...Y),x1:Math.max(...X),y1:Math.max(...Y)};
+    /* routers de mentira: en el centro de algunas salas */
+    const S=[...new Set(GeoPlano.R.map(q=>q.s))]; this.aps=S.slice(0,6).map((s,i)=>{ const c=GeoPlano.centro(s); return {id:'sim'+i,x:c.x+(i%2?40:-30),y:c.y+(i%3?25:-20),tx:-30-i*3}; }); }
+  return _simEmp192(); };
+const _simRayo192=CuerpoSim.rayo.bind(CuerpoSim); CuerpoSim.rayo=function(ang){ if(!this.enPlano) return _simRayo192(ang); const cm=GeoPlano.cm(); return GeoPlano.rayo(this.x/cm,this.y/cm,ang,420/cm)*cm; };
+const _simOrd192=CuerpoSim.orden.bind(CuerpoSim); CuerpoSim.orden=async function(s){ if(this.enPlano&&String(s).trim()==='W'){ setTimeout(()=>this.wifi(),1500); return; } return _simOrd192(s); };
+CuerpoSim.wifi=function(){ if(!this.on||!this.aps) return; const cm=GeoPlano.cm(), x=this.x/cm, y=this.y/cm;
+  for(const ap of this.aps){ const dm=Math.max(.5,Math.hypot(ap.x-x,ap.y-y)*cm/100), r=Math.round(ap.tx-22*Math.log10(dm)-6*GeoPlano.paredes(x,y,ap.x,ap.y)+gauss()*2.5); if(r>-92) Radio.linea(`w,${ap.id},${r}`); }
+  Radio.linea('w,fin'); };
+const _simPaso192=CuerpoSim.paso.bind(CuerpoSim); CuerpoSim.paso=function(){ if(!this.enPlano) return _simPaso192();
+  const dt=.1; if(Date.now()-this.ultOrden>600){ this.l=this.r=0; } let l=this.l, r=this.r; const D=this.dist(); if(l>0&&r>0&&D<15){ l=Math.min(l,0); r=Math.min(r,0); }
+  const v=(l+r)/2/100*18, w=(l-r)/100*18/6; this.a+=w*dt; const cm=GeoPlano.cm(), nx=this.x+Math.cos(this.a)*v*dt, ny=this.y+Math.sin(this.a)*v*dt;
+  if(!GeoPlano.cruza(this.x/cm,this.y/cm,nx/cm,ny/cm)&&GeoPlano.dentro(nx/cm,ny/cm)){ this.x=nx; this.y=ny; }
+  Cuerpo.dist=this.dist(); Cuerpo.mv=5000; this.pinta(); };
+const _simPinta192=CuerpoSim.pinta.bind(CuerpoSim); CuerpoSim.pinta=function(){ if(!this.enPlano) return _simPinta192(); const c=this.cv; if(!c) return; const x=c.getContext('2d'), B=this.b, k=Math.min(c.width/(B.x1-B.x0),c.height/(B.y1-B.y0)), T=(u,v)=>[(u-B.x0)*k,(v-B.y0)*k], cm=GeoPlano.cm();
+  x.fillStyle='#0d1a24'; x.fillRect(0,0,c.width,c.height); x.fillStyle='#1d3346'; for(const q of GeoPlano.R){ const [a,b]=T(q.r[0],q.r[1]); x.fillRect(a,b,q.r[2]*k,q.r[3]*k); }
+  x.strokeStyle='#7fd8ff'; x.lineWidth=1.5; x.beginPath(); for(const s of GeoPlano.segs){ const [a,b]=T(s[0],s[1]), [c2,d]=T(s[2],s[3]); x.moveTo(a,b); x.lineTo(c2,d); } x.stroke();
+  x.fillStyle='rgba(255,215,90,.55)'; for(const p of Loc.P.slice(0,160)){ const [a,b]=T(p.x,p.y); x.fillRect(a-1,b-1,2,2); }
+  if(Loc.est){ const [a,b]=T(Loc.est.x,Loc.est.y); x.strokeStyle='#4da3ff'; x.lineWidth=2; x.beginPath(); x.arc(a,b,Math.max(4,Loc.est.cm/cm*k),0,6.29); x.stroke(); x.fillStyle='#4da3ff'; x.beginPath(); x.arc(a,b,4,0,6.29); x.fill(); }
+  const [ra,rb]=T(this.x/cm,this.y/cm); x.save(); x.translate(ra,rb); x.rotate(this.a); x.fillStyle='#ff8a3d'; x.beginPath(); x.moveTo(8,0); x.lineTo(-5,-5); x.lineTo(-5,5); x.closePath(); x.fill(); x.restore();
+  x.fillStyle='#cfefff'; x.font='10px system-ui'; x.fillText(`${Cuerpo.dist} cm · ${(Mapa.aqui()||{}).nombre||'?'}${Loc.est?' · ±'+Loc.est.cm+' cm':''}`,4,11); };
+
+/* Mor Control «🧭 Orientar»: hacia qué lado del dibujo mira Mor ahora (una vez basta) */
+const _con192=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con192(); const w=this.ws; if(!w||w._o192) return; w._o192=true;
+  w.addEventListener('message',e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='sitio'||m.accion!=='orientar') return;
+    const resp=r=>{ try{ w.send(JSON.stringify({t:'sitiook',donde:true,r})); }catch(x){} };
+    if(!Cuerpo.on) return resp('primero conecta las ruedas: sin ellas no sé hacia dónde miro');
+    if(Odom.rumboMovil()==null) return resp('este móvil no me da la brújula: me orientaré yo solo andando');
+    const ang={derecha:0,abajo:Math.PI/2,izquierda:Math.PI,arriba:-Math.PI/2}[m.lado]; if(ang==null) return resp('no entiendo hacia dónde');
+    MEM.planoRumbo={v:angDif(ang,Odom.th),n:10}; saveMem(); for(const p of Loc.P) p.th=Odom.th+MEM.planoRumbo.v+gauss()*.1; Diag.ap('posición','plano orientado: miro hacia '+m.lado); resp('vale, ya sé hacia dónde miro en el plano'); }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 /* =====================================================================
    15. DESPERTAR
    ===================================================================== */
