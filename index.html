@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v134</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v135</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v134 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v135 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10613,6 +10613,65 @@ const _send190=send; send=async function(text,opts={}){ const t=String(text||'')
     if(/\b(estas|ya estas|te dejo|te he dejado|te pongo|te he puesto) en tu (refugio|cama|sitio)\b/.test(n)){ logChat('u',t); if(!Refugio.sabe()){ Refugio.guardar(); return Casa.decir('¡Vale! Este es mi refugio desde ahora.','feliz'); }
       Odom.fijar(0,0,'me dicen que estoy en el refugio'); if(MEM.refugio.sala&&Mapa.actual!==MEM.refugio.sala) Mapa.cambiar(MEM.refugio.sala,'me lo has dicho'); return Casa.decir('¡En mi refugio! Ya sé dónde estoy.','feliz'); } }
   return _send190(text,opts); };
+/* =====================================================================
+   191. UBICACIÓN SEGURA: NO ADIVINA, PREGUNTA
+   - La cámara ya no cambia de sala ni se inventa salas nuevas: solo
+     sigue aprendiendo cómo se ve la sala en la que sabe seguro que está.
+   - Cambia de sala solo cuando: se lo decís («estás en la cocina»), Mor
+     Control («📌 Está en…»), va él con sus ruedas (cuenta lo que anda) o
+     un paseo de aprendizaje.
+   - Si le cogéis y le dejáis en otro sitio, sabe que no sabe: lo dice si
+     le preguntan («creo que en el salón, pero no estoy seguro») y, en
+     cuanto hay alguien, pregunta «¿Estoy en la cocina?» (lo que le parece
+     por la cámara) o «¿En qué sala estoy?». Basta con «sí» o el nombre.
+   ===================================================================== */
+const Ubic={ dudo:null, preg:null, ultPreg:0, nPreg:0, _mov:0,
+  /* lo que le parece por la cámara, solo entre su sala y las de al lado (para preguntar, no para decidir) */
+  sugerir(){ try{ const f=Mapa.huella(); if(!f) return null; const cur=Mapa.aqui(), ids=cur?new Set([cur.id,...Posicion.vecinas(cur.id)]):null; let best=null,bp=0;
+      for(const s of Mapa.sitios){ if(ids&&ids.size>1&&!ids.has(s.id)) continue; if(!s.fps||!s.fps.length) continue; const p=Mapa.nota(s,f); if(p>bp){ bp=p; best=s; } } return best&&bp>.75?best:null; }catch(e){ return null; } },
+  saber(id,por){ if(id&&Mapa.actual!==id) Mapa.cambiar(id,por||'me lo has dicho'); Mapa._fijo=Date.now(); this.dudo=null; this.preg=null; this.nPreg=0; },
+  tick(){ if(!Modo.robot()||!Mapa.sitios.length) return; const a=Date.now(), mov=Mapa._movAt||0;
+    /* le han llevado en brazos (no sus ruedas) */
+    if(mov>this._mov){ this._mov=mov; if(a-(Cuerpo._mov||0)>3000&&mov>(Mapa._fijo||0)&&!this.dudo){ this.dudo={desde:a}; Diag.ap('sitio','me han movido: ya no estoy seguro de dónde estoy'); } }
+    if(!this.dudo) return;
+    if((Mapa._fijo||0)>this.dudo.desde){ this.dudo=null; this.nPreg=0; return; }
+    if(a-mov<6000) return;   /* aún le están moviendo */
+    const hay=(Faces.now||[]).some(n=>n&&n!=='desconocido')||a-(Ears.ultimaCharla||0)<120000;
+    let dormido=false; try{ dormido=Life.asleep; }catch(e){}
+    if(!hay||busy||dormido||a-this.ultPreg<4*60000||this.nPreg>=3) return;
+    this.ultPreg=a; this.nPreg++; const s=this.sugerir(); this.preg={at:a,sug:s?s.id:null}; Posicion.esperaSala=a; Posicion.preguntaAt=a;
+    Robot.decir(s?`Me habéis movido. ¿Estoy en ${s.nombre}?`:'Me habéis movido. ¿En qué sala estoy?','curioso'); } };
+setInterval(()=>{ try{ Ubic.tick(); }catch(e){} },3000);
+Posicion.tick=function(){};   /* la pregunta la hace Ubic */
+/* la cámara no decide la sala */
+const _camb191=Mapa.cambiar.bind(Mapa); Mapa.cambiar=function(id,por){ if(id!==this.actual&&/me he movido|lo ve[ií]a mal|sitio nuevo/i.test(por||'')){ Diag.ap('sitio','la cámara cree '+((this.sitios.find(s=>s.id===id)||{}).nombre||'otra sala')+', pero no cambio sin que me lo digáis'); return; } return _camb191(id,por); };
+/* el «mirar» de la cámara solo aprende la sala en la que está seguro (sin inventar salas) */
+Mapa.tick=async function(){ if(!Modo.robot()||!Cam.on||document.hidden||busy||this.ocupado||this.ensenando||Ubic.dudo) return;
+  try{ if(Fuera.esExterior()) return; if(Camaras.atras()||Camaras.cambiando) return; }catch(e){}
+  const a=Date.now(); if(a-(this._ult||0)<20000) return; this._ult=a; const cur=this.aqui(); if(!cur||this._movAt>this._fijo) return;
+  const f=this.huella(); if(!f||f.luz<.03||(Faces.now||[]).length) return; const pc=this.nota(cur,f);
+  if(pc<.88&&cur.fps.length<24&&a-(cur._aprAt||0)>60000){ cur._aprAt=a; cur.fps.push(f); this.guardar(); } };
+/* respuestas a «¿Estoy en la cocina?» */
+const _send191=send; send=async function(text,opts={}){ const t=String(text||''); if(Modo.robot()&&t&&!(opts&&opts.event)&&t.length<80&&Ubic.preg&&Date.now()-Ubic.preg.at<45000){ const n=Vida.norm(t).replace(/[^a-z ]/g,' ').trim();
+    if(Ubic.preg.sug&&/^(si|eso es|eso|correcto|exacto|vale|aja|claro)\b/.test(n)){ logChat('u',t); const S=Mapa.sitios.find(s=>s.id===Ubic.preg.sug); Ubic.saber(Ubic.preg.sug); Robot.decir(`¡Vale, ${S?S.nombre:'apuntado'}! Gracias.`,'feliz'); return; }
+    if(/^no\b/.test(n)&&n.split(' ').length<=2){ logChat('u',t); Ubic.preg.sug=null; Posicion.esperaSala=Date.now(); Robot.decir('Vaya. ¿En qué sala estoy, entonces?','curioso'); return; } }
+  const r=await _send191(text,opts);
+  return r; };
+/* cuando se lo decís hablando (Posicion.oir) deja de dudar */
+const _oir191=Posicion.oir.bind(Posicion); Posicion.oir=function(t,c){ const r=_oir191(t,c); if(r){ Ubic.dudo=null; Ubic.preg=null; Ubic.nPreg=0; } return r; };
+/* Mor Control: «📌 Está en…» */
+const _con191=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con191(); const w=this.ws; if(!w||w._u191) return; w._u191=true;
+  w.addEventListener('message',e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='sitio'||m.accion!=='aqui') return;
+    const S=Posicion.sala(String(m.sala||'')); const resp=o=>{ try{ w.send(JSON.stringify(o)); }catch(x){} };
+    if(!S){ resp({t:'sitiook',donde:true,r:'no tengo ninguna sala llamada «'+m.sala+'»'}); return; }
+    Ubic.saber(S.id,'Mor Control'); if(Cuerpo.on&&!Odom.fiable()){ const c=ZonasOdo.centro(S.id); if(c) Odom.fijar(c.x,c.y,'Mor Control'); }
+    Diag.ap('sitio','Mor Control dice que estoy en '+S.nombre); resp({t:'sitiook',donde:true,r:'vale, estoy en '+S.nombre}); try{ Remoto._at=0; Remoto.publicar(true); }catch(x){} }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+/* Mor Control y el cerebro saben cuándo no está seguro */
+const _est191=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est191(); if(Ubic.dudo&&e.sitio) e.sitio='creo que '+e.sitio+' (no estoy seguro: me han movido)'; e.dudo=!!Ubic.dudo; return e; };
+const _sys191=systemPrompt; systemPrompt=function(){ const b=_sys191.apply(this,arguments); if(!Modo.robot()||!Ubic.dudo) return b; const s=Mapa.aqui();
+  return b+`\nUBICACIÓN: te han movido y NO sabes seguro en qué sala estás${s?' (antes estabas en '+s.nombre+')':''}. Si te preguntan dónde estás, dilo así y pide que te lo digan; no afirmes una sala.`; };
+
 /* =====================================================================
    15. DESPERTAR
    ===================================================================== */
