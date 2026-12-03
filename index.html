@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v133</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v134</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v133 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v134 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10607,6 +10607,12 @@ const _mirar189=Navegar.mirar.bind(Navegar); Navegar.mirar=async function(){ con
     if(D.cls==='person') return {hay_obstaculo:true,que:D.que,peligro:'',por_encima:false,hueco_izquierda:false,hueco_derecha:false,explica:'¡Perdona, que casi te piso!'}; }
   return _mirar189(); };
 
+/* 190. si le cogen en brazos ya no sabe dónde está; «estás en tu refugio» se lo vuelve a decir */
+setInterval(()=>{ try{ if(Odom.ok&&Sentidos.estado==='llevado'&&Date.now()-(Cuerpo._mov||0)>2500&&!(Cuerpo.l||Cuerpo.r)){ Odom.ok=false; Odom.guardar(); Diag.ap('posición','me han cogido: ya no sé dónde estoy hasta que me lo digáis'); } }catch(e){} },500);
+const _send190=send; send=async function(text,opts={}){ const t=String(text||''); if(Modo.robot()&&t&&!(opts&&opts.event)&&t.length<80){ const n=Vida.norm(t).replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+    if(/\b(estas|ya estas|te dejo|te he dejado|te pongo|te he puesto) en tu (refugio|cama|sitio)\b/.test(n)){ logChat('u',t); if(!Refugio.sabe()){ Refugio.guardar(); return Casa.decir('¡Vale! Este es mi refugio desde ahora.','feliz'); }
+      Odom.fijar(0,0,'me dicen que estoy en el refugio'); if(MEM.refugio.sala&&Mapa.actual!==MEM.refugio.sala) Mapa.cambiar(MEM.refugio.sala,'me lo has dicho'); return Casa.decir('¡En mi refugio! Ya sé dónde estoy.','feliz'); } }
+  return _send190(text,opts); };
 /* =====================================================================
    15. DESPERTAR
    ===================================================================== */
