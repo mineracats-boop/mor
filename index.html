@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v139</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v140</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v139 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v140 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -11115,6 +11115,40 @@ const _send195=send; send=async function(text,opts={}){
 /* el cerebro sabe lo que puede hacer */
 const _sys195=systemPrompt; systemPrompt=function(){ const b=_sys195.apply(this,arguments);
   return b+`\nUTILIDADES QUE TIENES (las gestiona el sistema; si viene a cuento, ofrécelas): buscar dónde viste algo («¿dónde están mis llaves?»), ir a mirar algo a una sala, llevarle algo a alguien en tu cesta, hacer fotos («haznos una foto», /fotos), repasar las tablas o vocabulario de inglés, hacer un dictado, modo estudio, jugar al escondite, piedra papel o tijera con la mano y Simón dice.${Estudio.estudiando?' AHORA ESTÁN ESTUDIANDO: no distraigas.':''}`; };
+/* =====================================================================
+   196. SEGUIR CON LA MIRADA, RÁPIDO
+   - Cuando hay alguien delante, la cámara mira su cuerpo unas 5 veces por
+     segundo (antes, una vez por segundo).
+   - El cuello (servo) sigue a la persona adelantándose a hacia dónde va.
+   - Si se le va mucho a un lado, gira también el cuerpo (estando parado).
+   - Si alguien sale por un lado, mira hacia ese lado para encontrarle.
+   - Sin cuerpo, los ojos de la pantalla siguen a la persona.
+   ===================================================================== */
+const Sigue196={ h:[], vx:0, perdido:null, giroHasta:0,
+  hayAlguien(){ const P=Vista.persona; return P&&Date.now()-P.at<700; },
+  libre(){ try{ return Cuerpo.on&&!Tareas.act&&!(Cuerpo.modo&&Cuerpo.modo!=='mirar')&&!Navegar.ocupado&&!Vida.quieto&&!Cuerpo.seguro()&&!Explorar.activo&&!Life.asleep; }catch(e){ return false; } },
+  /* pose más a menudo mientras hay alguien */
+  pose(){ if(Vista.estado!=='listo'||!Modo.robot()||!Cam.on||document.hidden||!Vista.pose) return; const a=Date.now(), P=Vista.persona;
+    if(!(P&&a-P.at<4000)&&!(Cuerpo.on&&(Cuerpo.modo==='seguir'||Cuerpo.modo==='ir'))) return;
+    const v=$('video'); if(!v||!v.videoWidth||v.readyState<2) return; try{ let t=performance.now(); if(t<=Vista.ts) t=Vista.ts+1; Vista.ts=t; Vista.cuerpo(Vista.pose.detectForVideo(v,t)); }catch(e){} },
+  tick(){ if(!Modo.robot()) return; const a=Date.now(), P=Vista.persona;
+    if(this.hayAlguien()){ this.h.push({t:P.at,x:P.x}); this.h=this.h.filter(q=>a-q.t<700); if(this.h.length>=2){ const A=this.h[0], B=this.h[this.h.length-1]; if(B.t>A.t) this.vx=(B.x-A.x)/((B.t-A.t)/1000); } this.perdido=null;
+      /* sin cuerpo: los ojos siguen a la persona */
+      try{ face.tx+=((.5-(P.x+this.vx*.2))*2-face.tx)*.5; }catch(e){} }
+    else if(this.h.length&&!this.perdido){ const ult=this.h[this.h.length-1]; if(a-ult.t<1500&&Math.abs(ult.x-.5)>.3){ this.perdido={lado:ult.x>.5?1:-1,at:a}; Diag.ap('mirada','se ha ido por la '+(ult.x>.5?'derecha':'izquierda')); } this.h=[]; this.vx=0; } } };
+setInterval(()=>Sigue196.pose(),180);
+setInterval(()=>Sigue196.tick(),100);
+/* cuello más rápido y adelantándose */
+Cuello.tick=function(){ if(!Cuerpo.on) return; const a=Date.now(), P=Vista.persona, I=Cuerpo.inv(), s=I.giro?-1:1; let obj=90;
+  const sigue=Cuerpo.modo==='seguir'||Cuerpo.modo==='ir', moviendo=(Cuerpo.l||Cuerpo.r||Cuerpo.modo)&&!sigue&&Cuerpo.modo!=='mirar';
+  if(!moviendo&&P&&a-P.at<1200){ const x=P.x+Sigue196.vx*.25, err=(x-.5)*s; obj=Math.max(15,Math.min(165,this.ang-err*55)); }
+  else if(!moviendo&&Sigue196.perdido&&a-Sigue196.perdido.at<2500){ obj=90-Sigue196.perdido.lado*s*65; }
+  else if(moviendo||!P||a-(P&&P.at||0)>8000) obj=90;
+  this.ang+=(obj-this.ang)*.6; const v=Math.round(this.ang); if(Math.abs(v-this.env)>=2&&a-this.ult>90){ this.ult=a; this.env=v; Cuerpo.enviar('C,'+v); } };
+/* el cuerpo ayuda al cuello cuando la persona se va mucho a un lado (solo estando parado y sin nada que hacer) */
+setInterval(()=>{ if(!Modo.robot()||!Sigue196.libre()) return; const a=Date.now(), off=Cuello.ang-90, P=Vista.persona;
+  let lado=0; if(Math.abs(off)>45&&P&&a-P.at<800) lado=off>0?-1:1; else if(Sigue196.perdido&&a-Sigue196.perdido.at<1800) lado=Sigue196.perdido.lado*(Cuerpo.inv().giro?-1:1);
+  if(lado&&a>Sigue196.giroHasta){ Sigue196.giroHasta=a+350; Cuerpo.modo='mirar'; Cuerpo.mover(48*lado,-48*lado,300); setTimeout(()=>{ if(Cuerpo.modo==='mirar'){ Cuerpo.modo=null; } },400); } },150);
 /* =====================================================================
    15. DESPERTAR
    ===================================================================== */
