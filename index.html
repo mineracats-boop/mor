@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v136</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v137</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v136 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v137 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10867,6 +10867,37 @@ const _con192=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con1
     const ang={derecha:0,abajo:Math.PI/2,izquierda:Math.PI,arriba:-Math.PI/2}[m.lado]; if(ang==null) return resp('no entiendo hacia dónde');
     MEM.planoRumbo={v:angDif(ang,Odom.th),n:10}; saveMem(); for(const p of Loc.P) p.th=Odom.th+MEM.planoRumbo.v+gauss()*.1; Diag.ap('posición','plano orientado: miro hacia '+m.lado); resp('vale, ya sé hacia dónde miro en el plano'); }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+/* =====================================================================
+   193. LOS BAÑOS, SOLO SI SE LO DICES
+   - Las salas que se llaman baño, aseo, servicio, WC o ducha quedan como
+     «solo si se lo dices»: ni explorando, ni dando vueltas, ni buscando a
+     alguien entra en ellas, y para ir a otra sala no pasa por un baño.
+   - Si le decís «ve al baño», va, y se puede quedar allí 5 minutos.
+   - Si acaba dentro sin permiso, sale solo (como cualquier sala bloqueada).
+   - Desde Mor Control se puede quitar o poner este bloqueo como siempre.
+   ===================================================================== */
+const Banos={ permiso:{},
+  es(s){ return !!s&&/\b(bano|banos|aseo|aseos|servicio|wc|ducha|lavabo)\b/.test(Vida.norm(String(s.nombre||''))+' '+Vida.norm(String(s.tipo||''))); },
+  /* los baños nuevos quedan bloqueados una vez (si luego los desbloqueáis, se respeta) */
+  revisar(){ if(!Modo.robot()) return; const H=MEM.banosAuto=(MEM.banosAuto||[]); let cambio=false;
+    for(const s of Mapa.sitios||[]){ const pl=Mapa.plano&&Mapa.plano.salas?Mapa.plano.salas.find(x=>x.id===s.plano):null;
+      if((this.es(s)||this.es(pl))&&!H.includes(s.id)){ H.push(s.id); cambio=true; if(!Bloq.ids.has(s.id)){ Bloq.poner(s.id,true); Diag.ap('baños',s.nombre+': solo entro si me lo decís'); } } }
+    if(cambio) saveMem(); } };
+setInterval(()=>{ try{ Banos.revisar(); }catch(e){} },10000); setTimeout(()=>{ try{ Banos.revisar(); }catch(e){} },3000);
+/* permiso cuando se lo pedís expresamente */
+const _bes193=Bloq.es.bind(Bloq); Bloq.es=function(id){ if(!_bes193(id)) return false; const a=Date.now(), t=Tareas.act;
+  if(t&&t.tipo==='ir'&&t.salaId===id) return false; if((Banos.permiso[id]||0)>a) return false; return true; };
+/* al llegar a la sala pedida, puede quedarse un rato */
+const _term193=Tareas.terminar.bind(Tareas); Tareas.terminar=function(ok,texto,emo){ const t=this.act; if(ok&&t&&t.tipo==='ir'&&_bes193(t.salaId)) Banos.permiso[t.salaId]=Date.now()+5*60000; return _term193(ok,texto,emo); };
+/* para ir a otro sitio no pasa por salas bloqueadas (salvo que sea el destino) */
+const _cam193=GeoPlano.camino.bind(GeoPlano); GeoPlano.camino=function(desde,hasta){ const P=Mapa.plano, bloq=id=>id!==hasta&&id!==desde&&Bloq.es(GeoPlano.sitio(id));
+  const prev={[desde]:null}, q=[desde];
+  while(q.length){ const id=q.shift(); if(id===hasta) break; for(const d of P.puertas||[]){ const e=d.entre||[]; if(!e.includes(id)) continue; const o=e[0]===id?e[1]:e[0]; if(o&&!(o in prev)&&!bloq(o)){ prev[o]={id,d}; q.push(o); } } }
+  if(!(hasta in prev)) return _cam193(desde,hasta);
+  const pts=[]; let c=hasta; while(prev[c]){ pts.unshift({x:+prev[c].d.x,y:+prev[c].d.y,puerta:true}); c=prev[c].id; } const ce=GeoPlano.centro(hasta); if(ce) pts.push(ce); return pts; };
+/* si entra sin permiso, el «salir de una sala bloqueada» de siempre le saca */
+/* el cerebro lo sabe */
+const _sys193=systemPrompt; systemPrompt=function(){ const b=_sys193.apply(this,arguments); if(!Modo.robot()) return b; const L=(Mapa.sitios||[]).filter(s=>Banos.es(s)).map(s=>s.nombre); return L.length?b+`\nBAÑOS: a ${L.join(', ')} solo vas si te lo piden expresamente; nunca entras a buscar a nadie ni a mirar.`:b; };
 /* =====================================================================
    15. DESPERTAR
    ===================================================================== */
