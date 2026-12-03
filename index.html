@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v138</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v139</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v138 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v139 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10928,6 +10928,193 @@ const _rg194=Refugio.guardar.bind(Refugio); Refugio.guardar=function(){ _rg194()
 /* al llegar al refugio (por el plano o por lo que ha andado), aparcar antes de dormir */
 const _fij194=Odom.fijar.bind(Odom); Odom.fijar=function(x,y,motivo){ const r=_fij194(x,y,motivo); if(motivo==='he llegado al refugio'&&!Aparcar.on) Aparcar.pend=Aparcar.hacer().finally(()=>{ Aparcar.pend=null; }); return r; };
 const _dor194=Horario.dormir.bind(Horario); Horario.dormir=async function(m){ if(Aparcar.pend){ this._yendo=true; await Aparcar.pend; } return _dor194(m); };
+/* =====================================================================
+   195. UTILIDADES
+   3. ¿Dónde están mis llaves?: apunta dónde ve cada cosa y guarda fotos de
+      cada sala de vez en cuando (sin gente); al preguntarle, lo busca.
+   4. «Ve a mirar si está encendida la luz del cuarto»: va, mira y contesta.
+   6. «Llévale esto a mamá»: la busca y le dice que lo coja de su cesta.
+   7. Desde Mor Control: moverle con flechas, que diga lo que escribas y
+      mandarle notas de voz (walkie-talkie).
+   8. Fotógrafo: «haznos una foto»: se centra, cuenta y la guarda (/fotos).
+   9. Deberes: tablas, vocabulario de inglés, dictado y modo estudio.
+   10. Escondite: él busca (o se esconde él).
+   11. Piedra, papel o tijera con la mano y Simón dice.
+   ===================================================================== */
+const VDBget=async id=>{ const d=await VDB.open(); if(!d) return null; return new Promise(r=>{ const q=d.transaction('img').objectStore('img').get(id); q.onsuccess=()=>r(q.result||null); q.onerror=()=>r(null); }); };
+const N195=s=>Vida.norm(String(s||'')).replace(/[^a-zñ0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const hace195=t=>{ const m=Math.round((Date.now()-t)/60000); return m<2?'hace un momento':m<60?`hace ${m} minutos`:m<120?'hace una hora':m<1440?`hace ${Math.round(m/60)} horas`:`hace ${Math.round(m/1440)} días`; };
+const decir195=(t,e)=>{ try{ Casa.decir(t,e||'feliz'); }catch(x){ try{ Robot.decir(t,e); }catch(y){} } };
+const hablando195=()=>{ try{ return Habla187.activo(); }catch(e){ return false; } };
+const espera195=async(ms)=>{ await sleep(400); const t0=Date.now(); while(hablando195()&&Date.now()-t0<15000) await sleep(150); if(ms) await sleep(ms); };
+
+/* ---------------- 3. MEMORIA DE COSAS ---------------- */
+const Cosas={ ultFoto:0,
+  L(){ return MEM.cosasVistas=(MEM.cosasVistas||{}); },
+  fotos(){ return MEM.fotosSalas=(MEM.fotosSalas||[]); },
+  anotar(nombres){ if(!Modo.robot()) return; const s=Mapa.aqui(); if(!s) return; const L=this.L(), a=Date.now(); for(const n of nombres) L[n]={sala:s.nombre,at:a}; if(a-(this._g||0)>60000){ this._g=a; saveMem(); } },
+  async foto(){ if(!Modo.robot()||!Cam.on||document.hidden||busy||(Faces.now||[]).length) return; const a=Date.now(); if(a-this.ultFoto<4*60000) return; const s=Mapa.aqui(), v=$('video'); if(!s||!v||!v.videoWidth) return;
+    if(Vista.persona&&a-Vista.persona.at<3000) return;   /* nunca fotos con gente */
+    this.ultFoto=a; const img=V184.jpeg(v,480,.7); if(!img) return; const id='mv:'+a; await VDB.put({id,img,at:a,sala:s.nombre}); const F=this.fotos(); F.push({id,at:a,sala:s.nombre});
+    /* como mucho 4 por sala y 28 en total */
+    const por={}; for(let i=F.length-1;i>=0;i--){ const k=F[i].sala; por[k]=(por[k]||0)+1; if(por[k]>4||F.length>28){ VDB.del(F[i].id); F.splice(i,1); } } saveMem(); },
+  async buscar(obj){ const k=N195(obj), L=this.L();
+    /* 1) lo que reconoce la vista sin cerebro (mochila, mando, móvil, taza, libro…) */
+    const hit=Object.keys(L).find(n=>{ const m=N195(n); return m===k||k.includes(m)||m.includes(k); });
+    /* 2) las fotos de cada sala, preguntando al cerebro (una sola consulta) */
+    const F=[...this.fotos()].sort((a,b)=>b.at-a.at); const vistas=new Set(), elegidas=[]; for(const f of F){ if(elegidas.length>=6) break; if(vistas.has(f.sala)&&elegidas.length>=3) continue; vistas.add(f.sala); elegidas.push(f); }
+    if(!elegidas.length&&!hit) return `Todavía no he visto ${obj}. Cuando ande por la casa iré fijándome.`;
+    if(!elegidas.length) return `La última vez que vi «${hit}» fue en ${L[hit].sala}, ${hace195(L[hit].at)}.`;
+    const parts=[]; const desc=[]; for(let i=0;i<elegidas.length;i++){ const r=await VDBget(elegidas[i].id); if(!r) continue; parts.push({inline_data:{mime_type:'image/jpeg',data:r.img.split(',')[1]}}); desc.push(`foto ${parts.length}: ${elegidas[i].sala}, ${hace195(elegidas[i].at)}`); }
+    try{ const o=await geminiJSON(`Estas fotos son de las salas de una casa, hechas por un robot a la altura del suelo (${desc.join('; ')}). ¿En cuál se ve «${obj}»? Si no se ve claramente en ninguna, foto=0. Si se ve, di dónde exactamente en pocas palabras («encima de la mesa», «en el sofá»).`,{type:'object',properties:{foto:{type:'integer'},donde:{type:'string'}},required:['foto']},parts,ESC_MOD,20000);
+      const i=(o.foto|0)-1; if(i>=0&&elegidas[i]){ return `Creo que vi ${obj} en ${elegidas[i].sala}${o.donde?', '+o.donde:''}, ${hace195(elegidas[i].at)}.`; } }catch(e){ Diag.ap('cosas-error',e.message); }
+    if(hit) return `La última vez que vi «${hit}» fue en ${L[hit].sala}, ${hace195(L[hit].at)}.`; return `No lo he visto en las fotos que tengo de la casa. Si me llevas por las salas, lo busco.`; } };
+const _obj195=Vista.objetos.bind(Vista); Vista.objetos=function(r){ _obj195(r); try{ Cosas.anotar(this.cosas||[]); }catch(e){} };
+setInterval(()=>{ Cosas.foto().catch(()=>{}); },30000);
+
+/* ---------------- 4. VE A MIRAR SI… ---------------- */
+const Mirar195={
+  async ahora(q){ const img=Cam.snapshot(640); if(!img) return 'No veo nada por la cámara.';
+    try{ const o=await geminiJSON(`Eres los ojos de Mor, un robot pequeño (la cámara está cerca del suelo). Te preguntan: «${q}». Contesta mirando esta foto, en una o dos frases naturales y en español. Si no se puede saber desde aquí, dilo.`,{type:'object',properties:{respuesta:{type:'string'}},required:['respuesta']},[{inline_data:{mime_type:'image/jpeg',data:img}}],ESC_MOD,20000);
+      return o.respuesta||'No sabría decirte.'; }catch(e){ return 'No he podido mirarlo bien: '+e.message; } } };
+const _term195=Tareas.terminar.bind(Tareas); Tareas.terminar=function(ok,texto,emo){ const t=this.act;
+  if(ok&&t&&t.mirarQ){ this.cancelar('hecha'); (async()=>{ const r=await Mirar195.ahora(t.mirarQ); this.avisar(t,`Estoy en ${t.salaN}. ${r}`,'curioso'); })(); return; }
+  return _term195(ok,texto,emo); };
+
+/* ---------------- 6. LLEVAR COSAS ---------------- */
+/* (la entrega la hace la tarea «buscar» con un recado especial; aquí solo el texto) */
+const _veo195=Tareas.veo.bind(Tareas); Tareas.veo=function(n){ if(!n) return (Faces.now||[]).some(x=>x&&x!=='desconocido')||(Vista.persona&&Date.now()-Vista.persona.at<1500); return _veo195(n); };
+
+/* ---------------- 8. FOTÓGRAFO ---------------- */
+const Fotografo={
+  L(){ return MEM.fotos=(MEM.fotos||[]); },
+  async hacer(){ decir195('¡Vale! Poneos donde os vea.','feliz'); await espera195(800);
+    /* con ruedas: centrar a la gente */
+    if(Cuerpo.on){ const t0=Date.now(); while(Date.now()-t0<6000){ const P=Vista.persona; if(P&&Date.now()-P.at<1200){ const e=P.x-.5; if(Math.abs(e)<.1) break; Cuerpo.modo='paso'; Cuerpo.mover(e>0?-30:30,e>0?30:-30,140); } await sleep(350); } Cuerpo.mover(0,0); Cuerpo.modo=null; }
+    decir195('Tres… dos… uno… ¡patata!','feliz'); await espera195(200);
+    let img=null; try{ const r=await Foto.tomar(1600); if(r) img=String(r).startsWith('data:')?r:'data:image/jpeg;base64,'+r; }catch(e){} if(!img){ const v=$('video'); img=v&&v.videoWidth?V184.jpeg(v,1280,.9):null; } if(!img){ decir195('Vaya, no veo nada por la cámara.','triste'); return; }
+    const f=document.createElement('div'); f.style.cssText='position:fixed;inset:0;background:#fff;z-index:9999;pointer-events:none;transition:opacity .4s'; document.body.appendChild(f); setTimeout(()=>{ f.style.opacity='0'; setTimeout(()=>f.remove(),450); },80);
+    const id='foto:'+Date.now(); await VDB.put({id,img,at:Date.now(),tipo:'foto'}); const L=this.L(); L.push({id,at:Date.now()}); while(L.length>40){ const x=L.shift(); VDB.del(x.id); } saveMem(); this.ult=id;
+    try{ chatCard(`<div class="ctit">📸 Fotografo</div><img src="${img}" style="width:100%;border-radius:10px"><div style="margin-top:6px"><a href="${img}" download="foto-mor.jpg">⬇ Descargar</a></div>`); }catch(e){}
+    decir195('¡Ya está! Ha quedado genial. Si quieres que os la mande al móvil, dime «mándala».','feliz'); },
+  async mandar(){ const r=this.ult&&await VDBget(this.ult); if(!r) return 'No tengo ninguna foto reciente.';
+    try{ const b=await (await fetch(r.img)).blob(); await fetch('https://ntfy.sh/'+Vida.ntfy(),{method:'PUT',headers:{Filename:'foto-mor.jpg',Title:'Fotografo de Mor'},body:b}); return 'Enviada a los móviles de la familia (canal general de avisos).'; }catch(e){ return 'No he podido mandarla: '+e.message; } },
+  async galeria(){ const L=[...this.L()].reverse(); if(!L.length) return decir195('Todavía no he hecho ninguna foto. Dime «haznos una foto».');
+    const imgs=[]; for(const x of L.slice(0,20)){ const r=await VDBget(x.id); if(r) imgs.push(`<a href="${r.img}" download="foto-mor-${x.at}.jpg"><img src="${r.img}" style="width:48%;margin:1%;border-radius:8px"></a>`); }
+    chatCard(`<div class="ctit">📸 Fotos de Mor</div><small>Toca una para descargarla.</small><div>${imgs.join('')}</div>`); } };
+CMDS.splice(2,0,['/fotos','Las fotos que ha hecho Mor',()=>Fotografo.galeria()]);
+
+/* ---------------- 9. DEBERES ---------------- */
+const Estudio={ quiz:null, estudiando:false, fin:0, iv:null, avisoMovil:0,
+  async empezarQuiz(tipo,tema){ let items=[];
+    if(tipo==='tablas'){ const n=+tema||(2+Math.floor(Math.random()*8)); const B=[1,2,3,4,5,6,7,8,9,10].sort(()=>Math.random()-.5); items=B.map(b=>({q:`¿${n} por ${b}?`,a:[String(n*b)]})); decir195(`¡Vamos con la tabla del ${n}!`,'feliz'); }
+    else if(tipo==='vocab'){ decir195('Vale, preparo las palabras…','curioso');
+      try{ const o=await geminiJSON(`Dame 10 palabras de vocabulario de inglés${tema?' sobre «'+tema+'»':''} para un estudiante de nivel medio: en español y en inglés (una sola palabra o expresión corta, sin artículo).`,{type:'object',properties:{p:{type:'array',items:{type:'object',properties:{es:{type:'string'},en:{type:'string'}},required:['es','en']}}},required:['p']},[],ESC_MOD,20000);
+        items=(o.p||[]).slice(0,10).map(x=>Math.random()<.6?{q:`¿Cómo se dice «${x.es}» en inglés?`,a:[x.en]}:{q:`¿Qué significa «${x.en}»?`,a:[x.es]}); }catch(e){ return decir195('No he podido preparar el vocabulario: '+e.message,'triste'); } }
+    if(!items.length) return; this.quiz={items,i:0,ok:0,fallos:[]}; await espera195(300); this.preguntar(); },
+  preguntar(){ const Q=this.quiz; if(!Q) return; const it=Q.items[Q.i]; if(!it) return this.acabar(); decir195(it.q,'curioso'); },
+  responder(t){ const Q=this.quiz, it=Q.items[Q.i], n=N195(t).replace(/^(the|a|an|to|el|la|los|las|un|una) /,''); const num=(t.match(/-?\d+/)||[])[0];
+    const bien=it.a.some(a=>{ const b=N195(a).replace(/^(the|a|an|to|el|la|los|las|un|una) /,''); return n===b||(num&&num===b)||(b.length>3&&n.includes(b)); });
+    if(bien){ Q.ok++; decir195(rnd(['¡Bien!','¡Correcto!','¡Eso es!','¡Muy bien!']),'feliz'); } else { Q.fallos.push(it); decir195(`No, era ${it.a[0]}.`,'triste'); }
+    Q.i++; setTimeout(()=>this.preguntar(),1600); },
+  acabar(){ const Q=this.quiz; this.quiz=null; if(!Q) return; const n=Q.items.length; decir195(`¡Terminado! Has acertado ${Q.ok} de ${Q.i||n}.${Q.ok===n?' ¡Perfecto!':Q.fallos.length?' Repasa: '+Q.fallos.slice(0,4).map(x=>x.a[0]).join(', ')+'.':''}`,Q.ok>=n*.7?'feliz':'curioso'); },
+  async dictado(tema){ decir195('Vale, preparo un dictado…','curioso');
+    try{ const o=await geminiJSON(`Escribe un dictado corto en español${tema?' sobre «'+tema+'»':''} para un estudiante de nivel medio: 5 frases, con alguna palabra con b/v, g/j, h y tildes.`,{type:'object',properties:{titulo:{type:'string'},frases:{type:'array',items:{type:'string'}}},required:['frases']},[],ESC_MOD,20000);
+      decir195('Coge papel y boli. Empiezo.','feliz'); await espera195(2500);
+      for(const f of o.frases||[]){ decir195(f); await espera195(1500); decir195(f); await espera195(5000); }
+      decir195('¡Fin del dictado! Ahí tienes el texto para corregirlo.','feliz'); chatCard(`<div class="ctit">📝 ${esc(o.titulo||'Dictado')}</div><div style="line-height:1.6">${(o.frases||[]).map(esc).join(' ')}</div>`); }catch(e){ decir195('No he podido preparar el dictado: '+e.message,'triste'); } },
+  modoEstudio(min,desc){ min=Math.max(5,Math.min(90,min||25)); desc=desc||5; clearInterval(this.iv); this.estudiando=true; this.fin=Date.now()+min*60000; this.fase='estudio';
+    decir195(`¡Modo estudio! ${min} minutos sin distracciones. Yo me quedo calladito. ¡A por ello!`,'feliz');
+    this.iv=setInterval(()=>{ const a=Date.now(); if(a<this.fin) return;
+      if(this.fase==='estudio'){ this.fase='descanso'; this.estudiando=false; this.fin=a+desc*60000; decir195(`¡Tiempo! Descansa ${desc} minutos: bebe agua, estírate…`,'feliz'); }
+      else { this.fase='estudio'; this.estudiando=true; this.fin=a+min*60000; decir195(`¡Fin del descanso! Otros ${min} minutos de estudio.`,'feliz'); } },5000); },
+  pararEstudio(){ clearInterval(this.iv); this.iv=null; const era=this.estudiando||this.fase; this.estudiando=false; this.fase=null; return era; } };
+/* en modo estudio, si ve un móvil en tus manos… */
+const _obj195b=Vista.objetos; Vista.objetos=function(r){ _obj195b.call(this,r); try{ if(Estudio.estudiando&&(this.cosas||[]).includes('móvil')&&Vista.persona&&Date.now()-Vista.persona.at<2000&&Date.now()-Estudio.avisoMovil>5*60000){ Estudio.avisoMovil=Date.now(); decir195(rnd(['¡Eh, ese móvil! A estudiar.','Te veo con el móvil… ¡concentración!']),'curioso'); } }catch(e){} };
+
+/* ---------------- 10. ESCONDITE ---------------- */
+const Escondite={ esperando:null,
+  async buscoYo(quien){ if(!Cuerpo.on){ decir195('¡Vale! Escóndete en esta sala y yo miro. Cuento hasta diez: uno, dos, tres, cuatro, cinco, seis, siete, ocho, nueve y… ¡diez!','feliz'); await espera195(); this.esperando={tipo:'mirar',hasta:Date.now()+3*60000}; return; }
+    decir195('¡Vale! Cuento hasta veinte. ¡Escóndete! Uno, dos, tres, cuatro, cinco, seis, siete…','feliz'); await espera195(9000); decir195('…diecinueve y ¡veinte! ¡Voy a buscarte!','feliz'); await espera195();
+    Tareas.nueva({tipo:'buscar',persona:quien||'',msg:'',juego:true},quien||'',false); },
+  async meEscondo(){ if(!Cuerpo.on) return decir195('Sin ruedas no puedo esconderme… ¡cuando las tenga, te vas a enterar!','curioso');
+    const S=(Mapa.sitios||[]).filter(s=>s.id!==Mapa.actual&&!Bloq.es(s.id)); if(!S.length) return decir195('No conozco otra sala donde esconderme.','triste');
+    const s=S[Math.floor(Math.random()*S.length)]; decir195('¡Vale! Cuenta hasta veinte y no mires… ¡Ya me escondo!','feliz');
+    Tareas.nueva({tipo:'ir',salaId:s.id,salaN:s.nombre,escondite:true},'',false); } };
+/* al terminar la búsqueda del juego: frase de juego */
+const _term195b=Tareas.terminar; Tareas.terminar=function(ok,texto,emo){ const t=this.act;
+  if(t&&t.juego){ this.cancelar('juego'); return decir195(ok?'¡Te pillé!':'¡Me rindo! ¿Dónde estabas?',ok?'feliz':'curioso'); }
+  if(ok&&t&&t.escondite){ this.cancelar('escondido'); Escondite.esperando={tipo:'escondido',desde:Date.now(),hasta:Date.now()+10*60000}; return; }
+  return _term195b.call(this,ok,texto,emo); };
+/* «buscar» del juego: cualquier persona vale y al encontrarla dice «¡Te pillé!» */
+const _tt195b=Tareas.tick; Tareas.tick=function(){ const t=this.act; if(t&&t.juego&&t.tipo==='buscar'&&this.veo(t.persona)){ Cuerpo.mover(0,0); this.cancelar('pillado'); decir195(`¡Te pillé${t.persona?', '+t.persona:''}!`,'feliz'); return; } return _tt195b.call(this); };
+setInterval(()=>{ const E=Escondite.esperando; if(!E) return; const a=Date.now(); if(a>E.hasta){ Escondite.esperando=null; if(E.tipo==='escondido') decir195('¡Aquí estoy! No me encontrabais…','feliz'); return; }
+  const visto=(Faces.now||[]).some(x=>x&&x!=='desconocido')||(Vista.persona&&a-Vista.persona.at<800&&Vista.persona.tam>.12);
+  if(visto&&(E.tipo==='mirar'||a-E.desde>8000)){ Escondite.esperando=null; decir195(E.tipo==='mirar'?'¡Te vi! ¡Te pillé!':'¡Noooo! ¡Me has encontrado!','feliz'); } },700);
+
+/* ---------------- 11. JUEGOS CON LA MANO ---------------- */
+const Manos195={ cat:'', catAt:0 };
+const _manos195=Vista.manos.bind(Vista); Vista.manos=function(r){ _manos195(r); try{ const g=(r.gestures||[]).map(x=>x[0]).find(x=>x&&x.categoryName!=='None'&&x.score>.55); if(g){ Manos195.cat=g.categoryName; Manos195.catAt=Date.now(); } }catch(e){} };
+/* durante los juegos, mirar la mano más a menudo */
+setInterval(()=>{ if(!JuegoMano.on||!Vista.gest||Vista.estado!=='listo'||!Cam.on) return; try{ const v=$('video'); let t=performance.now(); if(t<=Vista.ts) t=Vista.ts+1; Vista.ts=t; Vista.manos(Vista.gest.recognizeForVideo(v,t)); }catch(e){} },250);
+const JuegoMano={ on:false, puntos:{yo:0,tu:0},
+  leer(desde,ms){ return new Promise(res=>{ const t0=Date.now(); const iv=setInterval(()=>{ if(Manos195.catAt>desde&&Manos195.cat){ clearInterval(iv); res(Manos195.cat); } else if(Date.now()-t0>ms){ clearInterval(iv); res(null); } },100); }); },
+  async ppt(){ this.on=true; this.ultAt=Date.now(); const M={Closed_Fist:'piedra',Open_Palm:'papel',Victory:'tijera'};
+    decir195('¡Piedra, papel o tijera! Pon la mano delante de mí. Una, dos y… ¡ya!','feliz'); await espera195(); const t0=Date.now(); const c=await this.leer(t0-300,3000); this.on=false;
+    const tu=M[c]; if(!tu){ return decir195('No he visto tu mano. Puño es piedra, mano abierta es papel y dos dedos son tijera. ¿Otra?','curioso'); }
+    const yo=PPT[Math.floor(Math.random()*3)], gana=(a,b)=>(a==='piedra'&&b==='tijera')||(a==='papel'&&b==='piedra')||(a==='tijera'&&b==='papel');
+    if(gana(tu,yo)) this.puntos.tu++; else if(gana(yo,tu)) this.puntos.yo++;
+    decir195(`Tú ${tu}, yo ${yo}. ${tu===yo?'¡Empate!':gana(tu,yo)?'¡Has ganado!':'¡Gano yo!'} Vamos ${this.puntos.tu} a ${this.puntos.yo}. ¿Otra?`,gana(tu,yo)?'sorpresa':'feliz'); },
+  async simon(){ this.on=true; let puntos=0; const O=[['Thumb_Up','pon el pulgar arriba'],['Open_Palm','enseña la mano abierta'],['Closed_Fist','cierra el puño'],['Victory','haz la uve con dos dedos'],['Pointing_Up','señala hacia arriba'],['Thumb_Down','pon el pulgar abajo']];
+    decir195('¡Simón dice! Solo haz lo que diga si empieza por «Simón dice». Si no, ¡quieto!','feliz'); await espera195(600);
+    for(let r=0;r<8&&this.on;r++){ const [cat,txt]=O[Math.floor(Math.random()*O.length)], simon=Math.random()<.7, ms=Math.max(1800,3200-r*180);
+      decir195((simon?'Simón dice: ':'')+txt,'curioso'); await espera195(); const t0=Date.now(); const c=await this.leer(t0,ms);
+      if(simon&&c!==cat){ decir195(`¡Oh! ${c?'Esa no era.':'No lo has hecho.'} Fin del juego: ${puntos} puntos.`,'triste'); this.on=false; return; }
+      if(!simon&&c===cat){ decir195(`¡Te pillé! No he dicho «Simón dice». Fin del juego: ${puntos} puntos.`,'feliz'); this.on=false; return; }
+      puntos++; decir195(rnd(['¡Bien!','¡Eso es!','¡Muy bien!']),'feliz'); await espera195(200); }
+    this.on=false; decir195(`¡Increíble! Has aguantado todas: ${puntos} puntos.`,'feliz'); } };
+
+/* ---------------- 7. DESDE MOR CONTROL: MOVER, DECIR, NOTAS DE VOZ ---------------- */
+const _con195=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con195(); const w=this.ws; if(!w||w._u195) return; w._u195=true;
+  w.addEventListener('message',e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; }
+    if(m.t==='mover'){ if(!Cuerpo.on) return; if(Tareas.act) Tareas.cancelar('me mueven desde Mor Control'); try{ Explorar.parar('me mueven a mano'); }catch(x){}
+      const l=Math.max(-70,Math.min(70,+m.l||0)), r=Math.max(-70,Math.min(70,+m.r||0)); Cuerpo.modo=l||r?'paso':null; Cuerpo.mover(l,r,l||r?450:0); return; }
+    if(m.t==='decir'&&m.texto){ Horario.despertarRato(3); Robot.decir(String(m.texto).slice(0,300),'feliz'); return; }
+    if(m.t==='audio'&&m.b64){ Horario.despertarRato(3); try{ const a=new Audio('data:'+(m.mime||'audio/webm')+';base64,'+m.b64); a.volume=1; a.play().catch(()=>{}); Diag.ap('voz','nota de voz de '+(m.de||'Mor Control')); }catch(x){} } }); };
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
+
+/* ---------------- LO QUE SE LE DICE ---------------- */
+const _send195=send; send=async function(text,opts={}){
+  /* modo estudio: no charla espontánea */
+  if(!text&&opts&&opts.event&&Estudio.estudiando&&/^(VES POR|PRIMERA VEZ|LLEVA UN RATO|ESTÁS|HACE RATO)/.test(String(opts.event))) return;
+  const t=String(text||''); if(!t||(opts&&opts.event)||t.length>200) return _send195(text,opts); const n=N195(t).replace(/^mor /,''); let m;
+  /* respuestas durante un juego de preguntas */
+  if(Estudio.quiz){ logChat('u',t); if(/^(para|basta|termina|se acabo|ya no|dejalo|stop)\b/.test(n)) return Estudio.acabar(); return Estudio.responder(t); }
+  if(JuegoMano.on&&/^(para|basta|termina)\b/.test(n)){ logChat('u',t); JuegoMano.on=false; return decir195('Vale, paramos.'); }
+  /* 3 */ if((m=n.match(/^(?:sabes )?(?:donde (?:estan|esta|he dejado|deje|puse|he puesto)|has visto) (?:mis |mi |el |la |los |las |unas |unos )?(.+?)$/))&&!/^(estas|estoy|vives|esta mor)/.test(m[1])){ logChat('u',t); decir195('Déjame que piense dónde lo vi…','curioso'); const r=await Cosas.buscar(m[1]); return decir195(r,'curioso'); }
+  /* 4 */ if((m=n.match(/^(?:ve a |vete a |puedes )?(?:mirar|mira|ver|comprobar|comprueba)(?: a ver)? si (.+?) (?:en|de|del) (?:la |el |mi |tu )?([a-zñ]+(?: [a-zñ]+)?)$/))){ const s=Tareas.sitio(m[2]);
+    if(s){ logChat('u',t); const q=t.replace(/^(mor[, ]+)?(ve a |vete a |puedes )?/i,'');
+      if(s.id===Mapa.actual){ decir195('A ver…','curioso'); return decir195(await Mirar195.ahora(q),'curioso'); }
+      return decir195(Tareas.nueva({tipo:'ir',salaId:s.id,salaN:s.nombre,mirarQ:q},(Vida.quienHabla&&Vida.quienHabla())||'',false)); } }
+  /* 6 */ if((m=n.match(/^(?:lleva|llevale|llevarle|lleva esto|llevale esto)(?: esto| la nota| el papel| las llaves| el mando| este papel)? (?:a|para) (?:mi )?([a-zñ]+)$/))){ logChat('u',t); const de=(Vida.quienHabla&&Vida.quienHabla())||'';
+    if(!Cuerpo.on) return decir195('Cuando tenga ruedas te lo llevo. ¡Y con mi cesta!','curioso');
+    return decir195(Tareas.nueva({tipo:'buscar',persona:Tareas.persona(m[1]),msg:'cógelo de mi cesta',lleva:true},de,false)); }
+  /* 8 */ if(/\b(hazme|haznos|hacednos|sacame|sacanos|echame|echanos|hazle|hazles) (una )?foto\b|^foto de grupo$/.test(n)){ logChat('u',t); return Fotografo.hacer(); }
+  if(/^(mandala|enviala|mandanosla|pasanosla|mandame la foto)$/.test(n)){ logChat('u',t); return decir195(await Fotografo.mandar()); }
+  if(/^(ensename|ver|muestrame) (las )?fotos$/.test(n)){ logChat('u',t); return Fotografo.galeria(); }
+  /* 9 */ if((m=n.match(/^(?:preguntame|pregunta|vamos a repasar|repasamos) (?:la |las )?tablas?(?: de multiplicar)?(?: del? (\d+))?$/))){ logChat('u',t); return Estudio.empezarQuiz('tablas',m[1]); }
+  if((m=n.match(/^(?:preguntame|pregunta|vamos a repasar|repasamos) (?:el )?vocabulario(?: de ingles)?(?: de (.+))?$/))){ logChat('u',t); return Estudio.empezarQuiz('vocab',m[1]||''); }
+  if((m=n.match(/^(?:hazme|haz|ponme) un dictado(?: de (.+))?$/))){ logChat('u',t); return Estudio.dictado(m[1]||''); }
+  if((m=n.match(/^(?:modo estudio|temporizador de estudio|pon(?:me)? (?:el )?modo estudio|voy a estudiar|pomodoro)(?: (?:de )?(\d+) minutos)?$/))){ logChat('u',t); return Estudio.modoEstudio(+m[1]||25,5); }
+  if(/^(para|quita|termina) (el )?(modo estudio|temporizador de estudio|pomodoro)$|^ya he terminado de estudiar$/.test(n)){ logChat('u',t); return decir195(Estudio.pararEstudio()?'¡Fin del estudio! Buen trabajo.':'No estaba en modo estudio.'); }
+  /* 10 */ if(/^(jugamos|vamos a jugar|juguemos|quieres jugar) al escondite/.test(n)||/^(busca me|buscame) que me escondo$/.test(n)){ logChat('u',t); return Escondite.buscoYo((Vida.quienHabla&&Vida.quienHabla())||''); }
+  if(/^(escondete( tu)?|te escondes tu|ahora te escondes tu)$/.test(n)){ logChat('u',t); return Escondite.meEscondo(); }
+  /* 11 */ if(/^(jugamos|vamos a jugar|juguemos|quieres jugar) a piedra papel (o )?tijeras?|^piedra papel (o )?tijeras?$|^otra( vez)?$/.test(n)&&(/piedra/.test(n)||JuegoMano.ultimo==='ppt'&&Date.now()-(JuegoMano.ultAt||0)<120000)){ logChat('u',t); JuegoMano.ultimo='ppt'; return JuegoMano.ppt(); }
+  if(/^(jugamos|vamos a jugar|juguemos|quieres jugar) a simon dice|^simon dice$/.test(n)){ logChat('u',t); JuegoMano.ultimo='simon'; return JuegoMano.simon(); }
+  return _send195(text,opts); };
+/* el cerebro sabe lo que puede hacer */
+const _sys195=systemPrompt; systemPrompt=function(){ const b=_sys195.apply(this,arguments);
+  return b+`\nUTILIDADES QUE TIENES (las gestiona el sistema; si viene a cuento, ofrécelas): buscar dónde viste algo («¿dónde están mis llaves?»), ir a mirar algo a una sala, llevarle algo a alguien en tu cesta, hacer fotos («haznos una foto», /fotos), repasar las tablas o vocabulario de inglés, hacer un dictado, modo estudio, jugar al escondite, piedra papel o tijera con la mano y Simón dice.${Estudio.estudiando?' AHORA ESTÁN ESTUDIANDO: no distraigas.':''}`; };
 /* =====================================================================
    15. DESPERTAR
    ===================================================================== */
