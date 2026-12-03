@@ -20,6 +20,24 @@ Montaje: tupper de ~11×13 cm, **4 motores N20 con rueda de 43 mm** (dos por lad
 | Condensador 470–1000 µF | VIN (+) y GND (−, la franja), lo más cerca posible de los servos |
 | Power bank | USB del ESP32 |
 
+## Montaje sencillo (el pedido de diciembre: 2 motores, 1 servo, sin sensores de borde)
+Con las piezas de ElectroHobby + Amazon: ESP32 DevKit V1, **un** DRV8833, 2 motores N20 de 100 rpm con ruedas de 34 mm, servo MG90S, HC-SR04, cables Dupont, resistencias de 1 kΩ y 2 kΩ, condensador de 1000 µF y power bank. El programa ya viene preparado (`CON_BORDES = false`).
+
+| Pieza | Va a |
+|---|---|
+| DRV8833 AIN1 / AIN2 | GPIO26 / GPIO27 · motor **izquierdo** en AOUT1 / AOUT2 |
+| DRV8833 BIN1 / BIN2 | GPIO25 / GPIO33 · motor **derecho** en BOUT1 / BOUT2 |
+| DRV8833 VCC / GND / SLP (o EEP) | VIN / GND / 3V3 (si la placa trae el SLP ya puenteado, déjalo) |
+| Servo MG90S marrón / rojo / naranja | GND / VIN / GPIO18 (es el cuello: gira a izquierda y derecha) |
+| HC-SR04 VCC / GND / TRIG | VIN / GND / GPIO5 |
+| HC-SR04 ECHO | resistencia de 1 kΩ hasta GPIO19, y la de 2 kΩ de GPIO19 a GND |
+| Condensador 1000 µF | pata larga (+) a VIN, pata de la franja (−) a GND, cerca del servo y del DRV8833 |
+| Power bank | USB del ESP32 (solo a la placa) |
+
+- **El móvil no lo cargues con el mismo power bank** mientras Mor se mueve: si Mor nota que se está cargando, se queda quieto a propósito (piensa que está en el cargador).
+- Si un motor gira al revés, no hace falta recablear: en `/cuerpo` marca «invertir».
+- Antes de tener las piezas se puede probar todo con `/simular` (un cuerpo de mentira en una esquina de la pantalla).
+
 ## Programar la placa
 1. Arduino IDE → Gestor de placas → «esp32 by Espressif» → elegir «ESP32 Dev Module».
 2. Abrir `mor_cuerpo.ino` y subirlo. No necesita librerías extra.

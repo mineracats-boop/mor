@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v131</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v132</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v131 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v132 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10100,6 +10100,276 @@ const _td187=Live.turnDone.bind(Live); Live.turnDone=function(){ try{ const u=(t
 const _via187=Mapa.verificarIA.bind(Mapa); Mapa.verificarIA=async function(por,forzar){ if(!forzar&&/al arrancar|rato parado/.test(por||'')&&this.actual) return null; return _via187(por,forzar); };
 /* el cerebro sabe que la sala es por dónde está */
 const _sys187=systemPrompt; systemPrompt=function(){ const b=_sys187.apply(this,arguments); if(!Modo.robot()) return b; return b+`\nTU SALA: la sabes por dónde estás y cómo te han movido, no por la imagen. Si alguien te dice en qué sala estás, créetelo (ya lo apuntas tú solo). Si no estás seguro, pregunta en vez de inventar.`; };
+
+/* =====================================================================
+   188. LUZ, TAREAS, CARTELES, VISITAS Y MENSAJES AL MÓVIL
+   - Linterna: solo cuando hace falta (hay alguien o está haciendo algo),
+     nunca de noche con todos dormidos; usa el flash si la cámara lo tiene
+     y si no, un marco de luz en la pantalla que deja ver los ojos. Sigue
+     viendo con la luz puesta y la apaga sola cuando vuelve la luz.
+   - Tareas para el cuerpo: «ve a la cocina», «ve a la cocina y mira quién
+     hay», «busca a Carmen y dile que baje», «patrulla la casa», «a las 8
+     ve a buscar a Guille y dile que se levante». Si aún no tiene ruedas,
+     las apunta y las hace en cuanto se las conectan. También desde Mor
+     Control. Con «/simular» se prueba con un cuerpo de mentira.
+   - Carteles: una hoja con un código QR por habitación; al ver el cartel
+     sabe en qué sala está sin dudar.
+   - Visitas: pregunta a las caras nuevas si viven aquí o vienen de visita;
+     a las visitas las recibe por su nombre, se acuerda de cuándo vinieron
+     y avisa a la familia en el móvil.
+   - Mensajes al móvil: «mándale a Carmen al móvil que…» llega al momento;
+     y un recado que no ha podido dar en persona en 6 minutos también se lo
+     manda al móvil.
+   ===================================================================== */
+
+/* ---------------- LUZ ---------------- */
+const Luz={ on:false, flash:false, hasta:0, oscuro:0, revisaAt:0, manualOff:0, dijo:0, iv:null,
+  pista(){ try{ return Cam.stream&&Cam.stream.getVideoTracks()[0]; }catch(e){ return null; } },
+  tieneFlash(){ const tr=this.pista(); try{ return !!(tr&&tr.getCapabilities&&tr.getCapabilities().torch); }catch(e){ return false; } },
+  async ponFlash(v){ const tr=this.pista(); if(!this.tieneFlash()) return false; try{ await tr.applyConstraints({advanced:[{torch:!!v}]}); this.flash=!!v; return true; }catch(e){ return false; } },
+  marco(v){ let d=$('morLuz'); if(v){ if(!d){ d=document.createElement('div'); d.id='morLuz';
+        d.style.cssText='position:fixed;inset:0;z-index:7990;pointer-events:none;box-shadow:inset 0 0 0 9vmin #fff,inset 0 0 22vmin 14vmin rgba(255,255,255,.9)'; document.body.appendChild(d); } }
+    else if(d) d.remove(); },
+  async encender(motivo){ if(this.on) return; this.on=true; this.hasta=Date.now()+15*60000; this.revisaAt=Date.now()+120000;
+    const f=await this.ponFlash(true); if(!f) this.marco(true); Diag.ap('luz','encendida con '+(f?'el flash':'la pantalla')+(motivo?' ('+motivo+')':'')); },
+  async apagar(motivo){ if(!this.on) return; this.on=false; await this.ponFlash(false); this.marco(false); Diag.ap('luz','apagada'+(motivo?' ('+motivo+')':'')); },
+  /* ¿hay alguien a quien alumbrar o algo que hacer? */
+  hayMotivo(){ const a=Date.now(); try{ if(Tareas.act) return 'tarea'; if(Cuerpo.on&&(Cuerpo.l||Cuerpo.r||Cuerpo.modo)) return 'moviéndome';
+      if(a-(Robot.ultimoVisto||0)<120000) return 'hay alguien'; if(Vida.ultimoQuien&&a-Vida.ultimoQuien.at<120000) return 'me hablan'; if(a-(Ears.ultimaCharla||0)<120000) return 'me hablan'; }catch(e){} return ''; },
+  async tick(){ if(!Modo.robot()||!Robot.on||document.hidden||!Cam.on) return; const a=Date.now();
+    Robot.oscuro=-1e9; Robot.linterna=false;   /* la luz vieja ya no se usa: la lleva Luz */
+    let dormido=false; try{ dormido=Life.asleep; }catch(e){}
+    if(this.on){ if(dormido){ await this.apagar('se duerme'); return; } if(a>this.hasta){ await this.apagar('15 minutos'); return; }
+      if(!this.hayMotivo()&&a-this._motivoAt>180000){ await this.apagar('ya no hay nadie'); return; } if(this.hayMotivo()) this._motivoAt=a;
+      if(a>this.revisaAt){ this.revisaAt=a+120000; /* ¿ha vuelto la luz? */
+        if(this.flash){ await this.ponFlash(false); await sleep(700); const b=Robot.brillo(); if(b!=null&&b>45){ this.on=false; this.marco(false); Diag.ap('luz','apagada: ya hay luz ('+Math.round(b)+')'); } else await this.ponFlash(true); }
+        else { const b=Robot.brillo(); if(b!=null&&b>60) await this.apagar('ya hay luz'); } }
+      return; }
+    if(dormido||a-this.manualOff<10*60000) { this.oscuro=0; return; }
+    const b=Robot.brillo(); if(b==null) return; this.oscuro=b<18?this.oscuro+1:0;
+    const m=this.hayMotivo(); if(this.oscuro>=3&&m){ this.oscuro=0; this._motivoAt=a; await this.encender(m); if(a-this.dijo>3600000){ this.dijo=a; Robot.decir('Está muy oscuro. Enciendo la luz.','curioso'); } } } };
+Luz._motivoAt=0;
+Robot.luz=async function(on){ Robot.linterna=false; if(on){ Luz.manualOff=0; await Luz.encender('me lo piden'); Luz.hasta=Date.now()+30*60000; } else { Luz.manualOff=Date.now(); await Luz.apagar('me lo piden'); } };
+Luz.iv=setInterval(()=>{ Luz.tick().catch(()=>{}); },3000);
+/* si cambia de cámara, el flash se pierde: volver a ponerlo */
+setInterval(()=>{ if(Luz.on&&!Luz.flash&&!$('morLuz')&&Cam.on) Luz.ponFlash(true).then(f=>{ if(!f) Luz.marco(true); }); },5000);
+
+/* ---------------- CUERPO DE MENTIRA (para probar sin piezas) ---------------- */
+const CuerpoSim={ on:false, x:200, y:150, a:0, l:0, r:0, ultOrden:0, iv:null, cv:null,
+  W:400, H:300, cajas:[[90,60,40,40],[260,190,60,30],[300,50,30,30]],
+  rayo(ang){ const dx=Math.cos(ang), dy=Math.sin(ang); for(let d=0;d<400;d+=2){ const px=this.x+dx*d, py=this.y+dy*d;
+      if(px<0||py<0||px>this.W||py>this.H) return d; if(this.cajas.some(([cx,cy,w,h])=>px>=cx&&px<=cx+w&&py>=cy&&py<=cy+h)) return d; } return 400; },
+  dist(){ return Math.max(0,Math.round(this.rayo(this.a)-8)); },
+  async orden(s){ const p=String(s).trim().split(','); this.ultOrden=Date.now();
+    if(p[0]==='M'){ this.l=+p[1]||0; this.r=+p[2]||0; } else if(p[0]==='S'){ this.l=this.r=0; } },
+  paso(){ const dt=.1; if(Date.now()-this.ultOrden>600){ this.l=this.r=0; }
+    let l=this.l, r=this.r; const D=this.dist(); if(l>0&&r>0&&D<15){ l=Math.min(l,0); r=Math.min(r,0); }
+    const v=(l+r)/2/100*18, w=(l-r)/100*18/6;   /* cm/s y rad/s: N20 100 rpm, ruedas de 34 mm */
+    this.a+=w*dt; const nx=this.x+Math.cos(this.a)*v*dt, ny=this.y+Math.sin(this.a)*v*dt;
+    if(nx>8&&ny>8&&nx<this.W-8&&ny<this.H-8&&!this.cajas.some(([cx,cy,cw,ch])=>nx>cx-8&&nx<cx+cw+8&&ny>cy-8&&ny<cy+ch+8)){ this.x=nx; this.y=ny; }
+    Cuerpo.dist=this.dist(); Cuerpo.mv=5000;
+    /* dos salas de mentira: la mitad izquierda y la derecha */
+    try{ const S=Mapa.sitios||[]; if(S.length>=2){ const s=this.x<this.W/2?S[0]:S[1]; if(Mapa.actual!==s.id&&Date.now()-(this._sala||0)>1500){ this._sala=Date.now(); Mapa.cambiar(s.id,'paseo (simulador)'); } } }catch(e){}
+    this.pinta(); },
+  pinta(){ const c=this.cv; if(!c) return; const x=c.getContext('2d'), k=c.width/this.W; x.fillStyle='#0d1a24'; x.fillRect(0,0,c.width,c.height);
+    x.strokeStyle='#3a5a70'; x.beginPath(); x.moveTo(c.width/2,0); x.lineTo(c.width/2,c.height); x.stroke();
+    x.fillStyle='#55697a'; this.cajas.forEach(([cx,cy,w,h])=>x.fillRect(cx*k,cy*k,w*k,h*k));
+    x.save(); x.translate(this.x*k,this.y*k); x.rotate(this.a); x.fillStyle='#ff8a3d'; x.beginPath(); x.moveTo(9,0); x.lineTo(-6,-6); x.lineTo(-6,6); x.closePath(); x.fill(); x.restore();
+    x.fillStyle='#cfefff'; x.font='10px system-ui'; const S=Mapa.sitios||[]; if(S.length>=2){ x.fillText(S[0].nombre,4,c.height-4); x.fillText(S[1].nombre,c.width/2+4,c.height-4); }
+    x.fillText(Cuerpo.dist+' cm',4,11); if(Tareas.act) x.fillText(Tareas.describir(Tareas.act).slice(0,34),4,23); },
+  empezar(){ if(this.on) return; if(Cuerpo.on&&!Cuerpo.sim){ toast('Ya hay un cuerpo de verdad conectado.'); return; } this.on=true;
+    Cuerpo.rx={ writeValueWithoutResponse:async b=>{ new TextDecoder().decode(b).split('\n').filter(Boolean).forEach(l=>this.orden(l)); } };
+    Cuerpo.on=true; Cuerpo.sim=true; this.ultOrden=Date.now();
+    const d=document.createElement('div'); d.id='morSim'; d.style.cssText='position:fixed;top:10px;left:10px;z-index:9500;background:rgba(0,0,0,.6);border-radius:10px;padding:4px;color:#cfefff;font:11px system-ui';
+    d.innerHTML='<div style="display:flex;justify-content:space-between;gap:6px;padding:0 2px 3px"><b>Cuerpo simulado</b><a href="#" style="color:#f88">✕ quitar</a></div>'; this.cv=document.createElement('canvas'); this.cv.width=200; this.cv.height=150; d.appendChild(this.cv); document.body.appendChild(d);
+    d.querySelector('a').onclick=e=>{ e.preventDefault(); this.parar(); };
+    this.iv=setInterval(()=>this.paso(),100); Diag.ap('cuerpo','simulado conectado'); Casa.decir('Cuerpo de prueba conectado. Mándame una tarea.','feliz'); },
+  parar(){ if(!this.on) return; this.on=false; clearInterval(this.iv); const d=$('morSim'); if(d) d.remove(); this.cv=null;
+    if(Cuerpo.sim){ Cuerpo.on=false; Cuerpo.sim=false; Cuerpo.rx=null; Cuerpo.l=Cuerpo.r=0; Cuerpo.modo=null; } Diag.ap('cuerpo','simulado quitado'); } };
+/* con el cuerpo de mentira, el «¿qué tengo delante?» no gasta cerebro: lo calcula */
+const _mirar188=Navegar.mirar.bind(Navegar); Navegar.mirar=async function(){ if(!Cuerpo.sim) return _mirar188();
+  const S=CuerpoSim, iz=S.rayo(S.a-1.0), de=S.rayo(S.a+1.0), D=S.dist(); return {hay_obstaculo:D<45,que:D<45?'una caja (simulada)':'',distancia_cm:D,por_encima:false,hueco_izquierda:iz>70,hueco_derecha:de>70,explica:''}; };
+/* que el cuerpo de mentira no diga «he perdido la conexión» al quitarlo */
+/* con el cuerpo de mentira no importa si el móvil está tumbado o en la mano */
+const _seg188=Cuerpo.seguro.bind(Cuerpo); Cuerpo.seguro=function(){ if(this.sim) return Vida.quieto&&!Vida.porCarga?'quieto':''; return _seg188(); };
+CMDS.splice(2,0,['/simular','Probar las tareas con un cuerpo de mentira (sin piezas)',()=>CuerpoSim.on?CuerpoSim.parar():CuerpoSim.empezar()]);
+
+/* ---------------- TAREAS ---------------- */
+const Tareas={ act:null, fase:'', faseAt:0, ini:0, giros:0, vistos:new Set(), salas:new Set(), _int:false,
+  L(){ try{ return JSON.parse(localStorage.getItem('mor_tareas')||'[]'); }catch(e){ return []; } },
+  G(L){ localStorage.setItem('mor_tareas',JSON.stringify(L.slice(-20))); },
+  limpio(s){ return Vida.norm(String(s||'')).replace(/[^a-zñ0-9 ]/g,' ').replace(/\s+/g,' ').trim(); },
+  sitio(nom){ const k=this.limpio(nom).replace(/^(el|la|los|las|al|a la|a el|mi|tu|nuestra|nuestro) /,'').trim(); if(!k) return null;
+    return (Mapa.sitios||[]).find(s=>{ const n=this.limpio(s.nombre); return n===k||n.includes(k)||k.includes(n); })||null; },
+  persona(nom){ const f=Personas.buscar(nom); if(f) return f.nombre; const c=(Faces.people||[]).find(p=>Vida.norm(p.name)===Vida.norm(nom)); return c?c.name:String(nom).trim().replace(/^./,c=>c.toUpperCase()); },
+  describir(t){ const cu=t.cuando&&t.cuando>Date.now()?` a las ${new Date(t.cuando).toTimeString().slice(0,5)}`:'';
+    return (t.tipo==='ir'?`ir a ${t.salaN}${t.mirar?' y mirar quién hay':''}`:t.tipo==='buscar'?`buscar a ${t.persona}${t.msg?' y decirle «'+t.msg+'»':''}`:t.tipo==='patrulla'?`dar una vuelta por la casa`:'algo')+cu; },
+  /* de una frase a una tarea (o null) */
+  entender(texto){ const explicita=/^\s*(?:mor[, ]+)?tarea\b/i.test(String(texto||'')); let t=String(texto||'').trim().replace(/^(?:mor[, ]+)?(?:tarea[:,]?\s*)?/i,''), cuando=0;
+    const h=t.match(/^((?:hoy |mañana |manana )?a las? \d{1,2}(?:(?::|\.| y )(?:\d{2}|media|cuarto))?(?: de la (?:mañana|manana|tarde|noche))?|dentro de (?:\d+|un|una|media) (?:minutos?|horas?|hora))[, ]+(.+)$/i);
+    if(h){ cuando=Casa.hora(h[1])||0; t=h[2]; }
+    const n=this.limpio(t).replace(/^(por favor |porfa )/,'');
+    let m;
+    if(/^(patrulla|vigila|haz una ronda|da una vuelta por (la )?casa|date una vuelta por (la )?casa|recorre la casa)/.test(n)){ const mi=n.match(/(\d+) minutos?/); return {tipo:'patrulla',min:Math.min(15,Math.max(1,mi?+mi[1]:3)),cuando}; }
+    if((m=n.match(/^(?:ve a |vete a |ve y )?(?:busca|buscar|encuentra)(?:me)? a (?:mi )?([a-zñ]+)(?: y (?:dile|di le|avisale|cuentale)(?: que)? (.+))?$/))){ const orig=String(t).match(/(?:dile|d[ií] le|av[ií]sale|cu[eé]ntale)(?:\s+que)?\s+(.+)$/i); return {tipo:'buscar',persona:this.persona(m[1]),msg:m[2]?(orig?orig[1]:m[2]).replace(/[.!]+$/,''):'',cuando}; }
+    if((m=n.match(/^(?:ve|vete|anda|ir|acercate|vuelve|corre) (?:a|al|hasta|hacia|para) (?:el |la |los |las )?(.+?)(?: y (?:mira|dime|comprueba|mira a ver) (?:si hay alguien|quien hay|que hay|quien esta|a ver))?$/))){
+      const s=this.sitio(m[1]); const mirar=/ y (mira|dime|comprueba)/.test(n);
+      if(s) return {tipo:'ir',salaId:s.id,salaN:s.nombre,mirar,cuando};
+      const p=Personas.buscar(m[1]); if(p) return {tipo:'buscar',persona:p.nombre,msg:'',cuando};
+      return explicita?{tipo:'ir',salaId:'',salaN:m[1],mirar,cuando,desconocida:true}:null; }
+    return null; },
+  nueva(t,de,remoto){ if(t.desconocida) return `No conozco ningún sitio llamado «${t.salaN}». Enséñamelo primero (dime «esto es ${t.salaN}» estando allí).`;
+    t.id=Date.now().toString(36); t.at=Date.now(); t.de=de||''; t.remoto=!!remoto; t.caduca=(t.cuando||Date.now())+12*3600000;
+    const L=this.L(); L.push(t); this.G(L); Diag.ap('tarea','nueva: '+this.describir(t)+(de?' (de '+de+')':''));
+    if(t.cuando&&t.cuando>Date.now()+60000) return `Apuntado: ${this.describir(t)}.`;
+    if(!Cuerpo.on) return `Apuntado: ${this.describir(t)}. Todavía no tengo ruedas conectadas; lo haré en cuanto me las conectéis.`;
+    if(this.act) return `Apuntado. Primero termino lo que estoy haciendo (${this.describir(this.act)}) y luego voy.`;
+    return `¡Voy! Me pongo a ${this.describir(t)}.`; },
+  cancelar(porQue){ const a=this.act; this.act=null; this.fase=''; try{ if(Robot.accion&&Robot.accion.tipo==='ir') Robot.accion=null; }catch(e){} if(Cuerpo.modo==='tarea'||Cuerpo.modo==='ir') Cuerpo.modo=null; this._int=true; try{ Cuerpo.mover(0,0); }catch(e){} this._int=false;
+    if(a) Diag.ap('tarea','cancelada: '+this.describir(a)+(porQue?' ('+porQue+')':'')); return a; },
+  avisar(t,texto,emo){ Casa.decir(texto,emo||'feliz'); if(t.remoto&&t.de&&Mas.codigo()) Mas.api(`/api/datos/${Mas.codigo()}/mensajes`,{method:'POST',body:JSON.stringify({de:'Mor',para:t.de,texto,estado:'de-mor'})}).catch(()=>{}); },
+  terminar(ok,texto,emo){ const t=this.act; this.cancelar(ok?'hecha':'no la he podido hacer'); if(t) this.avisar(t,texto,emo); },
+  mover(l,r,ms){ if(Navegar.ocupado||Cuerpo.modo==='nav') return; Cuerpo.modo='tarea'; Cuerpo.mover(l,r,ms); },
+  empezar(){ const t=this.act; this.ini=Date.now(); this.fase='girar'; this.faseAt=Date.now(); this.giros=0; this.vistos=new Set(); this.salas=new Set();
+    Diag.ap('tarea','empiezo: '+this.describir(t)); Casa.decir(t.tipo==='ir'?`¡Voy a ${t.salaN}!`:t.tipo==='buscar'?`¡Voy a buscar a ${t.persona}!`:'¡Voy a dar una vuelta por la casa!','feliz'); },
+  veo(nombre){ return (Faces.now||[]).some(n=>n&&Vida.norm(n)===Vida.norm(nombre)); },
+  tick(){ if(!Modo.robot()) return; const a=Date.now();
+    if(!this.act){ if(!Cuerpo.on||Navegar.ocupado) return; const L=this.L().filter(t=>t.caduca>a); const i=L.findIndex(t=>!t.cuando||t.cuando<=a);
+      if(i<0){ this.G(L); return; } this.act=L.splice(i,1)[0]; this.G(L); this.empezar(); return; }
+    const t=this.act;
+    if(!Cuerpo.on){ const L=this.L(); L.unshift(t); this.G(L); this.act=null; Diag.ap('tarea','sin ruedas: la dejo para luego'); return; }
+    (Faces.now||[]).forEach(n=>{ if(n&&n!=='desconocido') this.vistos.add(n); }); const s=Mapa.aqui(); if(s) this.salas.add(s.nombre);
+    if(!Cuerpo.sim&&Cuerpo.seguro()){ Cuerpo.mover(0,0); return; }
+    const lim=t.tipo==='patrulla'?t.min*60000:4*60000;
+    /* ¿conseguido? */
+    if(t.tipo==='ir'&&s&&s.id===t.salaId){ Cuerpo.mover(0,0); if(t.mirar){ const v=(Faces.now||[]).filter(n=>n&&n!=='desconocido'), d=(Faces.now||[]).filter(n=>n==='desconocido').length;
+        return this.terminar(true,`Ya estoy en ${t.salaN}. `+(v.length?`Aquí está${v.length>1?'n':''} ${v.join(' y ')}.`:d?`Hay alguien que no conozco.`:(Vista.persona&&a-Vista.persona.at<3000?'Veo a alguien, pero no sé quién es.':'No veo a nadie.'))); }
+      return this.terminar(true,`¡Ya estoy en ${t.salaN}!`); }
+    if(t.tipo==='buscar'){ const lo=this.veo(t.persona);
+      if(lo&&this.fase!=='acercar'){ this.fase='acercar'; this.faseAt=a; Cuerpo.modo='ir'; Robot.accion={tipo:'ir',at:a}; Diag.ap('tarea','veo a '+t.persona+': me acerco'); }
+      if(this.fase==='acercar'){
+        const cerca=(Vista.persona&&a-Vista.persona.at<1500&&Vista.persona.tam>.3)||Cuerpo.dist<45;
+        if((Cuerpo.modo!=='ir'&&cerca)||a-this.faseAt>40000&&lo){ Cuerpo.mover(0,0);
+          const txt=t.msg?`¡${t.persona}! ${t.de&&Vida.norm(t.de)!==Vida.norm(t.persona)?'Recado de '+t.de:'Te traigo un recado'}: ${t.msg}.`:`¡Te encontré, ${t.persona}!`;
+          if(t.msg){ try{ Vida.apuntar&&Vida.apuntar(`Le di a ${t.persona} un recado de ${t.de||'la familia'}`); }catch(e){} }
+          Casa.decir(txt,'feliz'); const tt=this.act; this.cancelar('hecha'); if(tt.remoto&&tt.de&&Mas.codigo()) Mas.api(`/api/datos/${Mas.codigo()}/mensajes`,{method:'POST',body:JSON.stringify({de:'Mor',para:tt.de,texto:`He encontrado a ${tt.persona}${tt.msg?' y le he dado tu recado':''}.`,estado:'de-mor'})}).catch(()=>{}); return; }
+        if(lo) Robot.accion={tipo:'ir',at:a};
+        if(!lo&&a-this.faseAt>15000){ this.fase='girar'; this.faseAt=a; this.giros=0; Cuerpo.modo='tarea'; }
+        return; } }
+    if(a-this.ini>lim){
+      if(t.tipo==='patrulla'){ const S=[...this.salas], V=[...this.vistos]; return this.terminar(true,`Ronda terminada. ${S.length?'He pasado por '+S.join(', ')+'.':'No he reconocido ninguna sala.'} ${V.length?'He visto a '+V.join(', ')+'.':'No he visto a nadie.'}${Cuerpo.dist<400?'':''}`); }
+      if(t.tipo==='buscar'){ if(t.msg){ Mas.mandar(t.persona,t.msg).catch(()=>{}); } return this.terminar(false,`No he encontrado a ${t.persona}.${t.msg?' Le dejo el recado para cuando le vea.':''}`,'triste'); }
+      return this.terminar(false,`No he sabido llegar a ${t.salaN}. Ponme un cartel allí (/carteles) y lo encontraré mejor.`,'triste'); }
+    /* explorar: mirar alrededor girando a saltos, luego avanzar un rato */
+    if(Navegar.ocupado||Cuerpo.modo==='nav') return;
+    if(this.fase==='girar'){ const k=Math.floor((a-this.faseAt)/900); if(k>=(this.giros||8)){ this.fase='avanzar'; this.faseAt=a; return; }
+      const enPaso=(a-this.faseAt)%900; if(enPaso<300) this.mover(38,-38,320); else this.mover(0,0,0); return; }
+    if(this.fase==='avanzar'){ if(a-this.faseAt>6000){ this.fase='girar'; this.faseAt=a; this.giros=3+Math.floor(Math.random()*4); return; }
+      if(Cuerpo.dist<45&&!Navegar.ocupado){ return; }   /* Navegar decide qué hacer con el obstáculo */
+      this.mover(42,42,700); } } };
+setInterval(()=>{ try{ Tareas.tick(); }catch(e){ Diag.ap('tarea-error',e.message); } },400);
+/* «para» también cancela la tarea */
+const _parar188=Cuerpo.parar.bind(Cuerpo); Cuerpo.parar=function(){ if(Tareas.act&&!Tareas._int) Tareas.cancelar('me han dicho que pare'); return _parar188(); };
+/* hablarle */
+const _send188=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<220){ const n=Vida.norm(t).replace(/[^a-zñ0-9 ]/g,' ').replace(/\s+/g,' ').replace(/^mor /,'').trim();
+    if(/^(cancela|olvida|deja|para) (la |esa |las |todas las )?tareas?$|^deja de buscar/.test(n)){ logChat('u',t); const a=Tareas.cancelar('me lo piden'); const L=Tareas.L(); if(/todas/.test(n)) Tareas.G([]); Casa.decir(a?'Vale, lo dejo.':(L.length&&/todas/.test(n)?'Vale, borro todas las tareas.':'No estaba haciendo ninguna tarea.')); return; }
+    if(/^(que tareas tienes|que tienes que hacer|que estas haciendo|tienes tareas)$/.test(n)){ logChat('u',t); const L=Tareas.L(); Casa.decir((Tareas.act?'Ahora mismo: '+Tareas.describir(Tareas.act)+'. ':'')+(L.length?'Tengo apuntado: '+L.map(x=>Tareas.describir(x)).join('; ')+'.':Tareas.act?'':'No tengo ninguna tarea.')); return; }
+    if(Modo.robot()){ const tk=Tareas.entender(t);
+      /* «busca a mamá y dile…» sin ruedas: mejor el recado de siempre (se lo dice cuando la vea) */
+      if(tk&&!(tk.tipo==='buscar'&&!Cuerpo.on&&!tk.cuando)){ logChat('u',t); const de=(Vida.quienHabla&&Vida.quienHabla())||''; Casa.decir(Tareas.nueva(tk,de,false),'feliz'); return; } } }
+  return _send188(text,opts); };
+/* desde fuera (Mor Control o el móvil): «tarea: ve a la cocina…» o «busca a…» */
+const _cont188=Remoto.contestar.bind(Remoto); Remoto.contestar=async function(m){ const tx=String(m.texto||'');
+  if(/^\s*cancela(r)? (la )?tarea/i.test(tx)){ const a=Tareas.cancelar('desde fuera'); return a?'Vale, lo dejo.':'No estaba haciendo ninguna tarea.'; }
+  const tk=(/^\s*tarea\b/i.test(tx)||/^\s*(ve|vete|busca|encuentra|patrulla|vigila|haz una ronda|a las|dentro de)\b/i.test(tx))&&Tareas.entender(tx);
+  if(tk) return Tareas.nueva(tk,m.de||'',true);
+  return _cont188(m); };
+/* Mor Control ve las tareas */
+const _est188=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est188(); e.tareas={act:Tareas.act?Tareas.describir(Tareas.act):'',cola:Tareas.L().map(x=>Tareas.describir(x)),sim:!!Cuerpo.sim}; return e; };
+/* el cerebro sabe qué está haciendo */
+const _sys188=systemPrompt; systemPrompt=function(){ const b=_sys188.apply(this,arguments); if(!Modo.robot()) return b; const L=Tareas.L();
+  return b+`\nTAREAS DEL CUERPO: ${Tareas.act?'ahora estás '+Tareas.describir(Tareas.act).replace(/^ir /,'yendo ').replace(/^buscar/,'buscando').replace(/^dar/,'dando'):'no estás haciendo ninguna'}${L.length?'; apuntadas: '+L.map(x=>Tareas.describir(x)).join('; '):''}. Las órdenes de ir a un sitio, buscar a alguien o patrullar las gestiona el sistema solo; tú no digas que no puedes moverte.`; };
+
+/* ---------------- CARTELES (QR por habitación) ---------------- */
+const Carteles={ det:null, ult:0, visto:{},
+  abrir(){ const S=Mapa.sitios||[]; if(!S.length){ Casa.decir('Todavía no conozco ninguna habitación. Enséñamelas primero y luego te hago los carteles.'); return; }
+    const w=window.open('','_blank'); if(!w){ toast('El navegador ha bloqueado la ventana. Permite ventanas emergentes para Mor.'); return; }
+    const qr=id=>'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=10&data='+encodeURIComponent('MOR-SALA:'+id);
+    w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Carteles de Mor</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{font-family:system-ui,sans-serif;margin:0;padding:16px;color:#111}.no{margin-bottom:14px}.c{display:inline-block;width:46%;margin:1%;border:2px dashed #999;border-radius:12px;text-align:center;padding:14px 8px;box-sizing:border-box;page-break-inside:avoid}
+.c img{width:85%;max-width:300px}.c h2{margin:8px 0 2px;font-size:28px}.c small{color:#666}@media print{.no{display:none}.c{border-color:#ccc}}</style></head><body>
+<div class="no"><b>Carteles de las habitaciones de Mor.</b> Imprímelos, recórtalos y pega cada uno en su habitación, a la altura de Mor (cerca del suelo, por ejemplo en la puerta o en un mueble). Cuando Mor vea un cartel sabrá en qué sala está. <button onclick="print()">Imprimir</button></div>
+${S.map(s=>`<div class="c"><img src="${qr(s.id)}" alt="QR ${String(s.nombre).replace(/</g,'')}"><h2>${String(s.nombre).replace(/</g,'')}</h2><small>Mor · no quitar</small></div>`).join('')}</body></html>`); w.document.close(); },
+  async tick(){ if(!Modo.robot()||!Cam.on||document.hidden||!('BarcodeDetector' in window)) return; const a=Date.now();
+    try{ if(Habla187.activo()&&a-this.ult<6000) return; }catch(e){}
+    if(a-this.ult<(Tareas.act||Cuerpo.l||Cuerpo.r?1200:2500)) return; this.ult=a;
+    try{ if(!this.det) this.det=new BarcodeDetector({formats:['qr_code']}); const v=$('video'); if(!v||!v.videoWidth) return;
+      const R=await this.det.detect(v); for(const r of R){ const m=String(r.rawValue||'').match(/^MOR-SALA:(.+)$/); if(!m) continue; const s=(Mapa.sitios||[]).find(x=>x.id===m[1]); if(!s) continue;
+        this.visto[s.id]=a; if(Mapa.actual!==s.id){ Mapa.cambiar(s.id,'cartel: me lo has dicho'); Mapa._fijo=a; Diag.ap('cartel','veo el cartel de '+s.nombre); } } }catch(e){ if(!this._err){ this._err=1; Diag.ap('cartel','no puedo leer códigos QR en este móvil: '+e.message); } } } };
+setInterval(()=>{ Carteles.tick(); },600);
+CMDS.splice(2,0,['/carteles','Imprimir un cartel con código QR para cada habitación (Mor sabrá dónde está al verlo)',()=>Carteles.abrir()]);
+const _send188c=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<120){ const n=Vida.norm(t);
+    if(/\b(hazme|haz|imprime|imprimir|prepara) (los |unos )?carteles\b|\bcarteles de (las )?habitaciones\b/.test(n)){ logChat('u',t); Carteles.abrir(); Casa.decir('Te abro los carteles para imprimir. Pega cada uno en su habitación, cerca del suelo.'); return; } }
+  return _send188c(text,opts); };
+
+/* ---------------- VISITAS ---------------- */
+const Visitas={ preg:null,
+  es(f){ return !!(f&&f.visita===true); },
+  marcar(n,visita){ const f=Personas.buscar(n)||Personas.ficha(n,true); if(!f) return null; f.visita=!!visita; saveMem(); Diag.ap('visitas',f.nombre+(visita?' es una visita':' vive aquí')); return f; },
+  /* ¿vive aquí o ha venido de visita? (justo después de aprender una cara nueva) */
+  preguntar(n){ this.preg={n,at:Date.now()}; setTimeout(()=>{ if(this.preg&&this.preg.n===n) Robot.decir(`${n}, ¿vives aquí o has venido de visita?`,'curioso'); },3500); },
+  async llega(n){ const f=Personas.buscar(n); if(!this.es(f)) return false; const a=Date.now(); f.visitas=f.visitas||[]; const ult=f.visitas.length?f.visitas[f.visitas.length-1]:0;
+    if(ult&&a-ult<4*3600000) return false;   /* sigue en la misma visita */
+    f.visitas.push(a); f.visitas=f.visitas.slice(-50); saveMem();
+    const dias=ult?Math.round((a-ult)/864e5):null, vez=f.visitas.length, datos=(f.datos||[]).slice(-6).map(d=>d.t).join('; ');
+    if(Saludos.hace('hola:'+f.nombre)>=3*3600000){ Saludos.poner('hola:'+f.nombre);
+      send(null,{event:`HA LLEGADO ${f.nombre.toUpperCase()}, QUE HA VENIDO DE VISITA (${vez===1?'es la primera vez que viene desde que le conoces':'es la '+vez+'ª visita; la anterior fue '+(dias===0?'hoy mismo':dias===1?'ayer':'hace '+dias+' días')}). ${datos?'Lo que sabes de '+f.nombre+': '+datos+'. ':''}Recíbele con alegría por su nombre${dias&&dias>=7?', dile que hacía mucho que no venía':''} y, si sabes algo de su vida, pregúntale por ello. Una o dos frases.`,image:null}); }
+    if(MEM.avisarVisitas!==false&&Mas.codigo()) Mas.api(`/api/datos/${Mas.codigo()}/mensajes`,{method:'POST',body:JSON.stringify({de:'Mor',para:'todos',texto:`Ha llegado ${f.nombre} de visita.`,estado:'de-mor'})}).catch(()=>{});
+    return true; } };
+/* después de aprender una cara nueva, preguntar si vive aquí */
+const _apr188=Vida.aprender.bind(Vida); Vida.aprender=async function(n){ const r=await _apr188(n); if(r){ const f=Personas.buscar(n); if(f&&f.visita===undefined&&!/padre|madre|papa|mama|hij|herman/.test(Vida.norm(f.rel||''))) Visitas.preguntar(n); } return r; };
+/* al ver a una visita conocida: bienvenida especial (y no el saludo de siempre) */
+const _send188v=send; send=async function(text,opts={}){ if(!text&&opts&&opts.event){ const m=String(opts.event).match(/^(?:VES POR LA CÁMARA A|PRIMERA VEZ QUE VES HOY A) ([^.(]+?)(?: \(|\.| Y )/);
+    if(m){ const n=m[1].trim().toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()); const f=Personas.buscar(n); if(Visitas.es(f)){ if(await Visitas.llega(f.nombre)) return; } } }
+  /* respuesta a «¿vives aquí o has venido de visita?» y órdenes sobre visitas */
+  const t=String(text||''); if(t&&!(opts&&opts.event)){ const nn=Vida.norm(t);
+    const P=Visitas.preg; if(P&&Date.now()-P.at<90000){ const vis=/(de visita|visita|no vivo|vengo a ver|he venido|soy (un |una )?(amig|vecin)|estoy de paso)/.test(nn), casa=/(vivo aqui|vivo en esta casa|soy de (la )?casa|soy de la familia|vivo con)/.test(nn);
+      if(vis||casa){ Visitas.preg=null; logChat('u',t); Visitas.marcar(P.n,vis&&!casa); if(vis&&!casa){ const f=Personas.buscar(P.n); if(f){ f.visitas=[Date.now()]; saveMem(); } Robot.decir(`¡Bienvenido a casa, ${P.n}! Me acordaré de ti la próxima vez que vengas.`,'feliz'); } else Robot.decir(`¡Genial, ${P.n}! Entonces nos veremos mucho.`,'feliz'); return; } }
+    let mv=nn.match(/^(?:mor )?([a-zñ]+) (?:es una visita|es (?:un |una )?amig[oa] de (?:la )?casa|viene de visita|no vive aqui)$/); if(mv){ logChat('u',t); const f=Visitas.marcar(mv[1],true); Casa.decir(f?`Vale, ${f.nombre} es una visita.`:'No sé quién es.'); return; }
+    mv=nn.match(/^(?:mor )?([a-zñ]+) (?:vive aqui|es de (?:la )?casa|es de la familia)$/); if(mv){ logChat('u',t); const f=Visitas.marcar(mv[1],false); Casa.decir(f?`Vale, ${f.nombre} vive aquí.`:'No sé quién es.'); return; }
+    if(/^(?:mor )?(?:no )?(?:avises|avisa) (?:cuando (?:venga|vengan|llegue|lleguen) (?:visitas|alguien))/.test(nn)){ logChat('u',t); MEM.avisarVisitas=!/^(?:mor )?no /.test(nn); saveMem(); Casa.decir(MEM.avisarVisitas?'Vale, os aviso en el móvil cuando venga una visita.':'Vale, ya no aviso de las visitas.'); return; } }
+  return _send188v(text,opts); };
+/* el cerebro sabe quién es visita */
+const _sys188v=systemPrompt; systemPrompt=function(){ const b=_sys188v.apply(this,arguments); if(!Modo.robot()) return b; const V=Object.values(Personas.todas()).filter(f=>f.visita===true);
+  return b+(V.length?`\nVISITAS QUE CONOCES (no viven en casa): ${V.map(f=>f.nombre+(f.visitas&&f.visitas.length?' (vino '+f.visitas.length+' veces, la última '+new Date(f.visitas[f.visitas.length-1]).toLocaleDateString('es-ES',{day:'numeric',month:'short'})+')':'')).join(', ')}.`:''); };
+
+/* ---------------- MENSAJES AL MÓVIL ---------------- */
+const AlMovil={
+  vistos(){ try{ return JSON.parse(localStorage.getItem('mor_movil188')||'[]'); }catch(e){ return []; } },
+  mandar(para,texto){ const c=Mas.codigo(); if(!c) return Promise.reject(new Error('falta la cuenta de la familia (/familia)')); const f=Personas.buscar(para);
+    return Mas.api(`/api/datos/${c}/mensajes`,{method:'POST',body:JSON.stringify({de:'Mor',para:f?f.nombre:para,texto,estado:'de-mor'})}); },
+  /* en el robot: recados que no ha podido dar en persona → también al móvil */
+  revisar(L){ if(!Modo.robot()||!Array.isArray(L)) return; const V=this.vistos(), a=Date.now(); let cambio=false;
+    for(const m of L){ if(m.estado!=='pendiente'||m.de==='Mor'||/^(mor|todos|todo el mundo|casa|familia)$/i.test(String(m.para||'').trim())||V.includes(m.id)) continue;
+      if(a-(m.creado||a)<6*60000) continue; V.push(m.id); cambio=true;
+      this.mandar(m.para,`Recado de ${m.de}: ${m.texto} (no te he visto en casa, así que te lo mando al móvil)`).catch(()=>{}); Diag.ap('al móvil','recado para '+m.para+' mandado a su móvil'); }
+    if(cambio) localStorage.setItem('mor_movil188',JSON.stringify(V.slice(-80))); } };
+/* mirar la lista de mensajes que ya se descarga (sin pedirla otra vez) */
+const _api188=Mas.api.bind(Mas); Mas.api=async function(ruta,o={}){ const r=await _api188(ruta,o); try{ if((!o||!o.method||o.method==='GET')&&/\/api\/datos\/[^/]+\/mensajes\?limite/.test(String(ruta))&&r&&r.registros) AlMovil.revisar(r.registros); }catch(e){} return r; };
+/* en los móviles: también los mensajes que vienen por «mamá», «papá»… */
+Remoto.paraMi=function(para){ const yo=localStorage.getItem('mor_yo')||''; if(!yo) return false; const p=String(para||''); if(/^(todos|familia)$/i.test(p)) return true; if(Vida.norm(p)===Vida.norm(yo)) return true;
+  try{ const a=Personas.buscar(p), b=Personas.buscar(yo); return !!(a&&b&&a===b); }catch(e){ return false; } };
+Remoto.leerDeMor=async function(){ if(Modo.robot()) return []; const c=Mas.codigo(); if(!c) return []; let L; try{ L=(await Mas.api(`/api/datos/${c}/mensajes?limite=50`)).registros||[]; }catch(e){ return []; }
+  const M=L.filter(m=>m.de==='Mor'&&this.paraMi(m.para)), V=this.vistos();
+  for(const m of M) if(!V.includes(m.id)){ V.push(m.id); const t='Mor: '+m.texto; toast(t,9000); try{ logChat('m','['+t+']'); }catch(e){} try{ if(window.Notification&&Notification.permission==='granted') new Notification(m.tipo==='apuro'?'Mor necesita ayuda':'Mensaje de Mor',{body:m.texto}); }catch(e){} }
+  localStorage.setItem('mor_vistosMor',JSON.stringify(V.slice(-80))); return {L,M}; };
+/* «mándale a Carmen al móvil que…», «escríbele a papá que…» (desde el robot o desde cualquier aparato) */
+const _send188m=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<260){
+    const m=t.match(/^(?:mor[, ]+)?(?:m[aá]ndale|escr[ií]bele|env[ií]ale|manda|escribe|env[ií]a)(?: un (?:mensaje|whatsapp|aviso))?(?: al m[oó]vil)?\s+a\s+(?:mi\s+)?([A-Za-zÁÉÍÓÚÑáéíóúñ]+)(?:\s+al m[oó]vil)?[,:]?\s+(?:que|diciendo que|diciendo)\s+(.{2,220})$/i);
+    if(m){ logChat('u',t); const de=(Vida.quienHabla&&Vida.quienHabla())||localStorage.getItem('mor_yo')||'alguien de la familia', para=Tareas.persona(m[1]), txt=m[2].replace(/[.!]+$/,'');
+      try{ await AlMovil.mandar(para,`${de} te dice: ${txt}`); Casa.decir(`Hecho, se lo he mandado al móvil a ${para}. Le llegará si tiene Mor abierto con su nombre o Mor Control.`,'feliz'); }
+      catch(e){ Casa.decir('No he podido mandarlo: '+e.message,'triste'); if(/familia/.test(e.message)) Mas.panelFamilia(); } return; } }
+  return _send188m(text,opts); };
 
 /* =====================================================================
    15. DESPERTAR

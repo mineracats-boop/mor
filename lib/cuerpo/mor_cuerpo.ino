@@ -35,7 +35,7 @@ const int INCL_REPOSO = 100;    // cabeza: 90 = recto, más = mirando hacia arri
 const int TRIG = 5, ECHO = 19;  // HC-SR04 (ECHO con divisor 1k / 2k)
 const int BORDE_I = 34, BORDE_D = 35;   // TCRT5000 de borde (salida DO), mirando al suelo delante
 const int SUELO = LOW;          // el módulo da LOW cuando ve suelo (luz verde encendida). Si va al revés, pon HIGH
-const bool CON_BORDES = true;   // false si aún no has montado los TCRT5000
+const bool CON_BORDES = false;  // true cuando montes los 2 TCRT5000 (sin ellos, déjalo en false o no avanzará)
 const int VEL_MAX = 255;        // bájalo si va demasiado rápido
 const int FRENO_CM = 15;        // no avanza si hay algo más cerca que esto
 

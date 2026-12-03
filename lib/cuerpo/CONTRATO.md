@@ -48,3 +48,5 @@ La mente manda una orden cada 200 ms mientras está conectada (`M`, `S` o `P`).
 - El cuello sigue con la mirada a la persona que tiene delante; al girar el cuerpo, el cuello vuelve al centro.
 - Ante un obstáculo a menos de 45 cm mira con la cámara qué es y decide si pasa, lo rodea o se da la vuelta.
 - Se para si está «quieto», si lo levantan o vuelcan, o si está cargando.
+- Tareas: «ve a la cocina (y mira quién hay)», «busca a Carmen y dile que…», «patrulla la casa», también con hora («a las 8 ve a buscar a Guille»). Explora girando a saltos y avanzando; sabe que ha llegado por la sala en la que cree estar (mejor con los carteles QR de `/carteles`). Si no hay cuerpo conectado, las apunta y las hace al conectarlo.
+- `/simular`: cuerpo de mentira que entiende `M`, `S` y devuelve la distancia, para probar sin piezas.
