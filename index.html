@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v132</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v133</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v132 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v133 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10219,7 +10219,7 @@ const Tareas={ act:null, fase:'', faseAt:0, ini:0, giros:0, vistos:new Set(), sa
       return explicita?{tipo:'ir',salaId:'',salaN:m[1],mirar,cuando,desconocida:true}:null; }
     return null; },
   nueva(t,de,remoto){ if(t.desconocida) return `No conozco ningún sitio llamado «${t.salaN}». Enséñamelo primero (dime «esto es ${t.salaN}» estando allí).`;
-    t.id=Date.now().toString(36); t.at=Date.now(); t.de=de||''; t.remoto=!!remoto; t.caduca=(t.cuando||Date.now())+12*3600000;
+    t.id=Date.now().toString(36); t.at=Date.now(); t.de=de||''; t.remoto=!!remoto; t.caduca=(t.cuando||Date.now())+12*3600000; t.dicho=!!(Cuerpo.on&&!this.act&&!(t.cuando&&t.cuando>Date.now()+60000)&&t.tipo!=='refugio');
     const L=this.L(); L.push(t); this.G(L); Diag.ap('tarea','nueva: '+this.describir(t)+(de?' (de '+de+')':''));
     if(t.cuando&&t.cuando>Date.now()+60000) return `Apuntado: ${this.describir(t)}.`;
     if(!Cuerpo.on) return `Apuntado: ${this.describir(t)}. Todavía no tengo ruedas conectadas; lo haré en cuanto me las conectéis.`;
@@ -10231,7 +10231,7 @@ const Tareas={ act:null, fase:'', faseAt:0, ini:0, giros:0, vistos:new Set(), sa
   terminar(ok,texto,emo){ const t=this.act; this.cancelar(ok?'hecha':'no la he podido hacer'); if(t) this.avisar(t,texto,emo); },
   mover(l,r,ms){ if(Navegar.ocupado||Cuerpo.modo==='nav') return; Cuerpo.modo='tarea'; Cuerpo.mover(l,r,ms); },
   empezar(){ const t=this.act; this.ini=Date.now(); this.fase='girar'; this.faseAt=Date.now(); this.giros=0; this.vistos=new Set(); this.salas=new Set();
-    Diag.ap('tarea','empiezo: '+this.describir(t)); Casa.decir(t.tipo==='ir'?`¡Voy a ${t.salaN}!`:t.tipo==='buscar'?`¡Voy a buscar a ${t.persona}!`:'¡Voy a dar una vuelta por la casa!','feliz'); },
+    Diag.ap('tarea','empiezo: '+this.describir(t)); if(!t.dicho) Casa.decir(t.tipo==='ir'?`¡Voy a ${t.salaN}!`:t.tipo==='buscar'?`¡Voy a buscar a ${t.persona}!`:t.tipo==='refugio'?'Me voy a mi refugio.':'¡Voy a dar una vuelta por la casa!','feliz'); },
   veo(nombre){ return (Faces.now||[]).some(n=>n&&Vida.norm(n)===Vida.norm(nombre)); },
   tick(){ if(!Modo.robot()) return; const a=Date.now();
     if(!this.act){ if(!Cuerpo.on||Navegar.ocupado) return; const L=this.L().filter(t=>t.caduca>a); const i=L.findIndex(t=>!t.cuando||t.cuando<=a);
@@ -10370,6 +10370,242 @@ const _send188m=send; send=async function(text,opts={}){ const t=String(text||''
       try{ await AlMovil.mandar(para,`${de} te dice: ${txt}`); Casa.decir(`Hecho, se lo he mandado al móvil a ${para}. Le llegará si tiene Mor abierto con su nombre o Mor Control.`,'feliz'); }
       catch(e){ Casa.decir('No he podido mandarlo: '+e.message,'triste'); if(/familia/.test(e.message)) Mas.panelFamilia(); } return; } }
   return _send188m(text,opts); };
+
+/* =====================================================================
+   189. HORARIO, REFUGIO, BATERÍA, UBICARSE SOLO, AVISOS Y REFLEJOS
+   - Horario: entre semana se levanta a las 10:00 y se acuesta a las 22:30;
+     el fin de semana se levanta a las 9:00 y se acuesta a las 23:00 (el
+     viernes y el sábado por la noche cuentan como fin de semana). Se
+     cambia hablando: «entre semana te acuestas a las 22».
+   - Duerme con los ojos cerrados. Mientras duerme no le despierta ver a
+     alguien (así no se despierta cuando os vais a clase); sí le despierta
+     que le habléis, y al rato se vuelve a dormir.
+   - Refugio: «este es tu refugio» (en el hueco del escritorio). Si tiene
+     ruedas, antes de dormir se va allí.
+   - Batería: con un 20 % y sin enchufar, avisa, se va al refugio y se
+     duerme hasta que le enchufáis. Enchufado se le puede hablar, pero no
+     se mueve (eso ya lo hacía).
+   - Ubicarse solo, sin carteles: cuenta lo que anda y gira (ruedas y
+     brújula del móvil) desde el refugio, y aprende en qué parte de la casa
+     está cada sala cada vez que sabe seguro dónde está. Con eso cambia de
+     sala él solo y va derecho a una sala o al refugio.
+   - AvisosNtfy aunque Mor esté cerrado: cada persona tiene su canal de ntfy.
+   - Reflejos y vista: reacciona en cuanto alguien aparece o le habla;
+     busca caras pequeñas o de lejos ampliando la zona de la cabeza; mira
+     más a menudo lo que tiene delante cuando anda y frena ante cosas
+     bajas que el sensor no ve.
+   ===================================================================== */
+
+/* ---------------- HORARIO ---------------- */
+const Horario={ despiertoHasta:0, porHorario:false, dijoNoche:'', _permitir:false,
+  cfg(){ const H=MEM.horario||{}; return {lv:{lev:H.lvLev||'10:00',acu:H.lvAcu||'22:30'},fs:{lev:H.fsLev||'09:00',acu:H.fsAcu||'23:00'}}; },
+  min(s){ const m=String(s).match(/(\d{1,2})[:.](\d{2})/); return m?+m[1]*60+ +m[2]:0; },
+  /* ¿toca dormir ahora? */
+  ventana(d){ d=d||new Date(); const C=this.cfg(), m=d.getHours()*60+d.getMinutes(), dow=d.getDay();
+    const lev=this.min(dow===0||dow===6?C.fs.lev:C.lv.lev), acu=this.min(dow===5||dow===6?C.fs.acu:C.lv.acu);
+    return m<lev||m>=acu; },
+  texto(){ const C=this.cfg(); return `Entre semana me levanto a las ${C.lv.lev} y me acuesto a las ${C.lv.acu}; el fin de semana me levanto a las ${C.fs.lev} y me acuesto a las ${C.fs.acu}.`; },
+  toca(){ return this.ventana()||Bateria.baja; },
+  hablaReciente(ms){ const a=Date.now(); try{ return a-(Ears.ultimaCharla||0)<ms||(typeof Live!=='undefined'&&Live.on&&a-(Live._inAt||0)<ms); }catch(e){ return false; } },
+  despertarRato(min){ this.despiertoHasta=Math.max(this.despiertoHasta,Date.now()+(min||2)*60000); if(Life.asleep){ this._permitir=true; try{ Life.wake(); }finally{ this._permitir=false; } } },
+  async aDormir(motivo){ if(this._yendo) return; try{ Explorar.parar('a dormir'); }catch(e){}
+    if(Cuerpo.on&&Refugio.sabe()&&!Refugio.estoy()&&!Cuerpo.seguro()){ this._yendo=true; Tareas.cancelar('a dormir'); Tareas.nueva({tipo:'refugio'},'',false); Diag.ap('horario','voy al refugio a dormir ('+motivo+')'); return; }
+    this.dormir(motivo); },
+  dormir(motivo){ this._yendo=false; const hoy=new Date().toDateString();
+    if(motivo==='horario'&&this.dijoNoche!==hoy){ this.dijoNoche=hoy; try{ Robot.decir(rnd(['Buenas noches. Me voy a dormir.','Es mi hora de dormir. ¡Buenas noches!']),'cansado'); }catch(e){} }
+    this.porHorario=true; this.despiertoHasta=0; setTimeout(()=>{ try{ if(Horario.toca()) Life.sleepNow(true); }catch(e){} },motivo==='horario'?3500:2500); Diag.ap('horario','me duermo ('+motivo+')'); },
+  tick(){ if(!Modo.robot()) return; const a=Date.now();
+    if(this.toca()){
+      if(a<this.despiertoHasta) return;   /* le han despertado hablándole: un rato despierto */
+      if(Tareas.act&&Tareas.act.tipo!=='refugio') return;   /* haciendo una tarea con hora (p. ej. despertar a alguien) */
+      if(this._yendo) { if(!Tareas.act){ this.dormir(Bateria.baja?'batería':'horario'); } return; }
+      if(!Life.asleep){ if(this.hablaReciente(90000)||busy) return; this.aDormir(Bateria.baja?'batería':'horario'); }
+      return; }
+    /* fuera de la ventana: si dormía por horario, se despierta */
+    if(this.porHorario){ this.porHorario=false; this._yendo=false; if(Life.asleep){ this._permitir=true; try{ Life.wake(); }finally{ this._permitir=false; } try{ Life.anim('bostezo'); }catch(e){} Diag.ap('horario','me despierto'); } } } };
+setInterval(()=>{ try{ Horario.tick(); }catch(e){ Diag.ap('horario-error',e.message); } },15000);
+/* dormido en su horario: no le despierta verte, solo que le hables */
+const _wake189=Life.wake.bind(Life); Life.wake=function(){ if(Modo.robot()&&Horario.toca()&&!Horario._permitir&&Date.now()>Horario.despiertoHasta){
+    if(Horario.hablaReciente(6000)){ Horario.despiertoHasta=Date.now()+2*60000; return _wake189(); } return; }
+  return _wake189(); };
+const _send189=send; send=async function(text,opts={}){ if(Modo.robot()&&Horario.toca()){
+    if(!text&&opts&&opts.event){ if(Life.asleep&&Date.now()>Horario.despiertoHasta){ Diag.ap('horario','dormido: no reacciono a '+String(opts.event).slice(0,40)); return; } }
+    else if(text){ Horario.despertarRato(2); } }
+  /* cambiar el horario hablando */
+  const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<140){ const n=Vida.norm(t).replace(/[^a-z0-9: ]/g,' ').replace(/\s+/g,' ').trim();
+    if(/\b(cual es tu horario|a que hora te (acuestas|levantas|duermes)|cuando te (acuestas|levantas|vas a dormir))\b/.test(n)){ logChat('u',t); Casa.decir(Horario.texto()); return; }
+    const m=n.match(/\b(entre semana|de lunes a viernes|el fin de semana|los fines de semana|el finde)\b.*?\b(te levantas|te despiertas|te acuestas|te duermes|te vas a dormir)\b.*?\ba las? (\d{1,2})(?:(?::| y | )(\d{2}|media|cuarto))?/);
+    if(m){ logChat('u',t); const h=+m[3], mi=m[4]==='media'?30:m[4]==='cuarto'?15:m[4]?+m[4]:0, hh=`${String(h).padStart(2,'0')}:${String(mi).padStart(2,'0')}`; const fs=/fin|finde/.test(m[1]), lev=/levantas|despiertas/.test(m[2]);
+      MEM.horario=MEM.horario||{}; MEM.horario[(fs?'fs':'lv')+(lev?'Lev':'Acu')]=hh; saveMem(); Casa.decir('Vale. '+Horario.texto(),'feliz'); return; }
+    if(/^(mor )?(vete a dormir|a dormir|duermete|a la cama)$/.test(n)&&Modo.robot()){ logChat('u',t); Horario.despiertoHasta=0; Horario.aDormir('me lo piden'); return; } }
+  return _send189(text,opts); };
+/* explorar solo nunca en horas de dormir, con poca batería o con una tarea */
+const _puede189=Explorar.puede.bind(Explorar); Explorar.puede=function(){ if(Horario.toca()) return 'hora de dormir'; if(Tareas.act) return 'ocupado'; return _puede189(); };
+/* una tarea con hora le despierta un rato */
+const _emp189=Tareas.empezar.bind(Tareas); Tareas.empezar=function(){ if(Horario.toca()&&this.act&&this.act.tipo!=='refugio') Horario.despertarRato(6); return _emp189(); };
+/* el cerebro sabe su horario */
+const _sys189=systemPrompt; systemPrompt=function(){ const b=_sys189.apply(this,arguments); if(!Modo.robot()) return b; return b+`\nTU HORARIO: ${Horario.texto()} Duermes en tu refugio${Refugio.sabe()?' (ya sabes dónde está)':' (aún no te han enseñado dónde está: si viene a cuento, pide que te lo enseñen diciendo «este es tu refugio»)'}.${Bateria.baja?' AHORA TIENES POCA BATERÍA: pide que te enchufen.':''}`; };
+
+/* ---------------- BATERÍA ---------------- */
+const Bateria={ baja:false,
+  tick(){ if(!Modo.robot()) return; const b=Ahorro.bat, c=Ahorro.carga; if(b==null) return;
+    if(!this.baja&&b<=.20&&!c){ this.baja=true; Diag.ap('batería','queda un '+Math.round(b*100)+' %: me voy a dormir');
+      Robot.decir('Me queda poca batería. Me voy a mi refugio a dormir hasta que me enchuféis.','cansado');
+      if(Mas.codigo()) Mas.api(`/api/datos/${Mas.codigo()}/mensajes`,{method:'POST',body:JSON.stringify({de:'Mor',para:'todos',texto:`Me queda un ${Math.round(b*100)} % de batería. Enchufadme${Refugio.sabe()?' en mi refugio':''}, porfa.`,estado:'de-mor'})}).catch(()=>{});
+      Horario.despiertoHasta=0; setTimeout(()=>Horario.aDormir('batería'),4000); return; }
+    if(this.baja&&c){ this.baja=false; Diag.ap('batería','me enchufan'); if(!Horario.ventana()){ Horario.porHorario=false; Horario._yendo=false; Horario.despertarRato(1); Robot.decir('¡Gracias! Ya me estoy cargando.','feliz'); } } } };
+setInterval(()=>{ try{ Bateria.tick(); }catch(e){} },20000);
+
+/* ---------------- ODOMETRÍA: dónde está contando lo que anda y gira ---------------- */
+const Odom={ x:0, y:0, th:0, ok:false, rec:0, ultT:0, l:0, r:0, ultCmd:0, brujula:null, brujulaAt:0, base:null,
+  K(){ return +(MEM.odomK||18); },   /* cm por segundo a velocidad 100 (N20 de 100 rpm con ruedas de 34 mm) */
+  cargar(){ try{ const o=JSON.parse(localStorage.getItem('mor_odom')||'null'); if(o&&Date.now()-o.at<6*3600000){ Object.assign(this,{x:o.x,y:o.y,th:o.th,ok:o.ok,rec:o.rec||0}); } }catch(e){} },
+  guardar(){ try{ localStorage.setItem('mor_odom',JSON.stringify({x:Math.round(this.x),y:Math.round(this.y),th:+this.th.toFixed(3),ok:this.ok,rec:Math.round(this.rec),at:Date.now()})); }catch(e){} },
+  /* rumbo del cuerpo: brújula del móvil (si la hay) quitando lo que está girado el cuello */
+  rumboMovil(){ return this.brujula!=null&&Date.now()-this.brujulaAt<1500?this.brujula:null; },
+  cuello(){ try{ return ((Cuello.ang||90)-90)*Math.PI/180; }catch(e){ return 0; } },
+  fijar(x,y,motivo){ this.x=x; this.y=y; this.ok=true; this.rec=0; const r=this.rumboMovil(); if(r!=null) this.base=r+this.cuello()-this.th; this.guardar(); Diag.ap('posición','fijada en '+Math.round(x)+','+Math.round(y)+' ('+motivo+')'); },
+  orden(s){ const m=/^M,(-?\d+),(-?\d+)/.exec(s); const I=Cuerpo.inv(); if(m){ this.l=+m[1]*(I.izq?-1:1); this.r=+m[2]*(I.der?-1:1); } else if(s==='S') { this.l=this.r=0; } this.ultCmd=Date.now(); },
+  paso(){ const a=Date.now(), dt=Math.min(.5,(a-(this.ultT||a))/1000); this.ultT=a; if(!Cuerpo.on) return;
+    let l=this.l, r=this.r; if(a-this.ultCmd>600) l=r=0; if(l>0&&r>0&&Cuerpo.dist<15) l=r=0;
+    if(Cuerpo.sim){ this.th=CuerpoSim.a; }
+    else { const rm=this.rumboMovil(); if(rm!=null&&this.base==null&&this.ok) this.base=rm+this.cuello()-this.th; if(rm!=null&&this.base!=null) this.th=rm+this.cuello()-this.base; else this.th+=(l-r)/100*this.K()/6*dt; }
+    const v=(l+r)/2/100*this.K()*dt; if(Math.abs(v)>.01){ this.x+=Math.cos(this.th)*v; this.y+=Math.sin(this.th)*v; this.rec+=Math.abs(v); }
+    if(a-(this._g||0)>3000){ this._g=a; this.guardar(); } },
+  /* fiabilidad: baja cuanto más anda sin comprobar dónde está */
+  fiable(){ return this.ok&&this.rec<1500; },
+  dist(x,y){ return Math.hypot(x-this.x,y-this.y); },
+  rumboA(x,y){ return Math.atan2(y-this.y,x-this.x); } };
+Odom.cargar();
+setInterval(()=>Odom.paso(),100);
+/* lo que se manda a las ruedas, para contar lo que anda */
+const _env189=Cuerpo.enviar.bind(Cuerpo); Cuerpo.enviar=function(s){ try{ Odom.orden(String(s)); }catch(e){} return _env189(s); };
+/* brújula del móvil (en Android, Chrome da la absoluta) */
+(()=>{ const f=e=>{ if(e.alpha==null) return; const D=Math.PI/180, a=e.alpha*D, b=(e.beta||0)*D, g=(e.gamma||0)*D;
+    /* hacia dónde mira la cámara de atrás (eje -z del móvil) en el suelo */
+    const ca=Math.cos(a), sa=Math.sin(a), cb=Math.cos(b), sb=Math.sin(b), cg=Math.cos(g), sg=Math.sin(g);
+    const vx=-(ca*sg+sa*sb*cg), vy=-(sa*sg-ca*sb*cg); if(Math.hypot(vx,vy)<.3) return;
+    const h=Math.atan2(vy,vx)+Math.PI;   /* el frente de Mor es la cara de la pantalla (la cámara de delante) */
+    Odom.brujula=-h; Odom.brujulaAt=Date.now(); };
+  if('ondeviceorientationabsolute' in window) addEventListener('deviceorientationabsolute',f); else addEventListener('deviceorientation',f); })();
+
+/* ---------------- REFUGIO ---------------- */
+const Refugio={
+  sabe(){ return !!(MEM.refugio&&MEM.refugio.at); },
+  estoy(){ return this.sabe()&&Odom.fiable()&&Odom.dist(0,0)<40; },
+  guardar(){ const s=Mapa.aqui(); let f=null; try{ f=Mapa.huella(); }catch(e){} MEM.refugio={at:Date.now(),sala:s?s.id:'',salaN:s?s.nombre:'',huella:f}; saveMem(); Odom.fijar(0,0,'refugio');
+    if(s) ZonasOdo.anotar(s.id,0,0,true); Diag.ap('refugio','guardado'+(s?' en '+s.nombre:'')); } };
+const _send189r=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<120){ const n=Vida.norm(t).replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+    if(/\b(este es tu refugio|aqui es tu refugio|esta es tu cama|este es tu sitio para dormir|aqui duermes|aqui es donde duermes|esta es tu casa)\b/.test(n)&&Modo.robot()){ logChat('u',t); Refugio.guardar();
+      Casa.decir('¡Me encanta! Este es mi refugio. Aquí vendré a dormir'+(Cuerpo.on?' y a esperar que me enchuféis.':'. Cuando tenga ruedas, vendré yo solo.'),'feliz'); return; }
+    if(/\b(vete|ve|vuelve) a tu (refugio|cama|sitio)\b/.test(n)&&Modo.robot()){ logChat('u',t); if(!Refugio.sabe()) return Casa.decir('Todavía no sé dónde está mi refugio. Llévame allí y dime «este es tu refugio».');
+      const tx=Tareas.nueva({tipo:'refugio'},'',false); if(!Cuerpo.on||Tareas.act&&Tareas.act.tipo!=='refugio') Casa.decir(tx); return; } }
+  return _send189r(text,opts); };
+
+/* ---------------- ZONAS: dónde cae cada sala en el «mapa» de la odometría ---------------- */
+const ZonasOdo={ ult:0,
+  L(){ return MEM.zonas=(MEM.zonas||{}); },
+  anotar(id,x,y,forzar){ const Z=this.L(), P=Z[id]=(Z[id]||[]); if(!forzar&&P.some(p=>Math.hypot(p[0]-x,p[1]-y)<25)) return; P.push([Math.round(x),Math.round(y)]); if(P.length>150) P.splice(0,P.length-150); },
+  centro(id){ const P=this.L()[id]; if(!P||!P.length) return null; let x=0,y=0; P.forEach(p=>{ x+=p[0]; y+=p[1]; }); return {x:x/P.length,y:y/P.length,n:P.length}; },
+  /* la sala más votada por los puntos cercanos */
+  votar(x,y){ const Z=this.L(), v={}; let tot=0; for(const id in Z) for(const p of Z[id]){ const d=Math.hypot(p[0]-x,p[1]-y); if(d<70){ const w=1/(15+d); v[id]=(v[id]||0)+w; tot+=w; } }
+    let best=null,bv=0; for(const id in v) if(v[id]>bv){ bv=v[id]; best=id; } return best?{id:best,conf:bv/tot,n:tot}:null; },
+  /* ¿sé seguro dónde estoy? (me lo acaban de decir, acabo de llegar o cuadra con lo de antes) */
+  seguro(){ return Date.now()-(Mapa._fijo||0)<120000; },
+  tick(){ if(!Modo.robot()||!Cuerpo.on||!Odom.fiable()) return; const a=Date.now(); if(a-this.ult<1000) return; this.ult=a; const s=Mapa.aqui();
+    /* aprende: si sabe seguro dónde está, apunta el punto */
+    if(s&&this.seguro()) this.anotar(s.id,Odom.x,Odom.y);
+    /* se ubica: al moverse, si los puntos de alrededor dicen otra sala con claridad */
+    if(a-(Cuerpo._mov||0)>3000) return; const v=this.votar(Odom.x,Odom.y); if(!v||v.conf<.75||v.n<.12) return;
+    if(v.id!==Mapa.actual&&a-(this._camb||0)>4000&&!Bloq.es?.(v.id)){ this._camb=a; const S=(Mapa.sitios||[]).find(x=>x.id===v.id); if(S){ Mapa.cambiar(v.id,'por dónde voy'); Diag.ap('posición','por lo que he andado estoy en '+S.nombre); } } } };
+setInterval(()=>{ try{ ZonasOdo.tick(); }catch(e){} },500);
+/* cuando le dices dónde está, se reajusta la posición si se había perdido */
+const _camb189=Mapa.cambiar.bind(Mapa); Mapa.cambiar=function(id,por){ const r=_camb189(id,por);
+  try{ if(/me lo has dicho|me lo habéis dicho|Mor Control|paseo/i.test(por||'')&&this.actual===id&&Cuerpo.on){ const c=ZonasOdo.centro(id); if(!Odom.fiable()&&c) Odom.fijar(c.x,c.y,'me dicen la sala'); else if(Odom.ok) Odom.rec=Math.max(0,Odom.rec-500); } }catch(e){}
+  return r; };
+
+/* ---------------- TAREAS QUE USAN LA POSICIÓN ---------------- */
+/* ir derecho a un punto (sala conocida o el refugio) en vez de buscar a ciegas */
+Tareas.destino=function(t){ if(!Odom.fiable()) return null; if(t.tipo==='refugio') return Refugio.sabe()?{x:0,y:0,llegar:35}:null; if(t.tipo==='ir'&&t.salaId){ const c=ZonasOdo.centro(t.salaId); if(c&&c.n>=3) return {x:c.x,y:c.y,llegar:60}; } return null; };
+const _desc189=Tareas.describir.bind(Tareas); Tareas.describir=function(t){ if(t&&t.tipo==='refugio') return 'volver a mi refugio'; return _desc189(t); };
+const _tick189=Tareas.tick.bind(Tareas); Tareas.tick=function(){ const t=this.act;
+  if(t&&Cuerpo.on&&!Navegar.ocupado&&Cuerpo.modo!=='nav'&&!(Cuerpo.sim?false:Cuerpo.seguro())&&this.fase!=='acercar'){ const D=this.destino(t), a=Date.now();
+    if(t.tipo==='refugio'&&!D){ /* no sé dónde estoy respecto al refugio: me duermo aquí */ this.cancelar('no sé volver'); Casa.decir('No sé volver a mi refugio desde aquí. Me duermo aquí mismo; si queréis, llevadme vosotros.','cansado'); if(Horario.toca()) Horario.dormir('horario'); return; }
+    if(D){ const d=Odom.dist(D.x,D.y);
+      if(d<D.llegar){ Cuerpo.mover(0,0); if(t.tipo==='refugio'){ this.cancelar('hecha'); Odom.fijar(0,0,'he llegado al refugio'); Casa.decir('Ya estoy en mi refugio.','cansado'); if(Horario.toca()) Horario.dormir(Bateria.baja?'batería':'horario'); return; }
+        if(t.tipo==='ir'&&Mapa.actual!==t.salaId){ Mapa.cambiar(t.salaId,'por dónde voy'); } return _tick189.call(this); }
+      if(a-this.ini>4*60000){ if(t.tipo==='refugio'){ this.cancelar('no lo encuentro'); Casa.decir('No encuentro mi refugio. Me duermo aquí mismo.','cansado'); if(Horario.toca()) Horario.dormir('horario'); return; } return _tick189.call(this); }
+      let err=Math.atan2(Math.sin(Odom.rumboA(D.x,D.y)-Odom.th),Math.cos(Odom.rumboA(D.x,D.y)-Odom.th));
+      if(Cuerpo.dist<45) return;   /* Navegar decide con el obstáculo */
+      if(Math.abs(err)>.4) this.mover(err>0?36:-36,err>0?-36:36,250); else this.mover(42+err*40,42-err*40,600);
+      return; } }
+  if(t&&t.tipo==='refugio'&&!Cuerpo.on){ this.cancelar('sin ruedas'); if(Horario.toca()) Horario.dormir('horario'); return; }
+  return _tick189.call(this); };
+/* sin posición, «no he sabido llegar» ya no pide carteles */
+const _term189=Tareas.terminar.bind(Tareas); Tareas.terminar=function(ok,texto,emo){ return _term189(ok,String(texto).replace(/ Ponme un cartel allí \(\/carteles\) y lo encontraré mejor\./,' Llévame una vez y dime «esto es '+(this.act&&this.act.salaN||'la sala')+'»: así aprendo dónde está.'),emo); };
+
+/* ---------------- AVISOS AUNQUE MOR ESTÉ CERRADO (ntfy por persona) ---------------- */
+const AvisosNtfy={
+  slug(n){ return Vida.norm(n).replace(/[^a-z0-9]+/g,'').slice(0,20)||'x'; },
+  canal(n){ if(!n||/^(todos|familia)$/i.test(n)) return Vida.ntfy(); const f=Personas.buscar(n); return Vida.ntfy()+'-'+this.slug(f?f.nombre:n); },
+  personas(){ return Object.values(Personas.todas()).filter(f=>f.visita!==true).map(f=>f.nombre); },
+  hechos(){ try{ return JSON.parse(localStorage.getItem('mor_ntfy_hechos')||'[]'); }catch(e){ return []; } },
+  /* el robot empuja a ntfy los mensajes de Mor nuevos */
+  revisar(L){ if(!Modo.robot()||!Array.isArray(L)) return; const H=this.hechos(), a=Date.now(); let n=0;
+    for(const m of L){ if(m.de!=='Mor'||m.tipo==='apuro'||H.includes(m.id)||a-(m.creado||0)>15*60000||/^mor$/i.test(m.para||'')) continue; H.push(m.id); n++;
+      fetch('https://ntfy.sh/'+this.canal(m.para),{method:'POST',headers:{Title:'Mor',Tags:'robot'},body:String(m.texto).slice(0,400)}).catch(()=>{}); }
+    if(n) localStorage.setItem('mor_ntfy_hechos',JSON.stringify(H.slice(-100))); },
+  panel(){ const c=chatCard(`<div class="ctit">AvisosNtfy en el móvil aunque Mor esté cerrado</div><small>Cada uno instala la app gratis <b>ntfy</b> en su móvil y se suscribe a su canal (toca el nombre para copiarlo). Le llegarán los mensajes de Mor como una notificación normal.</small>
+    <div style="margin-top:8px;font-size:13px;line-height:1.9">${this.personas().map(n=>`<div><b>${esc(n)}</b>: <code style="user-select:all">${esc(this.canal(n))}</code></div>`).join('')||'Mor aún no conoce a nadie.'}<div><b>Toda la familia</b> (visitas, batería, ayuda): <code style="user-select:all">${esc(Vida.ntfy())}</code></div></div>`); } };
+const _api189=Mas.api.bind(Mas); Mas.api=async function(ruta,o={}){ const r=await _api189(ruta,o); try{ if((!o||!o.method||o.method==='GET')&&/\/api\/datos\/[^/]+\/mensajes\?limite/.test(String(ruta))&&r&&r.registros) AvisosNtfy.revisar(r.registros); }catch(e){} return r; };
+CMDS.splice(2,0,['/avisos','Canales de ntfy de cada persona (avisos de Mor con la app cerrada)',()=>AvisosNtfy.panel()]);
+const _est189=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _est189(); try{ e.ntfyP={}; AvisosNtfy.personas().forEach(n=>e.ntfyP[n]=AvisosNtfy.canal(n)); e.horario=Horario.texto(); e.refugio=Refugio.sabe(); e.bateriaBaja=Bateria.baja; }catch(x){} return e; };
+
+/* ---------------- REFLEJOS ---------------- */
+const Reflejo={ vioAt:0, oyeAt:0,
+  tick(){ if(!Modo.robot()||document.hidden) return; const a=Date.now();
+    /* alguien aparece: mirar ya quién es (sin esperar al siguiente turno) */
+    const P=Vista.persona, hay=P&&a-P.at<700;
+    if(hay&&a-this.vioAt>5000&&!Life.asleep){ Faces._t187=0; try{ Faces.tick(); }catch(e){} try{ face.tx=Math.max(-1,Math.min(1,(.5-P.x)*2)); squash(.12); }catch(e){} }
+    if(hay) this.vioAt=a;
+    /* le empiezan a hablar: cara de escuchar al momento */
+    let inAt=0; try{ inAt=Math.max(Ears.ultimaCharla||0,(typeof Live!=='undefined'&&Live._inAt)||0); }catch(e){}
+    if(inAt>this.oyeAt+2500&&a-inAt<400&&!Life.asleep){ try{ setEmotion('curioso',1500); squash(.1); }catch(e){} } if(inAt) this.oyeAt=Math.max(this.oyeAt,inAt); } };
+setInterval(()=>Reflejo.tick(),150);
+
+/* ---------------- VISTA: caras de lejos ---------------- */
+const Lejos={ ult:0, cv:document.createElement('canvas') };
+const _fdesc189=Faces.describe; Faces.describe=async function(src){ const r=await _fdesc189(src);
+  try{ const a=Date.now(), P=Vista.persona; if(!src||src.tagName!=='VIDEO'||Caras2.estado!=='listo'||!P||a-P.at>1500||a-Lejos.ult<1200) return r;
+    const W=src.videoWidth, H=src.videoHeight; if(!W) return r;
+    /* ¿ya hay una cara buena cerca de la nariz? */
+    const nx=P.x*W, ny=P.y*H; if(r.some(f=>{ const b=f.detection.box; return nx>b.x-b.width&&nx<b.x+2*b.width&&ny>b.y-b.height&&ny<b.y+2*b.height&&b.width>60; })) return r;
+    Lejos.ult=a; const lado=Math.max(80,Math.min(W*.5,(P.tam||.15)*W*2.4)), x0=Math.max(0,Math.min(W-lado,nx-lado/2)), y0=Math.max(0,Math.min(H-lado,ny-lado*.45));
+    const S=320, c=Lejos.cv; c.width=c.height=S; const x=c.getContext('2d'); let fl='none'; try{ if(Caras2.oscuro<.3) fl=`brightness(${Math.min(4,.42/Math.max(.03,Caras2.oscuro)).toFixed(2)}) contrast(1.15)`; }catch(e){} x.filter=fl; x.drawImage(src,x0,y0,lado,lado,0,0,S,S); x.filter='none';
+    const k=lado/S, Hs=await Caras2.detectar(c);
+    for(const h of Hs){ if(h.score<.4) continue; const hb=[x0+h.box[0]*k,y0+h.box[1]*k,h.box[2]*k,h.box[3]*k]; if(r.some(f=>{ const b=f.detection.box; return Math.abs(b.x-hb[0])<hb[2]&&Math.abs(b.y-hb[1])<hb[3]; })) continue;
+      const hm=Object.assign({},h,{box:hb,mesh:(h.mesh||[]).map(p=>[x0+p[0]*k,y0+p[1]*k,p[2]])}); r.push(Caras2.forma(src,hm)); Diag.ap('vista','cara de lejos encontrada ampliando'); }
+  }catch(e){} return r; };
+
+/* ---------------- VISTA: obstáculos y cosas cuando anda ---------------- */
+const BAJOS=/^(backpack|handbag|suitcase|bottle|cup|book|teddy bear|sports ball|cat|dog|shoe|potted plant|chair|bowl|remote|cell phone|laptop|keyboard|toy|vase|person)$/;
+const NOMBRE_OBJ={backpack:'una mochila',handbag:'un bolso',suitcase:'una maleta',bottle:'una botella',cup:'una taza',book:'un libro','teddy bear':'un peluche','sports ball':'una pelota',cat:'el gato',dog:'el perro','potted plant':'una maceta',chair:'una silla',bowl:'un cuenco',remote:'un mando','cell phone':'un móvil',laptop:'un portátil',keyboard:'un teclado',vase:'un jarrón',person:'una persona'};
+const _vt189=Vista.tick.bind(Vista); Vista.tick=function(){ const r=_vt189();
+  try{ const anda=Cuerpo.on&&(Cuerpo.l>0&&Cuerpo.r>0||Cuerpo.modo==='tarea'||Cuerpo.modo==='seguir'||Cuerpo.modo==='ir'); const a=Date.now();
+    if(anda&&this.obj&&this.estado==='listo'&&Cam.on&&a-(this._objAt||0)>1200){ this._objAt=a; const v=$('video'); let t=performance.now(); if(t<=this.ts) t=this.ts+1; this.ts=t;
+      const res=this.obj.detectForVideo(v,t); try{ this.objetos(res); }catch(e){}
+      /* algo bajo justo delante que el sensor de distancia puede no ver */
+      const W=v.videoWidth, H=v.videoHeight; let delante=null;
+      for(const d of res.detections||[]){ const c=d.categories&&d.categories[0]; if(!c||c.score<.5||!BAJOS.test(c.categoryName)) continue; const b=d.boundingBox, cx=(b.originX+b.width/2)/W, abajo=(b.originY+b.height)/H;
+        if(Math.abs(cx-.5)<.28&&abajo>.82&&b.width/W>.15){ delante={que:NOMBRE_OBJ[c.categoryName]||c.categoryName,cls:c.categoryName,at:a}; break; } }
+      Vista.delante=delante;
+      if(delante&&!Navegar.ocupado&&Cuerpo.l>0&&Cuerpo.r>0&&Cuerpo.dist>=45&&a-(Navegar.ult||0)>3000&&!(delante.cls==='person'&&(Cuerpo.modo==='ir'||Cuerpo.modo==='seguir'))){ Diag.ap('vista','delante veo '+delante.que+' (el sensor no lo ve)'); Navegar.resolver(false); } } }catch(e){}
+  return r; };
+/* con lo que ya ha visto, decide sin preguntar al cerebro cuando está claro */
+const _mirar189=Navegar.mirar.bind(Navegar); Navegar.mirar=async function(){ const D=Vista.delante; if(!Cuerpo.sim&&D&&Date.now()-D.at<1500){
+    if(D.cls==='cat'||D.cls==='dog') return {hay_obstaculo:true,que:D.que,peligro:'mascota',por_encima:false,hueco_izquierda:false,hueco_derecha:false,explica:'Tengo delante '+D.que+'.'};
+    if(D.cls==='person') return {hay_obstaculo:true,que:D.que,peligro:'',por_encima:false,hueco_izquierda:false,hueco_derecha:false,explica:'¡Perdona, que casi te piso!'}; }
+  return _mirar189(); };
 
 /* =====================================================================
    15. DESPERTAR
