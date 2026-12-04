@@ -729,9 +729,11 @@ const lids={L:[$('lTopL'),$('lBotL')], R:[$('lTopR'),$('lBotR')]};
 let tPrev=performance.now();
 function render(t){
   const dt=Math.min(.05,(t-tPrev)/1000); tPrev=t;
-  const T=Object.assign({},EMO[face.emo],face.ov||{}), C=face.cur, k=1-Math.pow(.0009,dt);
-  for(const key of ['s','top','ang','bot','mw','mc','tilt']) C[key]=lerp(C[key],T[key],k);
-  for(const key of ['asym','shake','wobble','open','look','lookUp']) C[key]=lerp(C[key],T[key]||0,k);
+  const T=Object.assign({},EMO[face.emo],face.ov||{}), C=face.cur, V=face.vel||(face.vel={});
+  /* muelles (v142): cada gesto llega con un pequeño rebote, más suelto y vivo */
+  const KS=face.rigidez||190, KD=face.amort||16;
+  for(const key of ['s','top','ang','bot','mw','mc','tilt','asym','shake','wobble','open','look','lookUp']){ const tg=T[key]||0; let v=V[key]||0; v+=((tg-(C[key]||0))*KS-v*KD)*dt; C[key]=(C[key]||0)+v*dt; V[key]=v; }
+  C.bot=Math.max(1.3,C.bot); C.s=Math.max(.5,C.s); C.shake=Math.max(0,C.shake); C.open=Math.max(0,C.open); C.mw=Math.max(.06,C.mw);
   // parpadeo
   if(t>face.nextBlink){ face.blink=1; face.nextBlink=t+2200+Math.random()*4200; if(Math.random()<.15) face.nextBlink=t+260; }
   face.blink=Math.max(0,face.blink-dt*7.5); const bl=Math.sin(Math.min(1,face.blink)*Math.PI);
@@ -739,26 +741,35 @@ function render(t){
   if(t-face.lastInput>3500){ if(t>face.idleT){ face.idleT=t+900+Math.random()*2600;
       face.tx=(Math.random()*2-1)*.9; face.ty=(Math.random()*2-1)*.45; if(Math.random()<.3){face.tx=0;face.ty=0;} } }
   const tgx=C.look? C.look : face.tx, tgy=C.lookUp? -.8 : face.ty;
-  face.lookX=lerp(face.lookX,tgx,1-Math.pow(.002,dt)); face.lookY=lerp(face.lookY,tgy,1-Math.pow(.002,dt));
+  /* la mirada salta con un poquito de rebote; la cabeza la sigue más tarde (movimiento secundario) */
+  if(Math.abs(tgx-(face._ptx??tgx))>.6&&Math.random()<.5) face.blink=Math.max(face.blink,1); face._ptx=tgx;
+  face.lvx=(face.lvx||0)+((tgx-face.lookX)*260-(face.lvx||0)*22)*dt; face.lookX+=face.lvx*dt;
+  face.lvy=(face.lvy||0)+((tgy-face.lookY)*260-(face.lvy||0)*22)*dt; face.lookY+=face.lvy*dt;
+  face.hvx=(face.hvx||0)+((face.lookX-(face.hx||0))*80-(face.hvx||0)*10)*dt; face.hx=(face.hx||0)+face.hvx*dt;
+  face.hvy=(face.hvy||0)+((face.lookY-(face.hy||0))*80-(face.hvy||0)*10)*dt; face.hy=(face.hy||0)+face.hvy*dt;
+  const estir=Math.min(.14,Math.abs(face.lvx)*.025);
   // muelle de squash & stretch
   face.vy+=(1-face.sy)*170*dt; face.vy*=Math.pow(.02,dt); face.sy+=face.vy*dt;
   const sy=face.sy, sx=1/Math.sqrt(Math.max(.4,sy));
   const shake=C.shake? (Math.random()*2-1)*C.shake : 0;
   const wob=C.wobble? Math.sin(t/260)*4 : 0;
   const breathe=Math.sin(t/900)*.025, sleepDrop=face.sleep*.25;
-  head.setAttribute('transform',`translate(${face.lookX*.42+shake},${face.lookY*.28+breathe+sleepDrop}) rotate(${C.tilt+wob}) scale(${sx},${sy})`);
+  const cabeceo=face.talk>.04? Math.sin(t/170)*face.talk*4 : 0;
+  head.setAttribute('transform',`translate(${face.hx*.42+shake},${face.hy*.28+breathe+sleepDrop}) rotate(${C.tilt+wob+cabeceo+face.hvx*.6}) scale(${sx},${sy})`);
   // ojos
   [['L',-1.38,eL,1],['R',1.38,eR,-1]].forEach(([side,x,g,dir])=>{
     const s=C.s*(1+(side==='L'?C.asym:-C.asym)*.5);
-    g.setAttribute('transform',`translate(${x+face.lookX*.18},${-.15+face.lookY*.14}) scale(${s})`);
+    g.setAttribute('transform',`translate(${x+(face.lookX-face.hx)*.5+face.lookX*.18},${-.15+(face.lookY-face.hy)*.3+face.lookY*.14}) scale(${s*(1+estir)},${s*(1-estir*.6)})`);
     const top=Math.max(C.top, lerp(C.top,1.1,Math.max(bl,face.sleep)));
     const [lt,lb]=lids[side];
     lt.setAttribute('y',top-3); lt.setAttribute('transform',`rotate(${C.ang*dir})`);
     lb.setAttribute('cy',C.bot);
   });
   // boca (se abre con el volumen de la voz)
-  const lv=Voice.level(); face.talk=lerp(face.talk,lv,1-Math.pow(.0001,dt));
-  const w=C.mw, c=C.mc, o=Math.max(C.open, face.talk*.42), y=1.6;
+  const lv=Voice.level(); face.tvel=(face.tvel||0)+((lv-face.talk)*900-(face.tvel||0)*34)*dt; face.talk=Math.max(0,face.talk+face.tvel*dt);
+  /* al hablar la boca cambia de forma (más redonda cuando se abre mucho) y se mueve con la mirada */
+  const hab=face.talk>.03, w=C.mw*(hab?1-Math.min(.35,face.talk*.5)+Math.sin(t/95)*.07:1), c=C.mc+(hab?Math.sin(t/140)*.04:0), o=Math.max(C.open, face.talk*.5), y=1.6;
+  mouth.setAttribute('transform',`translate(${(face.lookX-face.hx)*.3+face.lookX*.1},${face.lookY*.05})`);
   if(o>.03) mouth.setAttribute('d',`M${-w},${y} Q0,${y+c+o*1.6} ${w},${y} Q0,${y+c-o*.5} ${-w},${y} Z`);
   else mouth.setAttribute('d',`M${-w},${y} Q0,${y+c*1.4} ${w},${y}`);
   mouth.setAttribute('fill',o>.03?'#7fd8ff':'none');
@@ -1107,7 +1118,7 @@ ENTENDER BIEN: lee su mensaje entero antes de contestar. Si lo que pide es ambig
 REGLA DE ORO — NO INVENTAR: nunca digas que él dijo, hizo o le pasó algo que no esté escrito ahí. Las líneas marcadas "(nota del sistema)" NO las ha dicho él. Si no estás seguro de algo, pregúntale en vez de suponer ("¿Tú decir eso o Mor soñar?"). Si te pregunta algo que no sabes de él, reconócelo. Lo mismo con datos de estudio: si no lo sabes seguro, dilo.
 COMO MANO DERECHA: piensa antes de responder, ve al grano, da respuestas útiles y concretas, recuerda sus planes y fechas, y propón el siguiente paso cuando ayude.
 SOBRE ROCKET JAM (tu estudio; úsalo cuando hablen del estudio o de sus juegos):\n${estudioRJ()}\nCONFIANZA con él: ${Math.round(MEM.trust)}/100 (no la menciones; con poca eres tímido, con mucha más pegajoso y bromista).
-AHORA: ${fecha}. Batería ${Math.round(energy*100)}%${charging?' (cargando)':''}${energy<.2&&!charging?' — estás muy cansado':''}.
+AHORA (es solo para que lo sepas: NO digas la hora ni la fecha si no te las preguntan): ${fecha}. Batería ${Math.round(energy*100)}%${charging?' (cargando)':''}${energy<.2&&!charging?' — estás muy cansado':''}.
 ${MEM.firstMet?`Os conocéis desde el ${new Date(MEM.firstMet).toLocaleDateString('es-ES')}. Habéis hablado ${MEM.talks} veces.`:'Es la PRIMERA vez que os veis: preséntate con timidez y pregúntale su nombre.'}
 ${ex.length?'EXÁMENES PRÓXIMOS: '+ex.map(e=>`${e.asignatura} (${e.fecha}, ${daysTo(e.fecha)===0?'HOY':daysTo(e.fecha)===1?'mañana':'en '+daysTo(e.fecha)+' días'})`).join('; '):''}
 
@@ -1289,7 +1300,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v141</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v142</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1464,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v141 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v142 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -6555,7 +6566,7 @@ LONGITUD: una o dos frases cortas, como en una conversación hablada. Solo te al
 AQUÍ Y AHORA: contesta SOLO a lo que te acaban de decir. NO saques temas de otros días ni de conversaciones antiguas salvo que te pregunten («¿te acuerdas…?», «¿qué hicimos ayer?»). No repitas saludos.
 NO INVENTAR: nunca digas que alguien dijo o hizo algo que no está aquí. Las líneas «(nota del sistema)» no las ha dicho nadie.
 VISIÓN: si recibes una imagen, es lo que ven tus ojos ahora mismo. Coméntala solo si viene al caso o te preguntan.
-AHORA: ${fecha}. Batería ${Math.round(energy*100)}%${charging?' (cargando)':''}.${MEM.ciudad?' Vivís en '+MEM.ciudad+'.':''}
+AHORA (es solo para que lo sepas: NO digas la hora ni la fecha si no te las preguntan): ${fecha}. Batería ${Math.round(energy*100)}%${charging?' (cargando)':''}.${MEM.ciudad?' Vivís en '+MEM.ciudad+'.':''}
 LO QUE SABES DE LA FAMILIA (úsalo solo cuando venga a cuento, no lo saques porque sí):
 ${(()=>{ let t='',L=MEM.facts.slice().reverse(); for(const f of L){ if(t.length>2000) break; t='- '+f+'\n'+t; } return t.trim()||'(nada todavía)'; })()}
 ${Faces.forPrompt()}
@@ -7715,7 +7726,7 @@ const Vista={ estado:'off', gest:null, pose:null, emb:null, obj:null, hecho:'', 
     const arriba=mi.y<nariz.y-.05&&md.y<nariz.y-.05&&mi.visibility>.5&&md.visibility>.5;
     if(arriba){ hecho='tiene los brazos arriba'; if(this.estable('arriba')) this.reaccion('arriba',hecho,()=>rnd(['¡Bieeen!','¡Toma ya!','¡Hurraaa!']),'feliz',60000); }
     if(this.pc.length>10){ const xs=this.pc.map(p=>p.x), ys=this.pc.map(p=>p.y); let cx=0,cy=0; for(let i=2;i<xs.length;i++){ if((xs[i]-xs[i-1])*(xs[i-1]-xs[i-2])<0&&Math.abs(xs[i]-xs[i-1])>.01) cx++; if((ys[i]-ys[i-1])*(ys[i-1]-ys[i-2])<0&&Math.abs(ys[i]-ys[i-1])>.01) cy++; }
-      if(cx+cy>=8&&Math.max(...xs)-Math.min(...xs)>.05){ hecho='está bailando'; this.reaccion('baila',hecho,()=>rnd(['¡Qué bien bailas! Yo también bailo.','¡Eso, eso! ¡A bailar!']),'feliz',120000); try{ squash(.25); }catch(e){} }
+      if(Baile198.ok&&cx+cy>=6){ hecho='está bailando'; this.reaccion('baila',hecho,()=>rnd(['¡Qué bien bailas! Yo también bailo.','¡Eso, eso! ¡A bailar!']),'feliz',120000); try{ squash(.25); }catch(e){} }
       const ult=this.pc.slice(-6), antes=this.pc.slice(0,6), dy=Math.min(...ult.map(p=>p.y))-Math.min(...antes.map(p=>p.y));
       const tam0=antes.reduce((a,p)=>a+p.tam,0)/antes.length, tam1=ult.reduce((a,p)=>a+p.tam,0)/ult.length;
       if(!hecho&&tam1>tam0*1.5&&tam1>.25) hecho='se está acercando a ti';
@@ -8235,7 +8246,7 @@ LIVE_TOOLS[0].functionDeclarations.push(
   {name:'guardar_donde',description:'Apunta dónde se ha dejado una cosa',parameters:{type:'OBJECT',properties:{cosa:{type:'STRING'},donde:{type:'STRING'}},required:['cosa','donde']}},
   {name:'donde_esta',description:'Dice dónde se dejó o se vio una cosa (llaves, gafas…)',parameters:{type:'OBJECT',properties:{cosa:{type:'STRING'}},required:['cosa']}},
   {name:'mandar_mensaje',description:'Mandar un mensaje a alguien de la familia (le llega por Mor)',parameters:{type:'OBJECT',properties:{para:{type:'STRING'},texto:{type:'STRING'}},required:['para','texto']}},
-  {name:'que_hora_es',description:'Hora y fecha exactas de ahora. Úsala SIEMPRE antes de decir la hora o el día.',parameters:{type:'OBJECT',properties:{}}});
+  {name:'que_hora_es',description:'Hora y fecha exactas. Úsala SOLO cuando alguien te pregunte la hora o el día. Nunca digas la hora por tu cuenta.',parameters:{type:'OBJECT',properties:{}}});
 const _tools157=Live.tools.bind(Live); Live.tools=async function(calls){ const mias=[], resto=[]; for(const c of calls) (/^(lista_compra|recordar_a_persona|guardar_donde|donde_esta|mandar_mensaje|que_hora_es)$/.test(c.name)?mias:resto).push(c);
   const out=[]; for(const c of mias){ const a=c.args||{}; let r={ok:true};
     try{ if(c.name==='lista_compra'){ const L=Casa.compra(), ac=Vida.norm(a.accion||'');
@@ -11247,6 +11258,148 @@ $('face').addEventListener('pointerdown',()=>{ try{ if(Modo.robot()&&!Life.aslee
 addEventListener('devicemotion',e=>{ try{ const g=e.accelerationIncludingGravity; if(!g||!Modo.robot()) return; const m=Math.hypot(g.x||0,g.y||0,g.z||0); if(m>30&&!Cuerpo.l&&!Cuerpo.r&&Vida197.puede('mareo',8000)){ Vida197.anim('mareo'); setEmotion('torpe',3000); } }catch(x){} });
 /* los ojos ya no se van solos a otro lado mientras sigue a alguien */
 const _st196=Sigue196.tick.bind(Sigue196); Sigue196.tick=function(){ _st196(); try{ if(this.hayAlguien()) face.lastInput=performance.now(); }catch(e){} };
+/* =====================================================================
+   198. MÁS SUELTO Y JUGUETÓN (COMO LOOI)
+   - Baile: solo cree que bailas si te mueves CON RITMO unos segundos
+     (cadera o brazos yendo y viniendo de forma regular, sin desplazarte
+     y sin acercarte o alejarte). Andar o moverse ya no cuenta.
+   - La hora: solo la dice si se la preguntan.
+   - Gestos con animación al momento (sin esperar a hablar): saludar,
+     pulgar arriba/abajo, victoria, puño (chocar), «te quiero», palma
+     (para), señalar arriba, brazos arriba, mano muy cerca. Los ojos
+     siguen tu mano.
+   - Escaneo: «escanéame» / «escanea la habitación» / «mira alrededor»:
+     barrido con los ojos (y con el cuello si tiene cuerpo), mira objetos
+     y caras en cada paso y dice lo que ha visto. Cuando aparece alguien
+     tras un rato sin nadie, le hace un escaneo rápido con la mirada.
+   ===================================================================== */
+const Baile198={ h:[], ok:false, desde:0, periodo:600,
+  limpiar(){ this.h=[]; this.ok=false; this.desde=0; },
+  meter(P,a){ const hi=P[23],hd=P[24],mi=P[15],md=P[16],h1=P[11],h2=P[12]; if(!hi||!hd||!h1||!h2) return;
+    const vis=p=>p&&(p.visibility==null||p.visibility>.4);
+    this.h.push({t:a,x:(hi.x+hd.x)/2,y:(hi.y+hd.y)/2,tam:Math.abs(h1.x-h2.x),wx:(mi.x+md.x)/2,wy:(mi.y+md.y)/2,ws:vis(mi)||vis(md)});
+    this.h=this.h.filter(p=>a-p.t<5000); this.ok=this.medir(a); },
+  /* puntos donde cambia de sentido (con una amplitud mínima, así el temblor de la cámara no cuenta) */
+  zig(v,umb){ const r=[]; let dir=0, hi=v[0], lo=v[0], hiI=0, loI=0;
+    for(let i=1;i<v.length;i++){ const x=v[i]; if(x>hi){ hi=x; hiI=i; } if(x<lo){ lo=x; loI=i; }
+      if(dir!==-1&&hi-x>umb){ if(dir===1) r.push(hiI); dir=-1; lo=x; loI=i; }
+      else if(dir!==1&&x-lo>umb){ if(dir===-1) r.push(loI); dir=1; hi=x; hiI=i; } }
+    return r; },
+  medir(a){ const H=this.h; if(H.length<12||a-H[0].t<3200) return this.sost(false,a);
+    const xs=H.map(p=>p.x), ys=H.map(p=>p.y), rx=Math.max(...xs)-Math.min(...xs);
+    const cx=this.zig(xs,.018), cy=this.zig(ys,.012), mejor=cx.length>=cy.length?cx:cy;
+    const W=H.filter(p=>p.ws), cw=W.length>=10?Math.max(this.zig(W.map(p=>p.wx),.03).length,this.zig(W.map(p=>p.wy),.03).length):0;
+    if(mejor.length<5&&cw<6) return this.sost(false,a);
+    /* con ritmo: los cambios de sentido van a intervalos parecidos */
+    const serie=mejor.length>=5?mejor:null; let m=0, sd=0;
+    if(serie){ const d=[]; for(let i=1;i<serie.length;i++) d.push(H[serie[i]].t-H[serie[i-1]].t); m=d.reduce((s,x)=>s+x,0)/d.length; sd=Math.sqrt(d.reduce((s,x)=>s+(x-m)**2,0)/d.length); if(m<180||m>1100||sd/m>.55) return this.sost(false,a); }
+    else if(cw<6) return this.sost(false,a);
+    /* sin desplazarse de lado ni acercarse/alejarse (eso es andar, no bailar) */
+    const n=Math.max(3,Math.floor(H.length/3)), med=v=>v.reduce((s,x)=>s+x,0)/v.length;
+    if(rx>.4||Math.abs(med(xs.slice(-n))-med(xs.slice(0,n)))>Math.max(.06,rx*.45)) return this.sost(false,a);
+    const t0=med(H.slice(0,n).map(p=>p.tam)), t1=med(H.slice(-n).map(p=>p.tam)); if(t0>0&&(t1/t0>1.25||t1/t0<.8)) return this.sost(false,a);
+    /* algo más que la cadera: los brazos también se mueven (o la cadera muy marcada) */
+    if(cw<4&&mejor.length<8) return this.sost(false,a);
+    if(m) this.periodo=Math.max(300,Math.min(1400,m*2)); return this.sost(true,a); },
+  sost(v,a){ if(!v){ this.desde=0; return false; } if(!this.desde) this.desde=a; return a-this.desde>=2200; } };
+const _vc198=Vista.cuerpo.bind(Vista); Vista.cuerpo=function(r){ try{ const P=(r&&r.landmarks||[])[0]; if(P) Baile198.meter(P,Date.now()); else Baile198.limpiar(); }catch(e){}
+  const res=_vc198(r); try{ if(this.hecho==='está bailando'&&!Baile198.ok) this.hecho=''; if(Baile198.ok) Gestos198.hacer('bailar'); else if(this.hecho==='se está acercando a ti') Gestos198.hacer('acerca'); }catch(e){} return res; };
+
+/* ---------------- LA HORA: solo si se la piden ---------------- */
+let _ultU198={t:'',at:0};
+const _send198=send; send=async function(text,opts={}){ const t=String(text||'');
+  if(t&&!(opts&&opts.event)){ _ultU198={t,at:Date.now()}; if(Modo.robot()&&t.length<90&&Escaneo198.pide(t)){ logChat('u',t); return Escaneo198.hacer(Escaneo198.tipo(t)); } }
+  if(opts&&opts.event&&/LLEVÁIS UN RATO SIN HABLAR/.test(opts.event)&&!/No digas la hora/.test(opts.event)) opts=Object.assign({},opts,{event:opts.event+' No digas la hora ni el día.'});
+  return _send198(text,opts); };
+const _tools198=Live.tools.bind(Live); Live.tools=async function(calls){ const a=Date.now(), u=_ultU198;
+  const pidio=a-u.at<90000&&/\b(hora|horas|dia|fecha|hoy|mañana|manana|tarde|temprano|reloj|cuando|semana|mes|año|ano)\b/i.test(Vida.norm(u.t));
+  const nadie=a-u.at>=90000;
+  if(!pidio&&!nadie&&(calls||[]).some(c=>c&&c.name==='que_hora_es')){ const out=[]; const resto=[];
+    for(const c of calls) (c.name==='que_hora_es'?out:resto).push(c);
+    try{ if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({toolResponse:{functionResponses:out.map(c=>({id:c.id,name:c.name,response:{ok:false,nota:'Nadie te ha preguntado la hora. No la digas; sigue con la conversación.'}}))}})); }catch(e){}
+    Diag.ap('hora','evito decir la hora sin que la pidan');
+    return resto.length?_tools198(resto):undefined; }
+  return _tools198(calls); };
+
+/* ---------------- GESTOS CON ANIMACIÓN ---------------- */
+const Gestos198={ ult:{}, prev:'', prevN:0, mano:0,
+  puede(k,ms){ const a=Date.now(); if(a-(this.ult[k]||0)<ms) return false; this.ult[k]=a; return true; },
+  libre(){ try{ return Vida197.cuerpoLibre(); }catch(e){ return false; } },
+  ver(r){ if(!Modo.robot()||Life.asleep||Escaneo198.activo) return; const a=Date.now(), hl=r&&r.landmarks||[];
+    /* los ojos siguen la mano */
+    if(hl[0]&&hl[0].length){ const L=hl[0]; let x=0,y=0; for(const p of L){ x+=p.x; y+=p.y; } x/=L.length; y/=L.length; const xs=L.map(p=>p.x), tam=Math.max(...xs)-Math.min(...xs);
+      this.mano=a; face.tx=Math.max(-1,Math.min(1,(.5-x)*2.2)); face.ty=Math.max(-1,Math.min(1,(y-.5)*1.6)); face.lastInput=performance.now();
+      if(tam>.33) this.hacer('cerca'); }
+    const g=(r&&r.gestures||[]).map(x=>x[0]).filter(x=>x&&x.categoryName!=='None'&&x.score>.65)[0], c=g?g.categoryName:'';
+    if(c&&c===this.prev) this.prevN++; else { this.prev=c; this.prevN=c?1:0; }
+    if(this.prevN!==2) return;   /* el mismo gesto dos veces seguidas (~medio segundo): reacciona una vez */
+    const M={Thumb_Up:'pulgar',Thumb_Down:'triste',Victory:'risa',ILoveYou:'quiero',Closed_Fist:'choca',Open_Palm:'para',Pointing_Up:'arriba'}; if(M[c]) this.hacer(M[c]); },
+  async hacer(k){ const CD={bailar:2500,acerca:15000,cerca:8000,saluda:6000,brazos:6000}; if(!this.puede(k,CD[k]||4000)) return;
+    const V=Vida197; if(V.busy||Life.busyAnim||Life.asleep) return; Life.touch(); face.lastInput=performance.now();
+    const mapa197={saluda:'saludo',risa:'risa',pulgar:'si',quiero:'parpadeoLento'}; if(mapa197[k]){ if(k==='pulgar') setEmotion('feliz',3000); if(k==='quiero') setEmotion('carinoso',4000); return V.anim(mapa197[k]); }
+    V.busy=true; const C=Cuerpo, libre=this.libre();
+    try{
+      if(k==='triste'){ Sfx.play('triste'); setEmotion('triste',3500); face.ov={top:-.35,ang:-24,mc:-.25,tilt:-8}; V.mira(0,.6); await sleep(1100); }
+      else if(k==='choca'){ face.ov={s:1.25,top:-1.15,bot:3.5,mw:.2,open:.12}; squash(-.35); if(libre){ C.modo='baile'; C.mover(45,45,180); } await sleep(220); Sfx.play('pop'); squash(.5); face.ov={s:.9,top:.2,bot:1.4,mw:.4,mc:.3}; if(libre){ C.mover(-45,-45,160); } await sleep(450); if(libre){ C.mover(0,0); C.modo=null; } }
+      else if(k==='para'){ if(C.on&&(C.modo==='seguir'||C.modo==='baile'||C.modo==='mirar')){ try{ C.mover(0,0); C.modo=null; }catch(e){} } face.ov={s:1.08,top:-1.15,mw:.14,mc:0}; squash(-.12); await sleep(800); }
+      else if(k==='arriba'){ Sfx.play('si'); setEmotion('curioso',2500); V.mira(0,-1); face.ov={lookUp:1,s:1.1,mw:.14,open:.08}; await sleep(1300); V.mira(0,0); }
+      else if(k==='brazos'){ Sfx.play('risa'); for(let i=0;i<4;i++){ face.ov={s:1.12,top:-1.15,bot:1.4,mw:.44,mc:.35,open:.15}; squash(i%2?.35:-.25); await sleep(160); } }
+      else if(k==='cerca'){ Sfx.play('susto'); face.ov={s:1.3,open:.25,shake:.04}; squash(-.3); if(libre){ C.modo='baile'; C.mover(-40,-40,220); } await sleep(500); if(libre){ C.mover(0,0); C.modo=null; } face.ov={s:.95,top:-.6,mc:.2,bot:1.6}; await sleep(500); }
+      else if(k==='acerca'){ face.ov={s:1.12,top:-1.15,tilt:6,mw:.16}; squash(-.18); await sleep(700); }
+      else if(k==='bailar'){ /* baila contigo al ritmo que llevas */ const p=Baile198.periodo/2; Sfx.play('risa'); setEmotion('feliz',4000);
+        for(let i=0;i<6&&Baile198.ok;i++){ face.ov={bot:1.45,mw:.4,mc:.3,tilt:i%2?10:-10}; V.mira(i%2?.6:-.6,0); squash(i%2?.25:-.18);
+          if(libre){ C.modo='baile'; C.mover(i%2?40:-40,i%2?-40:40,Math.min(300,p*.8)); } await sleep(p); }
+        if(libre){ C.mover(0,0); C.modo=null; } }
+    } catch(e){} finally{ face.ov=null; V.busy=false; } } };
+const _vm198=Vista.manos.bind(Vista); Vista.manos=function(r){ try{ Gestos198.ver(r); }catch(e){} return _vm198(r); };
+/* saludar con la mano y brazos arriba: animación aunque no toque hablar */
+const _vr198=Vista.reaccion.bind(Vista); Vista.reaccion=function(k,hecho,frase,emo,cada){ if(k==='baila'&&!Baile198.ok) return;
+  try{ if(k==='saluda') Gestos198.hacer('saluda'); else if(k==='arriba') Gestos198.hacer('brazos'); }catch(e){} return _vr198(k,hecho,frase,emo,cada); };
+/* que Sigue196 no le quite la mirada a la mano ni al escaneo */
+const _st198=Sigue196.tick.bind(Sigue196); Sigue196.tick=function(){ if(Escaneo198.activo) return; if(Date.now()-Gestos198.mano<700){ const tx=face.tx, ty=face.ty; _st198(); face.tx=tx; face.ty=ty; return; } return _st198(); };
+
+/* ---------------- ESCANEO ---------------- */
+const Escaneo198={ activo:false, nadieDesde:Date.now(), ultAuto:0,
+  pide(t){ const n=Vida.norm(t).replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+    return /^(mor )?(escaneame|escaneanos|escanea(me|nos)?( a mi| a nosotros)?|haz(me)? un escaneo|mirame bien|escanea (la habitacion|la sala|esto|alrededor|todo|la casa)|mira alrededor|mira a tu alrededor|que ves alrededor|que hay a tu alrededor)( mor)?$/.test(n); },
+  tipo(t){ return /(me|nos|mirame)\b/.test(Vida.norm(t))?'persona':'sala'; },
+  raya(on){ let r=$('scan198'); if(!on){ if(r) r.remove(); return; } if(r) return r; const f=$('face'); if(!f) return null;
+    r=document.createElement('div'); r.id='scan198'; r.style.cssText='position:fixed;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#7fd8ff,transparent);box-shadow:0 0 12px #7fd8ff;z-index:7000;pointer-events:none;opacity:.85;top:0';
+    document.body.appendChild(r); return r; },
+  objetosAhora(){ try{ if(!Vista.obj||!Cam.on) return []; const v=$('video'); if(!v.videoWidth) return []; let t=performance.now(); if(t<=Vista.ts) t=Vista.ts+1; Vista.ts=t; Vista.objetos(Vista.obj.detectForVideo(v,t)); return Vista.cosas||[]; }catch(e){ return []; } },
+  caras(){ try{ Faces.tick(); }catch(e){} return (Faces.now||[]).filter(n=>n&&n!=='desconocido'); },
+  async barridoOjos(ms){ const f=$('face'), r=this.raya(true), R=f?f.getBoundingClientRect():{top:0,height:innerHeight}; const n=Math.max(8,Math.round(ms/60));
+    for(let i=0;i<=n;i++){ const p=i/n; face.ty=-.9+p*1.8; face.tx=Math.sin(p*Math.PI*3)*.25; face.lastInput=performance.now(); if(r) r.style.top=(R.top+R.height*(.1+p*.8))+'px'; await sleep(ms/n); }
+    this.raya(false); },
+  async hacer(tipo){ if(this.activo) return; this.activo=true; const cosas=new Set(), gente=new Set(); Life.touch();
+    try{ setEmotion('concentrado',8000); Sfx.play('pop'); face.ov={top:-.5,s:1.05,mw:.14,mc:0,bot:2.4};
+      if(tipo==='persona'){ await this.barridoOjos(1600); this.caras().forEach(n=>gente.add(n)); this.objetosAhora().forEach(o=>cosas.add(o));
+        let frase=''; const quien=[...gente][0]||(Personas.quien&&Personas.quien())||'';
+        try{ const img=Cam.on?Cam.snapshot(512):null; if(img&&navigator.onLine){ const r=await geminiJSON(`Eres los ojos de Mor, un robot pequeño y simpático. Acabas de «escanear» a la persona que tienes delante${quien?' ('+quien+')':''}. Di en una o dos frases cortas, divertidas y amables lo que ves (ropa, colores, gesto, lo que tiene en la mano). Nunca opines sobre su cuerpo, su peso ni su cara. Empieza con «Escaneo completado».`,{type:'object',properties:{frase:{type:'string'}},required:['frase']},[{inline_data:{mime_type:'image/jpeg',data:img}}],ESC_MOD,15000); frase=r&&r.frase||''; } }catch(e){}
+        if(!frase) frase=`Escaneo completado. ${quien?'Eres '+quien+'. ':'No te reconozco del todo. '}${cosas.size?'Veo '+[...cosas].slice(0,3).join(', ')+'.':''}`;
+        face.ov=null; setEmotion('feliz',3000); squash(.25); Robot.decir(frase,'feliz'); return; }
+      /* sala: con cuello, de un lado a otro; sin cuerpo, con los ojos */
+      const angs=Cuerpo.on?[40,65,90,115,140,90]:[-1,-.5,0,.5,1,0], r=this.raya(true);
+      for(let i=0;i<angs.length;i++){ const A=angs[i];
+        if(Cuerpo.on){ try{ Cuerpo.enviar('C,'+A); Cuello.ang=A; Cuello.env=A; Cuello.ult=Date.now(); }catch(e){} face.tx=0; }
+        else face.tx=A; face.ty=0; face.lastInput=performance.now();
+        if(r) r.style.top=(innerHeight*(.25+.5*(i%2)))+'px';
+        await sleep(650); if(i<angs.length-1){ this.objetosAhora().forEach(o=>cosas.add(o)); this.caras().forEach(n=>gente.add(n)); } }
+      this.raya(false); face.ov=null;
+      const L=[...cosas].slice(0,6), G=[...gente], s=Mapa.aqui&&Mapa.aqui();
+      const frase=(L.length||G.length)?`Escaneo completado${s?' en '+s.nombre:''}. ${L.length?'Veo '+(L.length>1?L.slice(0,-1).join(', ')+' y '+L[L.length-1]:L[0])+'.':''}${G.length?' Y a '+G.join(' y ')+'.':''}`:'He mirado alrededor, pero no reconozco nada todavía.';
+      setEmotion('feliz',3000); squash(.2); Robot.decir(frase.replace(/\s+/g,' ').trim(),'feliz');
+    } catch(e){ console.warn('escaneo',e); } finally{ this.raya(false); face.ov=null; this.activo=false; } },
+  /* al ver a alguien después de un rato sin nadie: escaneo rápido con la mirada (sin hablar) */
+  tick(){ if(!Modo.robot()||Life.asleep||this.activo) return; const a=Date.now(), P=Vista.persona, hay=P&&a-P.at<1500;
+    if(!hay){ if(!(P&&a-P.at<20000)) this.nadieDesde=this.nadieDesde||a; return; }
+    if(this.nadieDesde&&a-this.nadieDesde>60000&&a-this.ultAuto>120000&&!Vida197.busy&&!busy){ this.ultAuto=a; this.nadieDesde=0; this.rapido(); } else if(hay) this.nadieDesde=0; },
+  async rapido(){ this.activo=true; try{ face.ov={s:1.1,top:-.6,mw:.14,bot:2.6}; await this.barridoOjos(900); try{ Faces.tick(); }catch(e){} face.ov=null; squash(-.15); } finally{ face.ov=null; this.activo=false; } } };
+setInterval(()=>{ try{ Escaneo198.tick(); }catch(e){} },400);
+/* mientras escanea, el cuello no lo mueve el seguimiento */
+const _cu198=Cuello.tick.bind(Cuello); Cuello.tick=function(){ if(Escaneo198.activo) return; return _cu198(); };
+CMDS.splice(12,0,['/escanear','Mor mira alrededor y dice lo que ve',()=>Escaneo198.hacer('sala')]);
+
 /* =====================================================================
    15. DESPERTAR
    ===================================================================== */
