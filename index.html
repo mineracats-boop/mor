@@ -1300,7 +1300,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v142</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v143</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1464,7 +1464,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v142 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v143 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -11399,6 +11399,36 @@ setInterval(()=>{ try{ Escaneo198.tick(); }catch(e){} },400);
 /* mientras escanea, el cuello no lo mueve el seguimiento */
 const _cu198=Cuello.tick.bind(Cuello); Cuello.tick=function(){ if(Escaneo198.activo) return; return _cu198(); };
 CMDS.splice(12,0,['/escanear','Mor mira alrededor y dice lo que ve',()=>Escaneo198.hacer('sala')]);
+
+/* =====================================================================
+   199. CABEZA COMO LOOI (2.º servo: subir y bajar)
+   - Asiente con la cabeza, la agacha cuando está triste o tímido, mira
+     arriba al señalar, la ladea al pensar y la sube y baja al escanear.
+   - Si el 2.º servo no está montado, la placa ignora la orden y no pasa
+     nada: el cuello de lado a lado sigue funcionando igual.
+   ===================================================================== */
+const Cabeza199={ hasta:0,
+  ir(g){ try{ if(!Cuerpo.on) return; g=Math.max(60,Math.min(150,Math.round(g))); Cabeza.ang=g; Cabeza.env=g; Cabeza.ult=Date.now(); Cuerpo.enviar('A,'+g); }catch(e){} },
+  async mover(lista){ /* [[grados,ms],…] */ if(!Cuerpo.on) return; const tot=lista.reduce((s,x)=>s+x[1],0); this.hasta=Date.now()+tot+200;
+    for(const [g,ms] of lista){ this.ir(g); await sleep(ms); } },
+  gesto(k){ const R=Cabeza.REPOSO||100; const G={
+      si:[[R-18,170],[R+8,170],[R-18,170],[R,200]],
+      triste:[[72,1600],[R,300]], timido:[[78,1200],[R,300]],
+      arriba:[[145,1400],[R,300]], pensar:[[118,1300],[R,300]],
+      risa:[[R+10,120],[R-6,120],[R+10,120],[R,150]],
+      susto:[[R+25,500],[R,300]], cerca:[[R+30,700],[R,300]],
+      choca:[[R-20,220],[R+10,300],[R,200]], escucha:[[R-8,900],[R,200]],
+      bailar:[[R+12,250],[R-10,250],[R+12,250],[R-10,250],[R,200]],
+      escanea:[[70,450],[95,450],[125,450],[145,450],[R,300]] }[k];
+    if(G) this.mover(G); } };
+/* el seguimiento de la cara espera mientras hace un gesto */
+const _ct199=Cabeza.tick.bind(Cabeza); Cabeza.tick=function(){ if(Date.now()<Cabeza199.hasta) return; return _ct199(); };
+/* gestos de la cara → gesto de cabeza */
+const _va199=Vida197.anim.bind(Vida197); Vida197.anim=function(k){ try{ const M={si:'si',risa:'risa',susto:'susto',timido:'timido',pensar:'pensar',cosquillas:'risa',saludo:'si',parpadeoLento:'timido'}; if(M[k]&&!this.busy) Cabeza199.gesto(M[k]); }catch(e){} return _va199(k); };
+const _gh199=Gestos198.hacer.bind(Gestos198); Gestos198.hacer=function(k){ try{ const M={triste:'triste',arriba:'arriba',choca:'choca',cerca:'cerca',bailar:'bailar',brazos:'risa',acerca:'escucha'}; if(M[k]&&!(Vida197.busy||Life.busyAnim)&&Date.now()-(this.ult[k]||0)>=({bailar:2500,acerca:15000,cerca:8000,brazos:6000}[k]||4000)) Cabeza199.gesto(M[k]); }catch(e){} return _gh199(k); };
+const _eh199=Escaneo198.hacer.bind(Escaneo198); Escaneo198.hacer=function(t){ if(!this.activo) Cabeza199.gesto('escanea'); return _eh199(t); };
+/* con emociones fuertes, la cabeza acompaña */
+const _se199=setEmotion; setEmotion=function(e,ms){ try{ if(e!==face.emo&&Date.now()>=Cabeza199.hasta){ if(e==='triste') Cabeza199.gesto('triste'); else if(e==='sorprendido') Cabeza199.gesto('susto'); else if(e==='pensativo') Cabeza199.gesto('pensar'); } }catch(x){} return _se199(e,ms); };
 
 /* =====================================================================
    15. DESPERTAR

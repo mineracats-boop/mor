@@ -56,4 +56,4 @@ Con las piezas de ElectroHobby + Amazon: ESP32 DevKit V1, **un** DRV8833, 2 moto
 
 
 ## Cabeza que sube y baja (2.º servo)
-Si el diseño lleva un segundo servo para inclinar el móvil, va al GPIO21 (señal), VIN y GND. Montadlo para que **a 90° el móvil mire recto** y a más grados mire hacia arriba. Mor lo usa para buscar la cara cuando desde el suelo solo ve piernas. Si no lo montáis, no pasa nada.
+Si el diseño lleva un segundo servo para inclinar el móvil, va al GPIO21 (señal), VIN y GND. Montadlo para que **a 90° el móvil mire recto** y a más grados mire hacia arriba. Mor lo usa para buscar la cara cuando desde el suelo solo ve piernas y, como Looi, para asentir, agachar la cabeza cuando está triste, mirar arriba y escanear (v143). Va en el pedido de diciembre (2.º MG90S). Si no lo montáis, no pasa nada: el cuello de lado a lado sigue igual.
