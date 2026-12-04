@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v144</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v145</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v144 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v145 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -10480,7 +10480,7 @@ setInterval(()=>{ try{ Bateria.tick(); }catch(e){} },20000);
 
 /* ---------------- ODOMETRÍA: dónde está contando lo que anda y gira ---------------- */
 const Odom={ x:0, y:0, th:0, ok:false, rec:0, ultT:0, l:0, r:0, ultCmd:0, brujula:null, brujulaAt:0, base:null,
-  K(){ return +(MEM.odomK||18); },   /* cm por segundo a velocidad 100 (N20 de 100 rpm con ruedas de 34 mm) */
+  K(){ return +(MEM.odomK||22); },   /* cm por segundo a velocidad 100 (motor TT con rueda de 65 mm y driver L298N a 5 V; con N20 y ruedas de 34 mm eran 18) */
   cargar(){ try{ const o=JSON.parse(localStorage.getItem('mor_odom')||'null'); if(o&&Date.now()-o.at<6*3600000){ Object.assign(this,{x:o.x,y:o.y,th:o.th,ok:o.ok,rec:o.rec||0}); } }catch(e){} },
   guardar(){ try{ localStorage.setItem('mor_odom',JSON.stringify({x:Math.round(this.x),y:Math.round(this.y),th:+this.th.toFixed(3),ok:this.ok,rec:Math.round(this.rec),at:Date.now()})); }catch(e){} },
   /* rumbo del cuerpo: brújula del móvil (si la hay) quitando lo que está girado el cuello */

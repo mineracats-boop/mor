@@ -1,7 +1,7 @@
 /* =====================================================================
-   M.O.R. — CUERPO  (ESP32 DevKit V1 30 pines + 2 DRV8833 + 4 motores N20
-                     + 2 servos MG90S (cuello y cabeza) + HC-SR04
-                     + 2 TCRT5000 de borde + power bank)
+   M.O.R. — CUERPO  (ESP32 DevKit V1 30 pines + driver L298N (o DRV8833)
+                     + 2 motores TT con cables + 2 servos MG90S (cuello y
+                     cabeza) + HC-SR04 + power bank. Sin soldar: ver LEEME)
    4 ruedas: los dos motores de cada lado van al mismo DRV8833 y a los
    mismos pines (IN1/IN2 y IN3/IN4 en paralelo), así que el programa sigue
    viendo «izquierda» y «derecha».
@@ -37,6 +37,7 @@ const int BORDE_I = 34, BORDE_D = 35;   // TCRT5000 de borde (salida DO), mirand
 const int SUELO = LOW;          // el módulo da LOW cuando ve suelo (luz verde encendida). Si va al revés, pon HIGH
 const bool CON_BORDES = false;  // true cuando montes los 2 TCRT5000 (sin ellos, déjalo en false o no avanzará)
 const int VEL_MAX = 255;        // bájalo si va demasiado rápido
+const int VEL_MIN = 110;        // L298N: por debajo de esto el motor no arranca (pierde ~1,5 V). Con DRV8833 pon 0
 const int FRENO_CM = 15;        // no avanza si hay algo más cerca que esto
 
 #define SERVICIO "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -78,7 +79,7 @@ void cabeza(int grados) {                                // subir y bajar la cab
 // ---- motores con DRV8833 (PWM en las entradas) ----
 void motor(int a, int b, int v) {                       // v de -100 a 100
   v = constrain(v, -100, 100);
-  int d = map(abs(v), 0, 100, 0, VEL_MAX);
+  int d = v == 0 ? 0 : map(abs(v), 1, 100, VEL_MIN, VEL_MAX);
   if (v > 0)      { analogWrite(a, d); analogWrite(b, 0); }
   else if (v < 0) { analogWrite(a, 0); analogWrite(b, d); }
   else            { analogWrite(a, 0); analogWrite(b, 0); }

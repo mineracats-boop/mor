@@ -1,6 +1,6 @@
 # Cuerpo de M.O.R.
 
-Montaje: tupper de ~11×13 cm, **4 motores N20 con rueda de 43 mm** (dos por lado), 2 DRV8833 (uno por lado), servo MG90S de cuello y otro de cabeza en el soporte pan-tilt con la pinza del móvil (en horizontal), HC-SR04 delante, 2 TCRT5000 mirando al suelo en el borde delantero y power bank de 10.000 mAh al fondo. Es el prototipo de BenchTwin «Mor - prototipo».
+Montaje (diseño completo): tupper de ~11×13 cm, **4 motores N20 con rueda de 43 mm** (dos por lado), 2 DRV8833 (uno por lado), servo MG90S de cuello y otro de cabeza en el soporte pan-tilt con la pinza del móvil (en horizontal), HC-SR04 delante, 2 TCRT5000 mirando al suelo en el borde delantero y power bank de 10.000 mAh al fondo. Es el prototipo de BenchTwin «Mor - prototipo».
 
 - `mor_cuerpo.ino`: programa de la placa (ESP32 DevKit V1 de 30 pines).
 - `CONTRATO.md`: cómo hablan la mente (app de Mor) y el cuerpo. Lo que tenga que programar otra persona o IA, que siga ese contrato.
@@ -20,19 +20,29 @@ Montaje: tupper de ~11×13 cm, **4 motores N20 con rueda de 43 mm** (dos por lad
 | Condensador 470–1000 µF | VIN (+) y GND (−, la franja), lo más cerca posible de los servos |
 | Power bank | USB del ESP32 |
 
-## Montaje sencillo (el pedido de diciembre: 2 motores, 1 servo, sin sensores de borde)
-Con las piezas de ElectroHobby + Amazon: ESP32 DevKit V1, **un** DRV8833, 2 motores N20 de 100 rpm con ruedas de 34 mm, servo MG90S, HC-SR04, cables Dupont, resistencias de 1 kΩ y 2 kΩ, condensador de 1000 µF y power bank. El programa ya viene preparado (`CON_BORDES = false`).
+## Montaje SIN SOLDAR (el pedido de diciembre)
+Piezas de ElectroHobby: ESP32 DevKit V1, **driver L298N**, 2 **motores TT con cables** + 2 ruedas TT, **rueda loca**, 2 servos MG90S (cuello y cabeza), HC-SR04, protoboard de 830 puntos, cables Dupont M-M y M-H, kit de resistencias. De Amazon: condensador de 1000 µF y power bank Cellularline 10.000 (trae cable USB-A → USB-C).
+Todo se conecta pinchando cables o apretando tornillitos. La **protoboard hace de "regleta"**: la fila roja (+) será VIN (5 V) y la azul (−) GND. La placa ESP32 va suelta (no pinchada en la protoboard), con cables de hembra en sus patitas.
 
 | Pieza | Va a |
 |---|---|
-| DRV8833 AIN1 / AIN2 | GPIO26 / GPIO27 · motor **izquierdo** en AOUT1 / AOUT2 |
-| DRV8833 BIN1 / BIN2 | GPIO25 / GPIO33 · motor **derecho** en BOUT1 / BOUT2 |
-| DRV8833 VCC / GND / SLP (o EEP) | VIN / GND / 3V3 (si la placa trae el SLP ya puenteado, déjalo) |
-| Servo MG90S marrón / rojo / naranja | GND / VIN / GPIO18 (es el cuello: gira a izquierda y derecha) |
-| HC-SR04 VCC / GND / TRIG | VIN / GND / GPIO5 |
-| HC-SR04 ECHO | resistencia de 1 kΩ hasta GPIO19, y la de 2 kΩ de GPIO19 a GND |
-| Condensador 1000 µF | pata larga (+) a VIN, pata de la franja (−) a GND, cerca del servo y del DRV8833 |
-| Power bank | USB del ESP32 (solo a la placa) |
+| ESP32 VIN / GND | fila + / fila − de la protoboard (cable M-H) |
+| L298N IN1 / IN2 | GPIO26 / GPIO27 → motor **izquierdo** en los tornillos OUT1 / OUT2 |
+| L298N IN3 / IN4 | GPIO25 / GPIO33 → motor **derecho** en los tornillos OUT3 / OUT4 |
+| L298N ENA y ENB | dejar sus puentecitos (jumpers) **puestos** |
+| L298N tornillo +12V y tornillo +5V | los dos a la fila + (VIN), con la punta macho de un cable M-M apretada en el tornillo |
+| L298N jumper «5V-EN» (junto a los tornillos) | **quitarlo** (a 5 V su regulador no sirve; la lógica la alimenta el tornillo +5V) |
+| L298N tornillo GND | fila − |
+| Servo del cuello marrón / rojo / naranja | fila − / fila + / GPIO18 |
+| Servo de la cabeza marrón / rojo / naranja | fila − / fila + / GPIO21 |
+| HC-SR04 VCC / GND / TRIG | fila + / fila − / GPIO5 |
+| HC-SR04 ECHO | a una columna libre de la protoboard; de ahí resistencia de **1 kΩ** a otra columna que va a GPIO19, y desde esa columna la de **2 kΩ** a la fila − |
+| Condensador 1000 µF | pata larga (+) a la fila +, pata de la franja (−) a la fila − |
+| Power bank | cable USB-A → USB-C al ESP32 |
+
+- Los motores y la rueda loca se pegan al bote con pegamento caliente o cinta de doble cara fuerte. Las ruedas TT entran a presión en el eje del motor.
+- Con el L298N a 5 V los motores reciben ~3,5 V: Mor va tranquilo (unos 20 cm/s). Por eso el programa tiene `VEL_MIN = 110` (si no, a poca velocidad no arrancan).
+- Si algún día se cambia a DRV8833, poner `VEL_MIN = 0`.
 
 - **El móvil no lo cargues con el mismo power bank** mientras Mor se mueve: si Mor nota que se está cargando, se queda quieto a propósito (piensa que está en el cargador).
 - Si un motor gira al revés, no hace falta recablear: en `/cuerpo` marca «invertir».
