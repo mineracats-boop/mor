@@ -1289,7 +1289,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v140</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v141</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1453,7 +1453,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v140 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v141 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8609,12 +8609,20 @@ Faces.tick=async function(){
   if(ahora-this.last<cada) return; this.last=ahora; this.busyDet=true;
   try{ const r0=await this.describe($('video')), vw=$('video').videoWidth||640, names=[], cajas=[], usados=new Set();
     for(const f of (r0||[])){ const x=(f.detection.box.x+f.detection.box.width/2)/vw, q=this.calidad?this.calidad(f):{ok:true};
-      let tr=null, bd=.14; for(const t of this.tracks){ if(usados.has(t)||ahora-t.at>8000) continue; const dd=Math.abs(t.x-x); if(dd<bd){ bd=dd; tr=t; } }
-      if(!tr){ tr={x,hist:[],n:null,at:ahora}; this.tracks.push(tr); } usados.add(tr); tr.x=x; tr.at=ahora;
+      /* 197: la cara se sigue por posición y tamaño (no solo de izquierda a derecha) */
+      const vh=$('video').videoHeight||480, y=(f.detection.box.y+f.detection.box.height/2)/vh, w=f.detection.box.width/vw;
+      let tr=null, bd=.16; for(const t of this.tracks){ if(usados.has(t)||ahora-t.at>8000) continue; const dd=Math.hypot(t.x-x,(t.y!=null?t.y-y:0)*.8)+(t.w?Math.abs(Math.log((w+.01)/(t.w+.01)))*.08:0); if(dd<bd){ bd=dd; tr=t; } }
+      if(!tr){ tr={x,y,w,hist:[],n:null,at:ahora,v:{}}; this.tracks.push(tr); } usados.add(tr); tr.x=x; tr.y=y; tr.w=w; tr.at=ahora; tr.v=tr.v||{};
       if(!q.ok){ if(tr.n){ names.push(tr.n); cajas.push({n:tr.n,x,at:ahora}); } continue; }
-      let p=this.match(f.descriptor); if(typeof Geo!=='undefined') p=Geo.decidir(f,x,p); const c=p?p.name:'desconocido', claro=p&&p._seguro&&ahora-p._seguro<1500;
-      tr.hist=[...tr.hist,c].slice(-4); const dos=tr.hist.length>=2&&tr.hist.slice(-2).every(h=>h===c), tres=tr.hist.slice(-3).filter(h=>h===c).length>=2&&tr.hist.length>=3;
-      if(claro||dos||(tres&&c!=='desconocido')){ if(c!=='desconocido'||!tr.n||ahora-(tr.okAt||0)>20000) tr.n=c; } if(tr.n&&tr.n!=='desconocido'&&c===tr.n) tr.okAt=ahora; tr.pend=tr.n!==c;
+      let p=this.match(f.descriptor); if(typeof Geo!=='undefined') p=Geo.decidir(f,x,p); const c=p?p.name:'desconocido';
+      tr.hist=[...tr.hist,c].slice(-5);
+      /* 197: votos por persona que se van olvidando; una lectura suelta ya no cambia el nombre */
+      for(const k in tr.v) tr.v[k]*=.75; const s1=f._s1||0;
+      if(c!=='desconocido') tr.v[c]=(tr.v[c]||0)+Math.max(.35,(s1-.55)*5); else tr.v._d=(tr.v._d||0)+(q.buena?.7:.35);
+      const ord=Object.entries(tr.v).filter(([k])=>k!=='_d').sort((a,b)=>b[1]-a[1]), bn=ord[0]?ord[0][0]:null, bv=ord[0]?ord[0][1]:0, sv=ord[1]?ord[1][1]:0;
+      if(!tr.n||tr.n==='desconocido'){ if(bn&&bv>=1.2&&bv-sv>=.6) tr.n=bn; else if(!tr.n&&(tr.v._d||0)>=1.6&&bv<.5&&tr.hist.length>=3) tr.n='desconocido'; }
+      else if(bn&&bn!==tr.n){ const cur=tr.v[tr.n]||0; if(bv>=cur+1.4&&tr.hist.slice(-3).every(h=>h===bn)){ Diag.ap('caras','corrijo: no era '+tr.n+', es '+bn); tr.n=bn; } }
+      if(tr.n&&tr.n!=='desconocido'&&c===tr.n) tr.okAt=ahora; tr.pend=tr.n!==c;
       if(tr.n){ names.push(tr.n); cajas.push({n:tr.n,x,at:ahora}); } }
     /* quien ya estaba reconocido sigue ahí aunque ahora mire al tablero (mientras se vea a alguien) */
     const hayAlguien=(r0||[]).length>0||(Vista.persona&&ahora-Vista.persona.at<5000);
@@ -11149,6 +11157,96 @@ Cuello.tick=function(){ if(!Cuerpo.on) return; const a=Date.now(), P=Vista.perso
 setInterval(()=>{ if(!Modo.robot()||!Sigue196.libre()) return; const a=Date.now(), off=Cuello.ang-90, P=Vista.persona;
   let lado=0; if(Math.abs(off)>45&&P&&a-P.at<800) lado=off>0?-1:1; else if(Sigue196.perdido&&a-Sigue196.perdido.at<1800) lado=Sigue196.perdido.lado*(Cuerpo.inv().giro?-1:1);
   if(lado&&a>Sigue196.giroHasta){ Sigue196.giroHasta=a+350; Cuerpo.modo='mirar'; Cuerpo.mover(48*lado,-48*lado,300); setTimeout(()=>{ if(Cuerpo.modo==='mirar'){ Cuerpo.modo=null; } },400); } },150);
+/* =====================================================================
+   197. COMO LOOI: VE MEJOR, NO SE LÍA Y SE SIENTE MÁS VIVO
+   Personas:
+   - Cada cara que sigue junta «votos» de quién es; una lectura suelta ya
+     no le cambia el nombre (así no confunde a padre e hijo de un vistazo).
+     Para cambiar de nombre necesita varias lecturas seguidas y claras.
+   - Mira caras más a menudo cuando hay alguien (1 vez por segundo).
+   Sala:
+   - Lo que ve la cámara ya no cambia la sala en ningún caso; si le parece
+     otra, pregunta («Por lo que veo, parece la cocina. ¿Estoy ahí?»).
+   Vida:
+   - Ojos: micro-movimientos al mirarte, parpadeo lento de cariño, se
+     acerca cuando le hablas, ríe, se asusta, se aburre, tiene sueño antes
+     de su hora, cosquillas si le tocas la pantalla, mareo si le zarandean.
+   - Cuerpo (con ruedas y estando libre): baile de alegría, saltito atrás
+     del susto, «no» con el cuello, «sí» con un vaivén, mirar alrededor.
+   ===================================================================== */
+/* ---------------- PERSONAS ---------------- */
+const _dh197=Caras2.decidirH.bind(Caras2); Caras2.decidirH=function(f){ try{ if(f&&f.hd){ const R=this.rank(f.hd); f._s1=R[0]?R[0].s:0; f._s2=R[1]?R[1].s:0; } }catch(e){} return _dh197(f); };
+const _ft197=Faces.tick; Faces.tick=function(){ const a=Date.now(), alguien=Vista.persona&&a-Vista.persona.at<3000; if(alguien&&!hablando197()&&a-Math.max(this._t187||0,this.last||0)>=1000){ this._t187=a-1600; this.last=Math.min(this.last||0,a-2000); } return _ft197.call(this); };
+function hablando197(){ try{ return Habla187.activo(); }catch(e){ return false; } }
+
+/* ---------------- SALA: la cámara nunca decide ---------------- */
+const _camb197=Mapa.cambiar.bind(Mapa); Mapa.cambiar=function(id,por){ if(id!==this.actual&&/he mirado alrededor|comprobado mirando/i.test(por||'')){ const S=(this.sitios||[]).find(s=>s.id===id); Diag.ap('sitio','la cámara cree '+(S?S.nombre:'otra sala')+': lo pregunto, no lo cambio');
+    try{ const a=Date.now(), hay=(Faces.now||[]).some(n=>n&&n!=='desconocido')||a-(Ears.ultimaCharla||0)<120000; if(S&&hay&&a-(Ubic.ultPreg||0)>3*60000){ Ubic.ultPreg=a; Ubic.preg={at:a,sug:S.id}; Posicion.esperaSala=a; Robot.decir(`Por lo que veo, parece ${S.nombre}. ¿Estoy ahí?`,'curioso'); } }catch(e){}
+    return; } return _camb197(id,por); };
+
+/* ---------------- VIDA: OJOS Y CUERPO ---------------- */
+const Vida197={ busy:false, ult:{}, aburr:0, mirandoDesde:0, ultLento:0,
+  puede(k,ms){ const a=Date.now(); if(a-(this.ult[k]||0)<ms) return false; this.ult[k]=a; return true; },
+  tranquilo(){ try{ return Life.asleep||(typeof Estudio!=='undefined'&&Estudio.estudiando)||busy; }catch(e){ return false; } },
+  cuerpoLibre(){ try{ return Modo.robot()&&Cuerpo.on&&!Tareas.act&&!Cuerpo.modo&&!Navegar.ocupado&&!Vida.quieto&&!Cuerpo.seguro()&&!Explorar.activo; }catch(e){ return false; } },
+  mira(x,y){ face.tx=Math.max(-1,Math.min(1,x)); face.ty=Math.max(-1,Math.min(1,y||0)); face.lastInput=performance.now(); },
+  async ov(o,ms){ face.ov=o; await sleep(ms); },
+  /* animaciones (no se pisan entre ellas) */
+  async anim(k){ if(this.busy||Life.busyAnim||Life.asleep) return; this.busy=true; const C=Cuerpo, libre=this.cuerpoLibre();
+    try{
+      if(k==='saludo'){ Sfx.play('hola'); squash(.3); await this.ov({s:1.12,bot:1.45,mw:.4,mc:.3,tilt:8},260); squash(-.2); await this.ov({s:1.1,bot:1.45,mw:.4,mc:.3,tilt:-8},260); squash(.2);
+        if(libre){ for(let i=0;i<4;i++){ C.modo='baile'; C.mover(i%2?40:-40,i%2?-40:40,180); await sleep(200); } C.mover(0,0); C.modo=null; } await sleep(300); }
+      else if(k==='risa'){ Sfx.play('risa'); for(let i=0;i<5;i++){ face.ov={top:.25,bot:1.35,mw:.42,mc:.35,open:.2}; squash(i%2?.18:-.12); await sleep(150); } }
+      else if(k==='susto'){ Sfx.play('susto'); face.ov={s:1.3,open:.35,shake:.12}; squash(-.45); if(libre){ C.modo='baile'; C.mover(-55,-55,250); } await sleep(450); face.ov={s:.85,shake:.05}; await sleep(500); if(libre){ C.mover(0,0); C.modo=null; } face.ov={s:1,top:-.6}; await sleep(400); }
+      else if(k==='timido'){ this.mira(.7,.6); await this.ov({s:.88,top:-.6,bot:2.2,tilt:-8},900); this.mira(0,0); await sleep(300); }
+      else if(k==='pensar'){ this.mira(-.6,-.7); await this.ov({top:-.5,asym:.18,tilt:7,mw:.16,mc:-.02},1300); }
+      else if(k==='mareo'){ for(let i=0;i<10;i++){ face.ov={wobble:1,asym:(i%2?.25:-.25),top:-.7}; this.mira(Math.sin(i)*.6,Math.cos(i)*.3); await sleep(130); } }
+      else if(k==='cosquillas'){ Sfx.play('risa'); for(let i=0;i<6;i++){ face.ov={top:.2,bot:1.35,mw:.4,mc:.3,shake:.08}; squash(i%2?.25:-.2); await sleep(120); } if(libre){ C.modo='baile'; C.mover(35,-35,150); await sleep(170); C.mover(-35,35,150); await sleep(170); C.mover(0,0); C.modo=null; } }
+      else if(k==='aburrido'){ Sfx.play('bostezo'); await this.ov({top:-.2,ang:-6,mw:.22},600); this.mira(-.9,.2); await sleep(900); this.mira(.9,.2); await sleep(900);
+        if(libre){ try{ Cuerpo.enviar('C,40'); await sleep(700); Cuerpo.enviar('C,140'); await sleep(900); Cuerpo.enviar('C,90'); }catch(e){} } }
+      else if(k==='no'){ for(let i=0;i<4;i++){ this.mira(i%2?.5:-.5,0); if(Cuerpo.on) try{ Cuerpo.enviar('C,'+(i%2?72:108)); }catch(e){} await sleep(170); } this.mira(0,0); if(Cuerpo.on) try{ Cuerpo.enviar('C,90'); }catch(e){} }
+      else if(k==='si'){ for(let i=0;i<2;i++){ squash(.22); this.mira(0,.5); if(libre){ C.modo='baile'; C.mover(30,30,120); } await sleep(170); this.mira(0,-.2); if(libre){ C.mover(-30,-30,120); } await sleep(170); } if(libre){ C.mover(0,0); C.modo=null; } this.mira(0,0); }
+      else if(k==='parpadeoLento'){ await this.ov({top:.9,bot:1.45,mc:.25},450); await this.ov({top:-.8,bot:1.5,mc:.25},700); }
+      else if(k==='atento'){ squash(-.15); await this.ov({s:1.08,top:-1.15,tilt:5},700); }
+    }catch(e){}
+    face.ov=null; this.busy=false; },
+  /* cada medio segundo: qué le apetece hacer */
+  tick(){ if(!awake||document.hidden) return; const a=Date.now(), robot=Modo.robot(); if(this.tranquilo()) return;
+    const P=typeof Vista!=='undefined'?Vista.persona:null, hay=P&&a-P.at<800;
+    /* micro-movimientos de los ojos al mirar a alguien (y que no se vayan solos a otro lado) */
+    if(hay){ if(!this.mirandoDesde) this.mirandoDesde=a; face.tx+=(Math.random()-.5)*.08; face.ty=Math.max(-1,Math.min(1,face.ty+(Math.random()-.5)*.06)); face.lastInput=performance.now(); this.aburr=0;
+      /* te mira un rato de cerca: parpadeo lento de cariño, o se pone tímido */
+      if(a-this.mirandoDesde>4000&&P.tam>.28&&this.puede('lento',45000)) this.anim(Math.random()<.65?'parpadeoLento':'timido'); }
+    else this.mirandoDesde=0;
+    /* sueño antes de su hora */
+    try{ if(robot&&!Horario.ventana()){ const d=new Date(), dow=d.getDay(), C=Horario.cfg(), acu=Horario.min(dow===5||dow===6?C.fs.acu:C.lv.acu), m=d.getHours()*60+d.getMinutes();
+        if(acu-m>0&&acu-m<30&&!face.ov&&face.emo==='neutral'&&this.puede('sueno',90000)){ setEmotion('cansado',8000); if(Math.random()<.5) Life.anim('bostezo'); } } }catch(e){}
+    /* aburrimiento cuando no pasa nada */
+    if(!hay&&a-(Ears.ultimaCharla||0)>60000) this.aburr+=.5; if(this.aburr>120&&this.puede('aburrido',4*60000)){ this.aburr=60; this.anim(Math.random()<.5?'aburrido':'pensar'); } } };
+setInterval(()=>{ try{ Vida197.tick(); }catch(e){} },500);
+/* le hablan: se acerca a escuchar */
+setInterval(()=>{ try{ const a=Date.now(), inAt=Math.max(Ears.ultimaCharla||0,(typeof Live!=='undefined'&&Live._inAt)||0); if(inAt>(Vida197._oye||0)+3000&&a-inAt<500){ Vida197._oye=inAt; Vida197.anim('atento'); } }catch(e){} },200);
+/* emociones del cerebro → gesto de cuerpo entero */
+const _se197=setEmotion; setEmotion=function(e,ms){ const antes=face.emo; _se197(e,ms); try{ if(e===antes||Vida197.tranquilo()) return;
+    if(e==='sorprendido'&&Vida197.puede('e-sorp',8000)) squash(-.35);
+    else if(e==='asustado'&&Vida197.puede('e-susto',15000)) Vida197.anim('susto');
+    else if(e==='feliz'&&Vida197.puede('e-feliz',20000)) squash(.25);
+    else if(e==='triste'&&Vida197.puede('e-triste',20000)){ Vida197.mira(0,.7); }
+    else if(e==='pensativo'&&Vida197.puede('e-pensar',15000)) Vida197.anim('pensar'); }catch(x){} };
+/* saluda con todo el cuerpo a quien llega */
+const _send197=send; send=async function(text,opts={}){ try{ if(!text&&opts&&opts.event&&/^(VES POR LA CÁMARA A|PRIMERA VEZ QUE VES HOY A|HA LLEGADO)/.test(String(opts.event))&&Vida197.puede('saludo',30000)) Vida197.anim('saludo'); }catch(e){}
+  const r=await _send197(text,opts);
+  return r; };
+/* «sí» y «no» con la cabeza cuando contesta así */
+const cabeza197=u=>{ try{ u=String(u||'').replace(/^\s*\[[a-zñ]+\]\s*/i,''); if(/^\s*no\b/i.test(u)&&Vida197.puede('no',6000)) Vida197.anim('no'); else if(/^\s*(sí|si,|claro|vale|exacto|por supuesto)\b/i.test(u)&&Vida197.puede('si',6000)) Vida197.anim('si'); }catch(e){} };
+const _rd197=Robot.decir.bind(Robot); Robot.decir=function(t,e){ cabeza197(t); return _rd197(t,e); };
+const _lc197=logChat; logChat=function(w,t){ if(w==='m') cabeza197(t); return _lc197.apply(this,arguments); };
+/* cosquillas al tocarle la pantalla (en modo robot) */
+$('face').addEventListener('pointerdown',()=>{ try{ if(Modo.robot()&&!Life.asleep&&Vida197.puede('cosq',2500)) Vida197.anim(Math.random()<.7?'cosquillas':'risa'); }catch(e){} });
+/* mareo si le zarandean (también en modo robot) */
+addEventListener('devicemotion',e=>{ try{ const g=e.accelerationIncludingGravity; if(!g||!Modo.robot()) return; const m=Math.hypot(g.x||0,g.y||0,g.z||0); if(m>30&&!Cuerpo.l&&!Cuerpo.r&&Vida197.puede('mareo',8000)){ Vida197.anim('mareo'); setEmotion('torpe',3000); } }catch(x){} });
+/* los ojos ya no se van solos a otro lado mientras sigue a alguien */
+const _st196=Sigue196.tick.bind(Sigue196); Sigue196.tick=function(){ _st196(); try{ if(this.hayAlguien()) face.lastInput=performance.now(); }catch(e){} };
 /* =====================================================================
    15. DESPERTAR
    ===================================================================== */
