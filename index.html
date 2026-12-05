@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v151</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v152</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v151 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v152 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -11878,8 +11878,8 @@ const Nube203={
 (function(){ const F=$('lgForm'), nav=$('cu202'); if(nav) nav.style.display='none';
   if(F) F.onsubmit=async e=>{ e.preventDefault(); const u=$('lgUser').value, p=$('lgPass').value, M=t=>$('lgErr').textContent=t; M('Comprobando…');
     try{ const h=await loginHash(u,p);
-      /* si este aparato no tiene la llave o la familia, se las trae de la nube aunque el usuario ya exista aquí */
-      if(!Cuenta202.ok(h)||!GEMINI_KEY||!Mas.codigo()){ M('Buscando tu Mor…'); try{ if(await Nube203.entrar(u,p)){ $('lgPass').value=''; M('¡Hola de nuevo! Cargando a Mor…'); setTimeout(()=>location.reload(),900); return; } }catch(x){ if(!Cuenta202.ok(h)) throw x; } }
+      /* siempre se mira primero la cuenta en la nube (trae la familia, la llave y los recuerdos al día) */
+      M('Buscando tu Mor…'); try{ if(await Nube203.entrar(u,p)){ $('lgPass').value=''; M('¡Hola de nuevo! Cargando a Mor…'); setTimeout(()=>location.reload(),900); return; } }catch(x){ if(!Cuenta202.ok(h)) throw x; }
       if(Cuenta202.ok(h)){ Cuenta202.entrar(h); $('lgPass').value=''; M(''); if(h===LOGIN_HASH) _cl202(p).then(()=>Sync.ahora(true)).catch(()=>{}); return; }
       M('Buscando tu Mor…'); if(await Nube203.entrar(u,p)){ $('lgPass').value=''; M('¡Hola de nuevo! Cargando a Mor…'); setTimeout(()=>location.reload(),900); return; }
       M('Usuario o contraseña incorrectos'); }catch(x){ M('Error: '+(x&&x.message||x)); } };
@@ -11890,6 +11890,8 @@ const Nube203={
 setTimeout(()=>{ try{ const L=$('login'); if(L&&getComputedStyle(L).display!=='none') return;
   if(localStorage.getItem('mor_cuenta_nube')||!Mas.codigo()||!localStorage.getItem('mor_synckey')) return;
   if(Date.now()-(+localStorage.getItem('mor_cuenta_luego')||0)<2*864e5) return; Nube203.pedir(); }catch(e){} },6000);
+/* si la nube dice que la llave de la familia ya no vale (la cuenta se movió a otra familia): pedir otra vez usuario y contraseña */
+{ const _ma203=MorNube.api.bind(MorNube); MorNube.api=async function(r,o){ try{ return await _ma203(r,o); }catch(e){ if(/Llave de la familia incorrecta/.test(String(e&&e.message))&&localStorage.getItem('mor_cuenta_nube')&&!Nube203._pidio){ Nube203._pidio=1; localStorage.removeItem('mor_sesion'); const L=$('login'); if(L){ L.style.display='flex'; const u=$('lgUser'); if(u) u.value=localStorage.getItem('mor_cuenta_nube')||''; $('lgErr').textContent='Pon tu contraseña otra vez para poner a Mor al día.'; } } throw e; } }; }
 /* mientras está la pantalla de entrada, no pedir la llave (la trae el usuario) */
 { const _ak203=askKey; askKey=function(m){ const L=$('login'); if(L&&getComputedStyle(L).display!=='none') return; return _ak203(m); }; }
 CMDS.splice(12,0,['/cuenta','Tu usuario y contraseña de Mor para entrar en cualquier aparato (sin códigos)',()=>Nube203.pedir()]);
