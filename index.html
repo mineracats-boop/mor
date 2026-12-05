@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v145</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v146</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v145 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v146 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -11637,6 +11637,153 @@ const _tl200=Live.tools.bind(Live); Live.tools=async function(calls){ const mias
       finally{ _soloLocal200=false; } }
     try{ if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:c.id,name:c.name,response:r}]}})); }catch(e){} }
   if(resto.length) return _tl200(resto); };
+
+/* =====================================================================
+   201. OJOS Y MOMENTOS COMO EILIK / LOOI  +  MEMORIA DE TODO
+   - Ojos con formas: corazón, estrella, espiral, ^ ^ (feliz), x x,
+     puntitos (sorpresa), guiño; y extras: mofletes, lágrima, sudor,
+     enfado, Zzz, ? y !, brillos, notas musicales.
+   - Se ponen solos con sus emociones y animaciones (risa, mareo, susto,
+     cariño, caricias, choca…).
+   - Momentos propios cuando está tranquilo: bostezar, estornudar, hipo,
+     estirarse, silbar, soñar despierto, cazar una mosca, cucú-tras.
+   - Memoria: diario de lo que pasa (quién llega, qué hace, dónde está,
+     de qué se habla), rutinas de cada persona, correcciones; por la noche,
+     mientras duerme, lo resume en recuerdos de largo plazo. Al hablar usa
+     los recuerdos que vienen a cuento.
+   ===================================================================== */
+const SVGNS201='http://www.w3.org/2000/svg';
+const mk201=(tag,at,par)=>{ const e=document.createElementNS(SVGNS201,tag); for(const k in at) e.setAttribute(k,at[k]); if(par) par.appendChild(e); return e; };
+const Ojos201={ forma:'', hasta:0, extras:{}, cir:{}, g:{}, t0:performance.now(),
+  F:{ corazon:'M0 .85 C-.2 .65 -1 .2 -1 -.3 C-1 -.75 -.45 -.95 0 -.5 C.45 -.95 1 -.75 1 -.3 C1 .2 .2 .65 0 .85Z',
+      estrella:'M0 -1 L.24 -.32 .95 -.31 .38 .12 .59 .81 0 .4 -.59 .81 -.38 .12 -.95 -.31 -.24 -.32Z',
+      espiral:'M0 0 m.1 0 a.1 .1 0 1 1 -.2 0 a.25 .25 0 1 1 .45 0 a.42 .42 0 1 1 -.75 0 a.6 .6 0 1 1 1.1 0 a.78 .78 0 1 1 -1.5 0',
+      feliz:'M-.8 .3 Q0 -.75 .8 .3', xx:'M-.6 -.6 L.6 .6 M.6 -.6 L-.6 .6', puntos:'M0 -.36 A.36 .36 0 1 1 0 .36 A.36 .36 0 1 1 0 -.36Z' },
+  montar(){ const head=$('head'); if(!head||this.g.L) return;
+    for(const s of ['L','R']){ const eye=$('eye'+s); this.cir[s]=eye.querySelector('circle');
+      const g=mk201('g',{opacity:0},eye); this.g[s]=g; this.g[s+'p']=mk201('path',{d:'',fill:'#7fd8ff','stroke-linecap':'round','stroke-linejoin':'round'},g); }
+    const X=this.x=mk201('g',{},head);
+    this.blushL=mk201('ellipse',{cx:-1.55,cy:.95,rx:.42,ry:.22,fill:'#ff7fb0',opacity:0},X); this.blushR=mk201('ellipse',{cx:1.55,cy:.95,rx:.42,ry:.22,fill:'#ff7fb0',opacity:0},X);
+    this.lag=mk201('path',{d:'M0 -.18 Q.14 .02 0 .12 Q-.14 .02 0 -.18Z',fill:'#9be7ff',opacity:0},X);
+    this.sud=mk201('path',{d:'M0 -.25 Q.2 .05 0 .18 Q-.2 .05 0 -.25Z',fill:'#9be7ff',opacity:0,transform:'translate(2.55,-1.2)'},X);
+    this.ira=mk201('path',{d:'M-.3 -.1 L-.1 -.1 -.1 -.3 M.3 -.1 L.1 -.1 .1 -.3 M-.3 .1 L-.1 .1 -.1 .3 M.3 .1 L.1 .1 .1 .3',stroke:'#ff6b6b','stroke-width':.11,fill:'none',opacity:0,transform:'translate(2.4,-1.6)','stroke-linecap':'round'},X);
+    this.txt=mk201('g',{},X); },
+  /* forma de ojos durante ms (0 = hasta quitarla) */
+  poner(f,ms=1800){ this.montar(); if(f&&!this.F.hasOwnProperty(f)&&f!=='guino') return; this.forma=f||''; this.hasta=ms?performance.now()+ms:0; this.t0=performance.now(); },
+  extra(k,ms=1800){ this.montar(); this.extras[k]=performance.now()+ms; if(k==='zzz'||k==='notas'||k==='pregunta'||k==='exclama'||k==='brillos') this.flota(k); },
+  flota(k){ const T={zzz:['z','Z','z'],notas:['♪','♫','♪'],pregunta:['?'],exclama:['!'],brillos:['✦','✧','✦']}[k]||[]; const col=k==='zzz'?'#bfe9ff':k==='brillos'?'#ffe27a':'#7fd8ff';
+    T.forEach((c,i)=>setTimeout(()=>{ const x0=k==='brillos'?(i-1)*2.1:k==='notas'?-1.9+i*.4:2.3+i*.25, y0=k==='brillos'?-1.6+(i%2)*.4:-1.4;
+      const e=mk201('text',{x:x0,y:y0,'font-size':k==='exclama'||k==='pregunta'?1.1:.6,fill:col,'font-weight':800,'text-anchor':'middle','font-family':'system-ui'},this.txt); e.textContent=c; const t0=performance.now();
+      const an=()=>{ const p=(performance.now()-t0)/1600; if(p>=1){ e.remove(); return; } e.setAttribute('opacity',String(p<.2?p*5:1-(p-.2)/.8)); e.setAttribute('transform',`translate(${k==='notas'?Math.sin(p*6)*.2:k==='zzz'?p*.6:0},${k==='brillos'?0:-p*1.1}) ${k==='brillos'?`rotate(${p*90} ${x0} ${y0})`:''}`); requestAnimationFrame(an); }; an(); },i*(k==='zzz'?450:250))); },
+  tick(){ if(!this.g.L) return; const a=performance.now(); if(this.hasta&&a>this.hasta) this.forma='';
+    const f=this.forma, bl=Math.min(1,face.blink||0);
+    for(const s of ['L','R']){ let ff=f; if(f==='guino') ff=s==='L'?'feliz':''; const on=!!ff;
+      this.cir[s].setAttribute('opacity',on?0:1);
+      const g=this.g[s], p=this.g[s+'p']; g.setAttribute('opacity',on?1:0); if(!on) continue;
+      const lin=ff==='feliz'||ff==='xx'||ff==='espiral'; p.setAttribute('d',this.F[ff]); p.setAttribute('fill',lin?'none':ff==='corazon'?'#ff6fa8':ff==='estrella'?'#ffe27a':'#7fd8ff'); p.setAttribute('stroke',lin?'#7fd8ff':'none'); p.setAttribute('stroke-width',lin?.26:0);
+      const lat=ff==='corazon'?1+Math.sin((a-this.t0)/140)*.1:ff==='estrella'?1+Math.sin((a-this.t0)/90)*.06:1, rot=ff==='espiral'?((a-this.t0)/3)*(s==='L'?1:-1):ff==='estrella'?Math.sin((a-this.t0)/300)*12:0;
+      g.setAttribute('transform',`scale(${lat},${lat*(1-bl*.85)}) rotate(${rot})`); }
+    const on=k=>(this.extras[k]||0)>a, op=(e,v)=>e.setAttribute('opacity',v);
+    op(this.blushL,on('mofletes')?.55:0); op(this.blushR,on('mofletes')?.55:0); op(this.ira,on('enfado')?.5+Math.sin(a/120)*.5:0);
+    if(on('lagrima')){ const p=((a/1100)%1); op(this.lag,1-p); this.lag.setAttribute('transform',`translate(-1.05,${.75+p*1.4}) scale(${1+p*.3})`); } else op(this.lag,0);
+    if(on('sudor')){ const p=((a/1400)%1); op(this.sud,1-p*.6); this.sud.setAttribute('transform',`translate(2.55,${-1.2+p*.7})`); } else op(this.sud,0); } };
+(function bucle201(){ try{ Ojos201.tick(); }catch(e){} requestAnimationFrame(bucle201); })();
+
+/* emociones → formas y extras */
+const _se201=setEmotion; setEmotion=function(e,ms){ try{ const O=Ojos201; if(e!==face.emo){
+    if(e==='carinoso'){ O.extra('mofletes',ms||3500); if(Math.random()<.5) O.poner('corazon',1600); }
+    else if(e==='triste') O.extra('lagrima',Math.min(ms||4000,5000));
+    else if(e==='enfadado') O.extra('enfado',ms||3000);
+    else if(e==='asustado') O.extra('sudor',ms||2500);
+    else if(e==='sorprendido'){ O.poner('puntos',900); O.extra('exclama',900); }
+    else if(e==='pensativo'&&Math.random()<.5) O.extra('pregunta',1200); } }catch(x){} return _se201(e,ms); };
+const _va201=Vida197.anim.bind(Vida197); Vida197.anim=function(k){ try{ if(!this.busy){ const O=Ojos201;
+    ({risa:()=>{O.poner('feliz',1600);O.extra('mofletes',1600);},cosquillas:()=>{O.poner('feliz',1800);O.extra('mofletes',2000);},mareo:()=>O.poner('espiral',2600),susto:()=>{O.poner('puntos',900);O.extra('exclama',900);O.extra('sudor',1800);},
+      timido:()=>O.extra('mofletes',2200),parpadeoLento:()=>{O.poner('corazon',1500);O.extra('mofletes',1800);},saludo:()=>O.poner('guino',900),pensar:()=>O.extra('pregunta',1300),aburrido:()=>O.extra('zzz',1500)}[k]||(()=>{}))(); } }catch(e){} return _va201(k); };
+const _gh201=Gestos198.hacer.bind(Gestos198); Gestos198.hacer=function(k){ try{ if(!(Vida197.busy||Life.busyAnim)){ const O=Ojos201;
+    ({quiero:()=>{O.poner('corazon',2000);O.extra('mofletes',2000);},pulgar:()=>O.poner('estrella',1400),choca:()=>{O.poner('estrella',1200);O.extra('brillos',1200);},brazos:()=>{O.poner('feliz',1500);O.extra('brillos',1500);},bailar:()=>{O.poner('feliz',2000);O.extra('notas',2000);},triste:()=>O.extra('lagrima',2000),cerca:()=>{O.poner('puntos',700);O.extra('sudor',1500);}}[k]||(()=>{}))(); } }catch(e){} return _gh201(k); };
+const _car201=Tacto200.caricia.bind(Tacto200); Tacto200.caricia=function(){ try{ Ojos201.poner('corazon',1800); Ojos201.extra('mofletes',2200); }catch(e){} return _car201(); };
+const _ec201=Escaneo198.hacer.bind(Escaneo198); Escaneo198.hacer=async function(t){ const r=await _ec201(t); try{ Ojos201.poner('estrella',1000); Ojos201.extra('brillos',1000); }catch(e){} return r; };
+/* dormido: Zzz de vez en cuando */
+setInterval(()=>{ try{ if(Modo.robot()&&Life.asleep&&!document.hidden) Ojos201.extra('zzz',1500); }catch(e){} },6000);
+
+/* ---------------- MOMENTOS PROPIOS ---------------- */
+const Momentos201={ prox:Date.now()+90000, act:false,
+  libre(){ try{ return Modo.robot()&&!Life.asleep&&!busy&&!Vida197.busy&&!Life.busyAnim&&!Escaneo198.activo&&!moorHabla200()&&!Atento200.estado&&!document.hidden; }catch(e){ return false; } },
+  async tick(){ const a=Date.now(); if(this.act||a<this.prox) return; this.prox=a+(100+Math.random()*200)*1000; if(!this.libre()) return;
+    const h=new Date().getHours(), cansado=h>=21||h<10||(typeof energy!=='undefined'&&energy<.3), v=Animo200.v, P=Vista.persona, alguien=P&&a-P.at<4000;
+    const L=[['bostezo',cansado?4:1],['estornudo',1],['hipo',1],['estirar',1.2],['silbar',v>.2?2:1],['sonar',v>.3?2:1],['mosca',1.5],['cucu',alguien?2:0]];
+    let tot=L.reduce((s,x)=>s+x[1],0), r=Math.random()*tot, k=L[0][0]; for(const [n,w] of L){ if((r-=w)<0){ k=n; break; } }
+    this.hacer(k); },
+  async hacer(k){ if(this.act) return; this.act=true; Vida197.busy=true; const O=Ojos201, S=n=>{ try{ Sfx.play(n); }catch(e){} };
+    try{ Diag.ap('momento',k);
+      if(k==='bostezo'){ face.ov={top:-.2,mw:.18,open:.05}; await sleep(300); face.ov={top:.5,mw:.2,open:.45,tilt:-6}; squash(-.15); await sleep(1300); face.ov={top:.15,mw:.2,open:0}; await sleep(500); O.extra('lagrima',900); }
+      else if(k==='estornudo'){ for(const o of [.05,.12,.2]){ face.ov={top:-.3+o,mw:.16,open:o,tilt:-o*20}; await sleep(320); } face.ov={top:.9,mw:.3,open:.3,tilt:8}; squash(.6); S('pop'); await sleep(250); face.ov={top:-.8,mw:.2,mc:.1}; await sleep(500); O.poner('xx',500); await sleep(500); }
+      else if(k==='hipo'){ for(let i=0;i<3;i++){ face.ov={s:1.12,mw:.14,open:.08}; squash(-.35); S('pop'); await sleep(160); face.ov={mw:.2}; await sleep(900); } O.extra('sudor',1000); }
+      else if(k==='estirar'){ face.ov={top:.6,bot:1.5,mw:.24,mc:.18,tilt:-10,s:1.08}; squash(-.3); await sleep(700); face.ov={top:.6,bot:1.5,mw:.24,mc:.18,tilt:10,s:1.08}; await sleep(700); face.ov={s:1,top:-1.15}; squash(.25); await sleep(300); }
+      else if(k==='silbar'){ face.ov={mw:.1,open:.12,mc:0,top:-.7}; O.extra('notas',2600); for(const x of [-.4,.4,0]){ face.tx=x; face.ty=-.4; face.lastInput=performance.now(); await sleep(800); } }
+      else if(k==='sonar'){ face.ov={top:-.6,bot:1.7,mc:.2,tilt:-8}; face.tx=-.6; face.ty=-.9; face.lastInput=performance.now(); O.extra('mofletes',2600); O.extra('brillos',1200); await sleep(1300); O.poner('corazon',1200); await sleep(1300); }
+      else if(k==='mosca'){ const X=Ojos201.x; const m=mk201('circle',{r:.09,fill:'#e8f6ff'},X); let x=-2.5,y=-1.6; S('pop');
+        for(let i=0;i<40;i++){ x+=Math.sin(i*.7)*.18+.11; y+=Math.cos(i*1.3)*.15; y=Math.max(-2,Math.min(1.8,y)); m.setAttribute('cx',x); m.setAttribute('cy',y); face.tx=Math.max(-1,Math.min(1,x/2.6)); face.ty=Math.max(-1,Math.min(1,y/1.6)); face.lastInput=performance.now(); face.ov={s:1.08,mw:.16,mc:0}; await sleep(70); }
+        face.ov={open:.35,mw:.22}; await sleep(180); m.remove(); face.ov={mw:.3,mc:.3,bot:1.5}; squash(.3); S('pop'); await sleep(700); }
+      else if(k==='cucu'){ face.ov={s:.05,top:1.1}; await sleep(1200); face.ov={s:1.25,mw:.4,mc:.35,bot:1.45}; squash(-.4); O.poner('estrella',900); S('risa'); await sleep(900); }
+      Animo200.sube(.01);
+    } catch(e){} finally{ face.ov=null; Vida197.busy=false; this.act=false; } } };
+setInterval(()=>{ Momentos201.tick().catch(()=>{}); },4000);
+CMDS.splice(12,0,['/momento','Mor hace un gesto propio (bostezo, estornudo, hipo, estirar, silbar, sonar, mosca, cucu)',r=>{ const k=String(r||'').trim()||'mosca'; Momentos201.hacer(k); }]);
+
+/* ---------------- MEMORIA: DIARIO, RUTINAS, CORRECCIONES, RECUERDOS ---------------- */
+const Memoria201={ dia(d=new Date()){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); },
+  D:(()=>{ try{ return JSON.parse(localStorage.getItem('mor_diario')||'{}'); }catch(e){ return {}; } })(), visto:{}, ultHecho:'', ultSala:'', ultMor:'',
+  guardar(){ try{ const ks=Object.keys(this.D).sort(); while(ks.length>4) delete this.D[ks.shift()]; localStorage.setItem('mor_diario',JSON.stringify(this.D)); }catch(e){} },
+  ap(t,quien){ t=String(t||'').replace(/\s+/g,' ').trim().slice(0,160); if(!t) return; const k=this.dia(), L=this.D[k]=(this.D[k]||[]); const h=new Date().toTimeString().slice(0,5);
+    if(L.length&&L[L.length-1].t===t) return; L.push({h,t,q:quien||''}); if(L.length>400) L.splice(0,L.length-400); this.guardar(); },
+  /* rutinas: a qué hora aparece cada uno (primera vez del día) */
+  rutina(n){ const R=MEM.rutinas=(MEM.rutinas||{}), r=R[n]=(R[n]||{llegadas:[],horas:Array(24).fill(0)}); return r; },
+  vigilar(){ if(!Modo.robot()) return; const a=Date.now(), hoy=this.dia();
+    for(const n of (Faces.now||[]).filter(x=>x&&x!=='desconocido')){ const u=this.visto[n]||0;
+      if(a-u>20*60000){ this.ap('Llega o aparece '+n+(this.sala()?' en '+this.sala():''),n); const r=this.rutina(n); r.horas[new Date().getHours()]++;
+        if(!r.llegadas.some(x=>x.d===hoy)){ r.llegadas.push({d:hoy,m:new Date().getHours()*60+new Date().getMinutes(),w:new Date().getDay()}); r.llegadas=r.llegadas.slice(-30); }
+        if(a-u>3*3600000&&u) this.notaLive(n); saveMem(); }
+      this.visto[n]=a; }
+    const s=this.sala(); if(s&&s!==this.ultSala){ if(this.ultSala) this.ap('Mor pasa a '+s); this.ultSala=s; }
+    const hecho=Vista.hecho||''; if(hecho&&hecho!==this.ultHecho&&!/está quiet|te mira/.test(hecho)){ this.ultHecho=hecho; const q=(Faces.now||[]).find(x=>x&&x!=='desconocido')||'alguien'; this.ap(q+' '+hecho,q); } },
+  sala(){ try{ const s=Mapa.aqui&&Mapa.aqui(); return s&&s.nombre||''; }catch(e){ return ''; } },
+  suele(n){ const r=(MEM.rutinas||{})[n]; if(!r||r.llegadas.length<4) return ''; const finde=[0,6].includes(new Date().getDay()), L=r.llegadas.filter(x=>[0,6].includes(x.w)===finde).map(x=>x.m).sort((a,b)=>a-b); if(L.length<3) return '';
+    const m=L[Math.floor(L.length/2)]; return `${n} suele aparecer hacia las ${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')} ${finde?'los fines de semana':'entre semana'}`; },
+  /* correcciones: «no, …», «te equivocas», «eso no es así» justo después de algo que dijo Mor */
+  oir(w,t){ t=String(t||''); if(w==='m'){ this.ultMor={t,at:Date.now()}; if(t.length>3) this.ap('Mor dice: '+t.slice(0,110)); return; }
+    if(w!=='u'||!t) return; const q=Personas.quien()||''; this.ap((q||'Alguien')+' dice: '+t.slice(0,120),q);
+    const n=Vida.norm(t); if(this.ultMor&&Date.now()-this.ultMor.at<90000&&!/\?\s*$/.test(this.ultMor.t)&&/^(no[ ,.!]|no es (asi|eso|verdad)|te equivocas|eso no es|que no |estas equivocado|mal,|incorrecto|eso es mentira)/.test(n)){
+      const C=MEM.correcciones=(MEM.correcciones||[]); C.push({dijo:this.ultMor.t.slice(0,140),corrige:t.slice(0,160),quien:q,at:Date.now()}); if(C.length>50) C.splice(0,C.length-50); saveMem(); Diag.ap('memoria','apunto una corrección'); } },
+  notaLive(n){ try{ if(!Live.on) return; const txt=this.contexto(n,''); if(txt) Live.note('acaba de llegar '+n+'. Lo que recuerdas que viene a cuento:\n'+txt.slice(0,900)); }catch(e){} },
+  /* recuerdos que vienen a cuento ahora */
+  contexto(quien,texto){ const R=MEM.recuerdos||[], a=Date.now(), pres=new Set([quien,...(Faces.now||[])].filter(Boolean).map(x=>Vida.norm(x))), pal=new Set(Vida.norm(texto||'').split(/\W+/).filter(w=>w.length>3)), sala=Vida.norm(this.sala());
+    const sc=R.map(r=>{ let s=(r.peso||1)*.5; for(const p of r.personas||[]) if(pres.has(Vida.norm(p))) s+=2; for(const w of Vida.norm(r.texto).split(/\W+/)) if(pal.has(w)) s+=1; if(sala&&Vida.norm(r.texto).includes(sala)) s+=.5; s+=Math.max(0,1-(a-r.at)/(30*864e5)); return [s,r]; }).sort((x,y)=>y[0]-x[0]).slice(0,6).filter(x=>x[0]>1.2).map(x=>'- ('+x[1].fecha+') '+x[1].texto);
+    const dias=Object.entries(MEM.dias||{}).sort().slice(-2).map(([d,t])=>'- '+d+': '+t);
+    const rut=[...pres].map(p=>this.suele((Faces.now||[]).find(n=>Vida.norm(n)===p)||quien||'')).filter(Boolean);
+    const cor=(MEM.correcciones||[]).slice(-6).map(c=>'- Dijiste «'+c.dijo+'» y te corrigieron: «'+c.corrige+'»');
+    return [sc.length?'Recuerdos:\n'+sc.join('\n'):'',dias.length?'Días anteriores:\n'+dias.join('\n'):'',rut.length?'Rutinas:\n- '+rut.join('\n- '):'',cor.length?'Te corrigieron (no repitas el error):\n'+cor.join('\n'):''].filter(Boolean).join('\n'); },
+  /* por la noche, dormido: resumir el día en recuerdos */
+  async consolidar(forzar){ const ayer=this.dia(new Date(Date.now()-864e5)), hoy=this.dia(), objetivo=forzar?hoy:(new Date().getHours()<10?ayer:hoy);
+    const L=this.D[objetivo]; if(!L||L.length<4||(MEM.consolidado||{})[objetivo]&&!forzar||!navigator.onLine) return false;
+    const texto=L.map(e=>e.h+' '+e.t).join('\n').slice(-9000);
+    try{ const o=await geminiJSON(`Eres la memoria de Mor, el robot de una familia. Este es el diario de lo que pasó el ${objetivo}:\n${texto}\n\nResume como lo recordaría un buen amigo: lo importante, lo bonito y lo útil para el futuro; nada de detalles sin importancia.\n- resumen: 2-3 frases del día.\n- recuerdos: momentos que merezca recordar (texto corto en pasado, personas implicadas, peso 1-3 según lo importante).\n- datos: cosas duraderas de cada persona que se hayan visto o dicho (gustos, costumbres, planes).`,
+        {type:'object',properties:{resumen:{type:'string'},recuerdos:{type:'array',items:{type:'object',properties:{texto:{type:'string'},personas:{type:'array',items:{type:'string'}},peso:{type:'number'}},required:['texto']}},datos:{type:'array',items:{type:'object',properties:{persona:{type:'string'},dato:{type:'string'}},required:['persona','dato']}}},required:['resumen']},[],typeof MODELOS_MEMORIA!=='undefined'?MODELOS_MEMORIA:ESC_MOD,60000);
+      const D=MEM.dias=(MEM.dias||{}); D[objetivo]=String(o.resumen||'').slice(0,400); const ks=Object.keys(D).sort(); while(ks.length>60) delete D[ks.shift()];
+      const R=MEM.recuerdos=(MEM.recuerdos||[]); for(const r of o.recuerdos||[]) R.push({fecha:objetivo,texto:String(r.texto).slice(0,200),personas:(r.personas||[]).slice(0,4),peso:Math.max(1,Math.min(3,+r.peso||1)),at:Date.now()});
+      if(R.length>300){ R.sort((x,y)=>(y.peso||1)-(x.peso||1)||y.at-x.at); R.length=300; }
+      for(const d of o.datos||[]) try{ Personas.apuntar(d.persona,d.dato); }catch(e){}
+      (MEM.consolidado=MEM.consolidado||{})[objetivo]=1; saveMem(); Diag.ap('memoria','día '+objetivo+' resumido: '+(o.recuerdos||[]).length+' recuerdos'); return true; }
+    catch(e){ console.warn('consolidar',e); return false; } },
+  tickNoche(){ try{ if(Life.asleep&&!this._c){ this._c=1; this.consolidar(false).finally(()=>{ setTimeout(()=>{ this._c=0; },30*60000); }); } }catch(e){} } };
+setInterval(()=>{ try{ Memoria201.vigilar(); }catch(e){} },2500);
+setInterval(()=>Memoria201.tickNoche(),60000);
+const _lc201=logChat; logChat=function(w,t){ try{ if(Modo.robot()) Memoria201.oir(w,t); }catch(e){} return _lc201.apply(this,arguments); };
+const _sp201=systemPrompt; systemPrompt=function(extra){ const s=_sp201.apply(this,arguments); try{ if(!Modo.robot()) return s; const c=Memoria201.contexto(Personas.quien()||'',(_ultU198&&_ultU198.t)||'');
+    return s+(c?'\nTU MEMORIA (úsala con naturalidad cuando venga a cuento, sin recitarla):\n'+c:'')+'\nAprendes de todo lo que pasa: si te cuentan algo o te corrigen, tenlo en cuenta desde ya.'; }catch(e){ return s; } };
+CMDS.splice(12,0,['/recuerdos','Lo que Mor recuerda (diario de hoy, recuerdos y rutinas). «/recuerdos resumir» lo resume ya',async r=>{ if(/resum/.test(String(r||''))){ toast('Resumiendo el día…',3000); const ok=await Memoria201.consolidar(true); toast(ok?'Hecho: día resumido en recuerdos':'No se pudo (hace falta internet y algo en el diario)',5000); return; }
+  const hoy=Memoria201.D[Memoria201.dia()]||[], R=(MEM.recuerdos||[]).slice(-8).reverse(); chatCard(`<div class="ctit">Memoria de Mor</div><p><b>Hoy:</b> ${hoy.length} cosas en el diario.</p>${R.length?'<p><b>Últimos recuerdos:</b></p><ul>'+R.map(x=>'<li>'+esc(x.fecha+' · '+x.texto)+'</li>').join('')+'</ul>':'<p>Aún no ha resumido ningún día (lo hace por la noche mientras duerme).</p>'}${Object.keys(MEM.rutinas||{}).map(n=>Memoria201.suele(n)).filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('')}`); }]);
 
 /* =====================================================================
    15. DESPERTAR
