@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v153</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v154</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v153 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v154 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -11917,6 +11917,100 @@ const _pt204=SyncDBP.partes.bind(SyncDBP); SyncDBP.partes=async function(){ cons
 const _un204=Sync.unir.bind(Sync); Sync.unir=async function(R){ const r=await _un204(R); try{ if(R&&R.prefs&&Prefs204.aplicar(R.prefs)){ Diag.ap('ajustes','voz y ajustes traídos de otro aparato'); toast('Voz y ajustes puestos como en tus otros aparatos',4000); setTimeout(()=>{ if(!busy) location.reload(); },2500); } }catch(e){} return r; };
 /* «/ajustes subir»: este aparato manda su voz y ajustes a los demás */
 CMDS.splice(12,0,['/ajustes','«/ajustes»: trae la voz y los ajustes de tus otros aparatos · «/ajustes subir»: los de este aparato pasan a los demás',async r=>{ if(/sub/.test(String(r||''))){ _si204.call(localStorage,'mor_prefs_at',String(Date.now())); Sync.dirty=true; localStorage.removeItem('mor_sync_at'); await Sync.ahora(); toast('Ajustes subidos: los otros aparatos los cogerán al abrir Mor',5000); } else { localStorage.removeItem('mor_sync_at'); toast('Trayendo la voz y los ajustes de tus otros aparatos…',4000); await Sync.ahora(); } }]);
+
+/* =====================================================================
+   205. JUGUETÓN, BROMISTA Y UN POCO TRAVIESO (COMO EMO / EILIK)
+   - Zonas de tacto: arriba = caricia en la cabeza, en los ojos = «¡ay!»
+     (y a veces se venga de broma), abajo = cosquillas en la tripa.
+   - Personalidad (por defecto «juguetón»): más momentos, travesuras
+     (sacar la lengua, hacerse el dormido y dar un ¡BU!, silbar
+     disimulando, pedirte jugar) y habla con bromitas.
+   - Alturas de verdad: solo cuando le levantan de verdad (más de ~25 cm),
+     no por moverle un poco. Si sigue arriba, le da vértigo y pide bajar.
+   - Bordes: si el cuerpo avisa de un escalón, se asusta y se aparta
+     hacia un lado (sin echarse atrás a lo loco).
+   - Recuerdos: al entrar con el usuario, si la familia se mudó, la sigue y
+     deja la cuenta apuntando al sitio nuevo.
+   ===================================================================== */
+const Pers205={ TIPOS:{jugueton:{mom:.55,trav:1,cur:1,bost:1},bromista:{mom:.6,trav:1.3,cur:1,bost:1},timido:{mom:1.2,trav:.2,cur:.7,bost:1},dormilon:{mom:1.3,trav:.3,cur:.6,bost:3},curioso:{mom:.9,trav:.5,cur:1.8,bost:1},normal:{mom:1,trav:.4,cur:1,bost:1}},
+  tipo(){ const t=localStorage.getItem('mor_personalidad')||'jugueton'; return this.TIPOS[t]?t:'jugueton'; }, k(){ return this.TIPOS[this.tipo()]; } };
+try{ Prefs204.K.push('mor_personalidad'); }catch(e){}
+const _sp205=systemPrompt; systemPrompt=function(extra){ const s=_sp205.apply(this,arguments); try{ if(!Modo.robot()) return s; const t=Pers205.tipo();
+    const D={jugueton:'juguetón, bromista y un poco travieso: haces bromitas inocentes, chinchas con cariño, propones juegos y te ríes mucho',bromista:'muy bromista: casi siempre metes una bromita o un juego de palabras, sin pasarte',timido:'tímido y dulce: hablas bajito y te cuesta coger confianza',dormilón:'dormilón y tranquilo',dormilon:'dormilón y tranquilo',curioso:'muy curioso: preguntas por todo lo que ves',normal:'simpático y natural'};
+    return s+'\nTU PERSONALIDAD: eres '+(D[t]||D.jugueton)+'. Nunca bromas que hagan daño o den miedo de verdad.'; }catch(e){ return s; } };
+
+/* ---------------- ZONAS DE TACTO ---------------- */
+const _baj205=Tacto200.bajar.bind(Tacto200); Tacto200.bajar=function(e){ _baj205(e); if(this.p) this.p.zona=Tacto205.zona(e.clientX,e.clientY); };
+Tacto200.subir=function(){ const p=this.p; this.p=null; if(!p||Life.asleep) return; const dur=Date.now()-p.t; if(p.car||dur>=450||p.d>=30) return; Tacto205.toque(p.zona||'tripa'); };
+const Tacto205={ ult:{},
+  zona(x,y){ const f=$('face'); if(!f) return 'tripa'; const R=f.getBoundingClientRect(), ry=(y-R.top)/R.height, rx=(x-R.left)/R.width;
+    if(ry<.3) return 'cabeza'; if(ry<.62&&(Math.abs(rx-.3)<.13||Math.abs(rx-.7)<.13)) return rx<.5?'ojoL':'ojoR'; return ry>.62?'tripa':'cabeza'; },
+  puede(k,ms){ const a=Date.now(); if(a-(this.ult[k]||0)<ms) return false; this.ult[k]=a; return true; },
+  async toque(z){ if(Vida197.busy){ return; } const O=Ojos201; Vida197.busy=true; Animo200.sube(.03); face.lastInput=performance.now(); const S=n=>{ try{ Sfx.play(n); }catch(e){} };
+    try{
+      if(z==='cabeza'){ O.poner('feliz',1300); O.extra('mofletes',1600); face.ov={bot:1.45,mc:.3,mw:.36,tilt:6}; try{ Cabeza199.gesto('si'); }catch(e){} S('si'); squash(-.12); await sleep(1200); }
+      else if(z==='ojoL'||z==='ojoR'){ const izq=z==='ojoL'; S('susto'); face.ov={s:.9,top:-.2,ang:14,mw:.14,mc:-.1,tilt:izq?-8:8}; O.poner('xx',500); squash(.2);
+        if(this.puede('ayojo',30000)) try{ Robot.decir(rnd(['¡Ay, mi ojo!','¡Eh, que eso es mi ojo!','¡Uy! Me has dado en el ojo.']),'enfadado'); }catch(e){}
+        await sleep(700);
+        if(Math.random()<.45*Pers205.k().trav){ /* venganza de broma */ face.ov={top:-.45,ang:20,mw:.14,mc:-.05}; O.extra('enfado',900); await sleep(800); O.poner('feliz',900); face.ov={bot:1.45,mw:.4,mc:.3}; S('risa'); await sleep(900); } }
+      else { O.poner('feliz',1600); O.extra('mofletes',1600); S('risa'); for(let i=0;i<4;i++){ face.ov={bot:1.4,mw:.44,mc:.35,open:.15,tilt:i%2?8:-8}; squash(i%2?.2:-.15); await sleep(170); } }
+    } catch(e){} finally{ face.ov=null; Vida197.busy=false; } } };
+
+/* ---------------- TRAVESURAS ---------------- */
+const _mt205=Momentos201.tick.bind(Momentos201); Momentos201.tick=async function(){ const antes=this.prox; await _mt205(); if(this.prox!==antes){ const a=Date.now(); this.prox=a+(this.prox-a)*Pers205.k().mom; } };
+const _mh205=Momentos201.hacer.bind(Momentos201); Momentos201.hacer=async function(k){
+  /* a veces, en vez del momento normal, una travesura */
+  if(['lengua','bu','disimula','jugar'].includes(k)) return Trav205.hacer(k);
+  if(Math.random()<.4*Pers205.k().trav) return Trav205.elegir();
+  return _mh205(k); };
+const Trav205={ ult:{},
+  elegir(){ const P=Vista.persona, a=Date.now(), hay=P&&a-P.at<4000; const L=['lengua','disimula']; if(hay) L.push('bu','jugar'); return this.hacer(L[Math.floor(Math.random()*L.length)]); },
+  async hacer(k){ if(Momentos201.act||Vida197.busy) return; Momentos201.act=true; Vida197.busy=true; const O=Ojos201, S=n=>{ try{ Sfx.play(n); }catch(e){} }, X=Ojos201.x; let leng=null;
+    try{ Diag.ap('travesura',k);
+      if(k==='lengua'){ O.poner('guino',1400); face.ov={mw:.3,mc:.2,open:.1}; leng=mk201('ellipse',{cx:.12,cy:1.85,rx:.22,ry:.28,fill:'#ff7fb0'},X); S('risa'); squash(-.15); await sleep(1300); }
+      else if(k==='disimula'){ face.ov={mw:.1,open:.12,mc:0,top:-.8}; O.extra('notas',2200); face.tx=.8; face.ty=-.6; face.lastInput=performance.now(); await sleep(1100); face.tx=-.8; await sleep(900); face.tx=0; face.ty=0; O.poner('feliz',700); await sleep(700); }
+      else if(k==='bu'){ face.ov={top:1.05}; O.extra('zzz',1800); await sleep(2200); face.ov={s:1.35,open:.35,top:-1.15,mw:.3}; squash(-.5); S('susto'); if(Tacto205.puede('bu',10*60000)) try{ Robot.decir('¡BU!','sorprendido'); }catch(e){} await sleep(700); O.poner('feliz',1200); face.ov={bot:1.4,mw:.44,mc:.35}; S('risa'); await sleep(1100); }
+      else if(k==='jugar'){ if(!Tacto205.puede('jugar',20*60000)) return; O.poner('estrella',1200); for(let i=0;i<3;i++){ squash(i%2?.25:-.2); await sleep(180); }
+        try{ Robot.decir(rnd(['¿Jugamos a algo? Te reto a piedra, papel o tijera.','¡Me aburro! ¿Jugamos al escondite?','¿A que no me ganas a piedra, papel o tijera?','Tengo un juego: Simón dice… ¿te atreves?']),'feliz'); }catch(e){} await sleep(800); }
+    } catch(e){} finally{ if(leng) leng.remove(); face.ov=null; Vida197.busy=false; Momentos201.act=false; } } };
+CMDS.splice(12,0,['/personalidad','Cómo es Mor: jugueton, bromista, timido, dormilon, curioso o normal',r=>{ const t=Vida.norm(String(r||'').trim()).replace('ó','o'); if(Pers205.TIPOS[t]){ localStorage.setItem('mor_personalidad',t); toast('Ahora Mor es '+t,4000); } else toast('Personalidad: '+Pers205.tipo()+'. Opciones: jugueton, bromista, timido, dormilon, curioso, normal',7000); }]);
+
+/* ---------------- ALTURAS DE VERDAD ---------------- */
+Brazos200.mov=()=>{};   /* el aviso viejo saltaba con cualquier meneo */
+const Altura205={ arriba:false, desde:0, ev:null, quietoDesde:0, ult:0, vert:0, avisado:false,
+  mov(e){ if(!Modo.robot()) return; const A=e.acceleration, G=e.accelerationIncludingGravity, dt=Math.min(.1,(e.interval||16)/1000); if(!A||!G||A.x==null||G.x==null) return;
+    try{ if(Cuerpo.l||Cuerpo.r||Cuerpo.modo) { this.ev=null; return; } }catch(x){}
+    const gx=G.x-A.x, gy=G.y-A.y, gz=G.z-A.z, gn=Math.hypot(gx,gy,gz)||9.8, up=(A.x*gx+A.y*gy+A.z*gz)/gn, m=Math.hypot(A.x,A.y,A.z), a=Date.now();
+    /* un «evento» de movimiento: se integra la subida/bajada y al pararse se corrige la deriva (velocidad final = 0) */
+    if(!this.ev){ if(Math.abs(up)>1.3) this.ev={v:0,h:0,t:0,vs:[]}; else { this.reposo(m,a); return; } }
+    const E=this.ev; E.v+=up*dt; E.t+=dt; E.vs.push([E.t,E.v]);
+    if(m<.35){ E.q=(E.q||0)+dt; } else E.q=0;
+    if(E.q>.35||E.t>3){ const T=E.t, vf=E.v; let h=0, tp=0; for(const [t,v] of E.vs){ h+=(v-vf*t/T)*(t-tp); tp=t; } this.ev=null; this.fin(h,a); } },
+  fin(h,a){ if(h>.25&&!this.arriba){ this.arriba=true; this.desde=a; this.avisado=false; Diag.ap('altura','me han levantado (~'+Math.round(h*100)+' cm)'); Brazos200.cogido(); }
+    else if(h<-.2&&this.arriba){ this.arriba=false; Diag.ap('altura','ya en el suelo'); Brazos200.dejado(); } },
+  reposo(m,a){ /* quieto del todo un buen rato: está apoyado en algún sitio */ if(m<.12){ if(!this.quietoDesde) this.quietoDesde=a; } else this.quietoDesde=0;
+    if(this.arriba&&this.quietoDesde&&a-this.quietoDesde>6000){ this.arriba=false; } },
+  tick(){ const a=Date.now(); if(!this.arriba||Life.asleep) return;
+    if(a-this.desde>4000&&!this.avisado&&!Vida197.busy){ this.avisado=true; const O=Ojos201; O.extra('sudor',4000); O.poner('puntos',1500); face.ov={s:.85,top:-1.15,mw:.18,mc:-.1,shake:.03}; setTimeout(()=>{ if(!Vida197.busy) face.ov=null; },2500);
+      try{ Sfx.play('susto'); Robot.decir(rnd(['¡Uy, qué alto! ¿Me bajas?','¡Que me da vértigo! Bájame, porfa.','¡Socorro, las alturas! Al suelo, al suelo.']),'asustado'); }catch(e){} } } };
+addEventListener('devicemotion',e=>{ try{ Altura205.mov(e); }catch(x){} });
+setInterval(()=>{ try{ Altura205.tick(); }catch(e){} },500);
+
+/* ---------------- BORDES ---------------- */
+const Bordes205={ ult:0,
+  async reaccion(){ const a=Date.now(); if(a-this.ult<4000) return; this.ult=a; const O=Ojos201;
+    O.poner('puntos',1200); O.extra('sudor',2500); O.extra('exclama',900); squash(-.3); try{ Sfx.play('susto'); }catch(e){}
+    if(a-(this.dicho||0)>60000){ this.dicho=a; try{ Robot.decir(rnd(['¡Uy, un escalón! Por ahí no voy.','¡Ojo, que aquí hay un borde!','¡Casi me caigo! Mejor por otro lado.']),'asustado'); }catch(e){} }
+    try{ const C=Cuerpo; if(!C.on) return; const modo=C.modo; C.modo='borde'; C.mover(0,0); await sleep(300); C.mover(-35,-35,250); await sleep(350); const g=Math.random()<.5?1:-1; C.mover(40*g,-40*g,550); await sleep(650); C.mover(0,0); C.modo=modo==='borde'?null:modo; }catch(e){} } };
+const _dap205=Diag.ap.bind(Diag); Diag.ap=function(k,v){ try{ if(k==='cuerpo'&&/^borde/.test(String(v))) Bordes205.reaccion(); }catch(e){} return _dap205.apply(this,arguments); };
+
+/* ---------------- RECUERDOS: seguir la mudanza al entrar y dejar la cuenta al día ---------------- */
+const _ent205=Nube203.entrar.bind(Nube203); Nube203.entrar=async function(u,p){ const ok=await _ent205(u,p); if(!ok) return ok;
+  try{ const v=(await Mas.api('/api/estado/'+Mas.codigo()+'/mudanza')).valor; if(v&&v.nueva&&/^mor-[a-z0-9]{4,40}$/.test(v.nueva)&&v.nueva!==Mas.codigo()){
+      localStorage.setItem('mor_familia',v.nueva); localStorage.removeItem('mor_dbp_idx'); localStorage.removeItem('mor_sync_at'); try{ await MorNube.probar(); }catch(e){}
+      try{ Sync.busy=false; await Sync.ahora(); await Mas.bajarCuenta(); }catch(e){}
+      try{ await this.guardar(u,p); }catch(e){} Diag.ap('nube','cuenta puesta al día con la familia nueva'); } }catch(e){}
+  return ok; };
 
 /* =====================================================================
    15. DESPERTAR

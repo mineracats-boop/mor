@@ -67,3 +67,7 @@ Todo se conecta pinchando cables o apretando tornillitos. La **protoboard hace d
 
 ## Cabeza que sube y baja (2.º servo)
 Si el diseño lleva un segundo servo para inclinar el móvil, va al GPIO21 (señal), VIN y GND. Montadlo para que **a 90° el móvil mire recto** y a más grados mire hacia arriba. Mor lo usa para buscar la cara cuando desde el suelo solo ve piernas y, como Looi, para asentir, agachar la cabeza cuando está triste, mirar arriba y escanear (v143). Va en el pedido de diciembre (2.º MG90S). Si no lo montáis, no pasa nada: el cuello de lado a lado sigue igual.
+
+
+## Sensores de borde (opcional, para escaleras)
+2 × TCRT5000 (módulo con salida DO) mirando al suelo delante, a 1-2 cm: DO izquierdo → GPIO34, DO derecho → GPIO35, VCC → fila +, GND → fila −. En `mor_cuerpo.ino` poner `CON_BORDES = true`. Mor (v154) se asusta, avisa y se aparta hacia un lado cuando la placa dice «E,borde».
