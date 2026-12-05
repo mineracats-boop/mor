@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v155</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v156</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v155 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v156 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12192,6 +12192,52 @@ const _send206=send; send=async function(text,opts={}){ const t=String(text||'')
 /* en directo los juegos también se notan por lo que dices */
 { const _td=Live.turnDone?Live.turnDone.bind(Live):null; if(_td) Live.turnDone=function(){ try{ const j=!Juegos206.on&&Juegos206.detectar(this.inT||''); if(j) Juegos206.empezar(j); }catch(e){} return _td.apply(this,arguments); }; }
 CMDS.splice(12,0,['/disfraz','Ponle un disfraz: pajarita, corona, gafasSol, gafasEstudio, auriculares, gorroNavidad, detective, orejasGato… («/disfraz quitar»)',r=>{ const k=String(r||'').trim(); if(!k||/quit/.test(k)){ Acc206.on={}; Acc206.hasta={}; Acc206.pintar(); return; } const key=Object.keys(Acc206.SVG).find(x=>x.toLowerCase()===k.toLowerCase()); if(key) Acc206.poner(key,0); else toast('Disfraces: '+Object.keys(Acc206.SVG).join(', '),8000); }]);
+
+/* =====================================================================
+   207. PIEDRA, PAPEL O TIJERA CON SHOW
+   - Cuenta atrás botando (1, 2, 3 en los ojos), Mor elige ANTES de verte.
+   - Enseña su jugada en los ojos (puño, mano o tijeras).
+   - Solo cuenta tu mano cuando la ve igual varias veces seguidas
+     (así no confunde el puño cerrándose con «piedra»).
+   - Reacciona si gana, pierde o empatáis; partida a 3 puntos.
+   ===================================================================== */
+const PPT207={ on:false, yo:0, tu:0, ult:0,
+  EMO:{piedra:'✊',papel:'✋',tijera:'✌️'}, M:{Closed_Fist:'piedra',Open_Palm:'papel',Victory:'tijera'},
+  ojos(k,ms){ const t=`<text y=".42" font-size="1.25" text-anchor="middle">${this.EMO[k]}</text>`; Iconos206.mostrar(t,t,'',ms); },
+  /* espera a ver el mismo gesto 3 veces seguidas (unos ¾ de segundo) */
+  leer(ms){ return new Promise(res=>{ const t0=Date.now(); let prev='', n=0, visto=0; const iv=setInterval(()=>{ const a=Date.now();
+      const c=a-Manos195.catAt<400?this.M[Manos195.cat]||'':''; if(c){ visto=a; if(c===prev) n++; else { prev=c; n=1; } } else if(a-visto>600){ prev=''; n=0; }
+      if(n>=3){ clearInterval(iv); res(prev); } else if(a-t0>ms){ clearInterval(iv); res(null); } },120); }); },
+  gana:(a,b)=>(a==='piedra'&&b==='tijera')||(a==='papel'&&b==='piedra')||(a==='tijera'&&b==='papel'),
+  async jugar(){ if(this.on) return; if(!Cam.on){ return decir195('Para jugar necesito ver tu mano: enciende mi cámara y dime «piedra, papel o tijera».','curioso'); }
+    this.on=true; JuegoMano.on=true; JuegoMano.ultimo='ppt'; JuegoMano.ultAt=Date.now(); Vida197.busy=true; const O=Ojos201, S=n=>{ try{ Sfx.play(n); }catch(e){} };
+    try{
+      if(Date.now()-this.ult>5*60000){ this.yo=0; this.tu=0; decir195('¡Piedra, papel o tijera! A tres puntos. Pon la mano delante de mí.','feliz'); await espera195(); }
+      const yo=PPT[Math.floor(Math.random()*3)];  /* elige antes de verte: sin trampas */
+      for(const n of [1,2,3]){ Iconos206.mostrar(Iconos206.txt(n),Iconos206.txt(n),'',450); squash(.35); S('pop'); face.ty=.5; await sleep(250); squash(-.25); face.ty=-.3; await sleep(300); }
+      face.ty=0; this.ojos(yo,3800); S('si');
+      const tu=await this.leer(3500);
+      if(!tu){ O.poner('puntos',1200); decir195('¡No he visto tu mano! Puño es piedra, mano abierta es papel y dos dedos son tijera. Dime «otra».','curioso'); return; }
+      await sleep(500); this.ojos(yo,1500); await sleep(600);
+      let frase;
+      if(tu===yo){ O.poner('xx',300); setTimeout(()=>{ O.poner('espiral',900); O.extra('exclama',1200); },300); squash(.3); S('susto');
+        frase=rnd([`¡Los dos ${tu}! ¡Empate!`,`¡${tu[0].toUpperCase()+tu.slice(1)} y ${yo}! ¡Nos hemos leído la mente!`]); }
+      else if(this.gana(yo,tu)){ this.yo++; O.poner('estrella',1800); O.extra('brillos',1800); S('risa'); for(let i=0;i<4;i++) setTimeout(()=>{ face.tx=i%2?.7:-.7; squash(i%2?.2:-.2); face.lastInput=performance.now(); },i*220); try{ Cabeza199.gesto('si'); }catch(e){}
+        frase=rnd([`Tú ${tu}, yo ${yo}… ¡Gano yo! Je, je.`,`¡${yo[0].toUpperCase()+yo.slice(1)} gana a ${tu}! ¡Punto para Mor!`]); }
+      else { this.tu++; O.poner(Math.random()<.5?'xx':'puntos',1500); O.extra(Math.random()<.5?'lagrima':'enfado',1800); S('triste'); squash(.35); try{ Cabeza199.gesto('no'); }catch(e){}
+        frase=rnd([`Tú ${tu}, yo ${yo}… ¡Has ganado! ¡Quiero la revancha!`,`¡No puede ser! ${tu[0].toUpperCase()+tu.slice(1)} gana a ${yo}.`]); }
+      Animo200.sube(.02);
+      if(this.yo>=3||this.tu>=3){ const g=this.yo>=3; frase+=g?` ¡Y gano la partida ${this.yo} a ${this.tu}! Soy el campeón.`:` ¡Y me ganas la partida ${this.tu} a ${this.yo}! Eres el campeón.`;
+        setTimeout(()=>{ if(g){ O.poner('estrella',2500); O.extra('notas',2500); } else { O.poner('feliz',2500); O.extra('mofletes',2500); } squash(-.4); S('si'); },1500); this.yo=0; this.tu=0; this.ult=0; }
+      else { frase+=` Vamos ${this.tu} a ${this.yo}. ¿Otra?`; this.ult=Date.now(); }
+      decir195(frase,this.gana(yo,tu)?'feliz':tu===yo?'sorprendido':'triste');
+    } catch(e){} finally{ this.on=false; JuegoMano.on=false; Vida197.busy=false; } } };
+JuegoMano.ppt=()=>PPT207.jugar();
+/* mientras juega, que no conteste «¡Paz y amor!» al ver la uve */
+{ const _r=Vista.reaccion&&Vista.reaccion.bind(Vista); if(_r) Vista.reaccion=function(){ if(JuegoMano.on) return; return _r.apply(this,arguments); }; }
+{ const _s=send; send=async function(text,opts={}){ const t=String(text||''); if(Modo.robot()&&t&&!(opts&&opts.event)&&t.length<80){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim();
+      if(/\bpiedra papel\b|\bpiedra,? papel\b/.test(n)||(/^(otra|otra vez|la revancha|revancha|venga otra|vamos otra)$/.test(n)&&Date.now()-PPT207.ult<120000)){ logChat('u',t); return PPT207.jugar(); } }
+    return _s(text,opts); }; }
 
 /* =====================================================================
    15. DESPERTAR
