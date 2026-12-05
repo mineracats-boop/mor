@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v154</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v155</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v154 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v155 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12011,6 +12011,187 @@ const _ent205=Nube203.entrar.bind(Nube203); Nube203.entrar=async function(u,p){ 
       try{ Sync.busy=false; await Sync.ahora(); await Mas.bajarCuenta(); }catch(e){}
       try{ await this.guardar(u,p); }catch(e){} Diag.ap('nube','cuenta puesta al día con la familia nueva'); } }catch(e){}
   return ok; };
+
+/* =====================================================================
+   206. EL SHOW DE MOR: disfraces que van con lo que hace
+   - Disfraces en la cara: pajarita de presentador, gorro de Papá Noel,
+     corona, gafas de sol, gafas de estudiar, auriculares, gorro de dormir,
+     gorra de detective, orejas y bigotes de animal…
+   - Animales: «¿cómo hace el gato?» → orejas, bigotes y ¡miau!
+   - Reloj y tiempo en los ojos (hora; sol, nubes, lluvia, nieve).
+   - Concentración (pomodoro) con gafas de estudiar y fiesta al acabar.
+   - Si se cae: ojos en espiral y pide que le levanten.
+   - Hambre de batería: cara de hambre y «¡ñam!» al enchufarle.
+   - Bailes: robot, disco (gafas de sol), salsa y lento (auriculares).
+   - Juegos con show: trivial / qué prefieres (pajarita de presentador),
+     veo veo / adivina el número (gorra de detective), con efectos al
+     acertar, fallar y al final.
+   - Despertador: «despiértame a las 7:30» → gorro de dormir, se estira,
+     canta y te llama hasta que le tocas o le hablas.
+   ===================================================================== */
+const Acc206={ g:null, on:{}, hasta:{}, SLOT:{pajarita:'cuello',gorroNavidad:'cabeza',corona:'cabeza',auriculares:'cabeza',gorroDormir:'cabeza',detective:'cabeza',orejasGato:'cabeza',orejasPerro:'cabeza',cuernos:'cabeza',gafasSol:'ojos',gafasEstudio:'ojos',bigotes:'cara',narizCerdo:'cara'},
+  SVG:{ pajarita:'<g transform="translate(0,2.2)"><path d="M0 0 L-.6 -.32 L-.6 .32Z M0 0 L.6 -.32 L.6 .32Z" fill="#ff4d6d"/><circle r=".12" fill="#c9184a"/></g>',
+    gorroNavidad:'<g transform="translate(.35,-1.42) rotate(10)"><path d="M-1.15 0 Q-.3 -1.05 .95 -.85 Q1.05 -.35 1 0Z" fill="#e63946"/><rect x="-1.25" y="-.13" width="2.35" height=".3" rx=".15" fill="#f4f4f4"/><circle cx=".97" cy="-.86" r=".2" fill="#f4f4f4"/></g>',
+    corona:'<g transform="translate(0,-1.55)"><path d="M-.9 .25 L-.9 -.35 L-.45 0 L0 -.55 L.45 0 L.9 -.35 L.9 .25Z" fill="#ffd166"/><circle cy="-.55" r=".09" fill="#ef476f"/><circle cx="-.9" cy="-.35" r=".07" fill="#06d6a0"/><circle cx=".9" cy="-.35" r=".07" fill="#06d6a0"/></g>',
+    gafasSol:'<g opacity=".93"><rect x="-2.3" y="-.75" width="1.85" height="1.2" rx=".45" fill="#111"/><rect x=".45" y="-.75" width="1.85" height="1.2" rx=".45" fill="#111"/><path d="M-.45 -.35 Q0 -.55 .45 -.35" stroke="#111" stroke-width=".14" fill="none"/><path d="M-2 -.55 L-1.5 -.6" stroke="#fff" stroke-width=".08" opacity=".5"/></g>',
+    gafasEstudio:'<g fill="none" stroke="#ffd166" stroke-width=".1"><circle cx="-1.38" cy="-.15" r="1.05"/><circle cx="1.38" cy="-.15" r="1.05"/><path d="M-.33 -.3 Q0 -.5 .33 -.3"/></g>',
+    auriculares:'<g><path d="M-2.45 0 Q-2.5 -2.25 0 -2.25 Q2.5 -2.25 2.45 0" fill="none" stroke="#9b5de5" stroke-width=".17"/><rect x="-2.8" y="-.35" width=".55" height=".9" rx=".22" fill="#9b5de5"/><rect x="2.25" y="-.35" width=".55" height=".9" rx=".22" fill="#9b5de5"/></g>',
+    gorroDormir:'<g transform="translate(.3,-1.4) rotate(8)"><path d="M-1.1 0 Q-.2 -1 1.4 -.4 Q1.2 -.15 1 0Z" fill="#4361ee"/><rect x="-1.2" y="-.12" width="2.3" height=".28" rx=".14" fill="#f4f4f4"/><circle cx="1.42" cy="-.38" r=".18" fill="#f4f4f4"/><text x="-.3" y="-.35" font-size=".35" fill="#ffd166">★</text></g>',
+    detective:'<g><path d="M-1.2 -1.32 L-1 -2.25 Q0 -2.6 1 -2.25 L1.2 -1.32Z" fill="#8d6e63"/><path d="M-1.12 -1.6 H1.12" stroke="#4e342e" stroke-width=".2"/><rect x="-1.55" y="-1.4" width="3.1" height=".2" rx=".1" fill="#6d4c41"/><path d="M-.6 -1.75 L.6 -1.75" stroke="#a1887f" stroke-width=".08"/></g>',
+    orejasGato:'<g fill="#7fd8ff"><path d="M-2.1 -1.05 L-1.75 -2.1 L-1.05 -1.35Z"/><path d="M2.1 -1.05 L1.75 -2.1 L1.05 -1.35Z"/><path d="M-1.85 -1.25 L-1.72 -1.8 L-1.35 -1.4Z M1.85 -1.25 L1.72 -1.8 L1.35 -1.4Z" fill="#ff7fb0"/></g>',
+    bigotes:'<g stroke="#7fd8ff" stroke-width=".06" stroke-linecap="round"><path d="M-.55 1.45 L-1.6 1.25 M-.55 1.6 L-1.65 1.6 M-.55 1.75 L-1.6 1.95 M.55 1.45 L1.6 1.25 M.55 1.6 L1.65 1.6 M.55 1.75 L1.6 1.95"/></g>',
+    orejasPerro:'<g fill="#c08552"><path d="M-2.05 -1.1 Q-2.9 -.6 -2.5 .8 Q-2.1 .3 -1.75 -.6Z"/><path d="M2.05 -1.1 Q2.9 -.6 2.5 .8 Q2.1 .3 1.75 -.6Z"/></g>',
+    cuernos:'<g fill="#e9e3d5"><path d="M-1.6 -1.25 Q-2.3 -1.6 -2.2 -2.15 Q-1.9 -1.75 -1.25 -1.5Z"/><path d="M1.6 -1.25 Q2.3 -1.6 2.2 -2.15 Q1.9 -1.75 1.25 -1.5Z"/></g>',
+    narizCerdo:'<g transform="translate(0,1.05)"><ellipse rx=".42" ry=".3" fill="#ff8fab"/><ellipse cx="-.13" rx=".06" ry=".1" fill="#c9184a"/><ellipse cx=".13" rx=".06" ry=".1" fill="#c9184a"/></g>' },
+  montar(){ if(this.g) return; Ojos201.montar(); this.g=mk201('g',{},$('head')); },
+  pintar(){ this.montar(); const a=Date.now(); for(const k in this.hasta) if(this.hasta[k]&&a>this.hasta[k]){ delete this.on[k]; delete this.hasta[k]; }
+    const L=Object.keys(this.on), ocup=new Set(L.map(k=>this.SLOT[k]));
+    /* temporada: gorro de Papá Noel del 1 de diciembre al 6 de enero si no lleva otra cosa en la cabeza */
+    const d=new Date(), nav=(d.getMonth()===11)||(d.getMonth()===0&&d.getDate()<=6); let cumple=false; try{ cumple=Object.values(Mas.cumples()).includes(Mas.mmdd()); }catch(e){}
+    if(Life.asleep&&!ocup.has('cabeza')) L.push('gorroDormir'); else if(cumple&&!ocup.has('cabeza')) L.push('corona'); else if(nav&&!ocup.has('cabeza')&&!Life.asleep) L.push('gorroNavidad');
+    const h=L.map(k=>this.SVG[k]||'').join(''); if(h!==this._h){ this._h=h; this.g.innerHTML=h; } },
+  poner(k,ms=0){ if(!this.SVG[k]) return; const s=this.SLOT[k]; for(const o of Object.keys(this.on)) if(this.SLOT[o]===s){ delete this.on[o]; delete this.hasta[o]; } this.on[k]=1; this.hasta[k]=ms?Date.now()+ms:0; this.pintar(); },
+  quitar(...ks){ for(const k of ks){ delete this.on[k]; delete this.hasta[k]; } this.pintar(); } };
+setInterval(()=>{ try{ Acc206.pintar(); }catch(e){} },700);
+
+/* ---------- iconos dentro de los ojos (reloj y tiempo) ---------- */
+Ojos201.F.vacio='M0 0';
+const Iconos206={ g:{}, montar(){ if(this.g.L) return; Ojos201.montar(); for(const s of ['L','R']) this.g[s]=mk201('g',{},$('eye'+s)); this.c=mk201('g',{},$('head')); },
+  mostrar(l,r,c,ms=4000){ this.montar(); Ojos201.poner('vacio',ms); this.g.L.innerHTML=l; this.g.R.innerHTML=r; this.c.innerHTML=c||''; clearTimeout(this.t); this.t=setTimeout(()=>{ this.g.L.innerHTML=this.g.R.innerHTML=this.c.innerHTML=''; },ms); },
+  txt(t,col='#7fd8ff'){ return `<text y=".38" font-size="1.05" font-weight="800" text-anchor="middle" fill="${col}" font-family="system-ui">${t}</text>`; },
+  ICON:{ sol:'<circle r=".5" fill="#ffd166"/>'+[0,45,90,135,180,225,270,315].map(a=>`<line x1="0" y1="-.68" x2="0" y2="-.92" stroke="#ffd166" stroke-width=".12" stroke-linecap="round" transform="rotate(${a})"/>`).join(''),
+    nube:'<path d="M-.75 .3 Q-.95 -.15 -.5 -.25 Q-.4 -.7 .05 -.55 Q.35 -.85 .6 -.45 Q.95 -.35 .8 .05 Q.9 .3 .6 .3Z" fill="#dff1ff"/>',
+    lluvia:'<path d="M-.75 .05 Q-.95 -.4 -.5 -.5 Q-.4 -.95 .05 -.8 Q.35 -1.1 .6 -.7 Q.95 -.6 .8 -.2 Q.9 .05 .6 .05Z" fill="#b8d8f0"/><path d="M-.4 .3 l-.12 .3 M0 .3 l-.12 .3 M.4 .3 l-.12 .3" stroke="#7fd8ff" stroke-width=".1" stroke-linecap="round"/>',
+    nieve:'<path d="M-.75 .05 Q-.95 -.4 -.5 -.5 Q-.4 -.95 .05 -.8 Q.35 -1.1 .6 -.7 Q.95 -.6 .8 -.2 Q.9 .05 .6 .05Z" fill="#eef7ff"/><text y=".75" font-size=".5" text-anchor="middle" fill="#fff">✻ ✻</text>',
+    niebla:'<path d="M-.8 -.3 H.8 M-.6 0 H.7 M-.8 .3 H.6" stroke="#cfe3ef" stroke-width=".14" stroke-linecap="round"/>' },
+  reloj(ms=4500){ const d=new Date(); this.mostrar(this.txt(String(d.getHours()).padStart(2,'0')),this.txt(String(d.getMinutes()).padStart(2,'0')),'<text x="0" y=".2" font-size="1" font-weight="800" text-anchor="middle" fill="#7fd8ff">:</text>',ms); },
+  tiempo(desc,ms=4500){ const n=Vida.norm(desc||''); const k=/niev/.test(n)?'nieve':/lluv|llovizn|chubasc|torment/.test(n)?'lluvia':/niebla/.test(n)?'niebla':/nublado|nubes/.test(n)&&!/casi despejado/.test(n)?'nube':'sol';
+    this.mostrar(this.ICON[k],this.ICON[k===('sol')?'sol':k],'',ms); return k; } };
+/* la hora: cuando te la dice (local o en directo) */
+try{ const _rh206=Reflejos.hora.bind(Reflejos); Reflejos.hora=function(){ try{ Iconos206.reloj(); }catch(e){} return _rh206.apply(this,arguments); }; }catch(e){}
+const _tl206=Live.tools.bind(Live); Live.tools=async function(calls){ try{ for(const c of calls||[]){ if(c&&c.name==='que_hora_es'&&/\b(hora|horas)\b/i.test(Vida.norm((this.inT||'')+' '+((_ultU198&&_ultU198.t)||'')))) setTimeout(()=>Iconos206.reloj(),300);
+      if(c&&c.name==='consultar_tiempo') setTimeout(async()=>{ try{ const t=await Weather.get((c.args||{}).ciudad||(c.args||{}).city); const m=(t||'').match(/\d+°C \(sensación [^)]*\), ([^,]+),/); if(m) Iconos206.tiempo(m[1]); }catch(e){} },400); } }catch(e){} return _tl206(calls); };
+
+/* ---------- animales ---------- */
+const Animales206={ A:{gato:['¡Miau! ¡Miaaau!',['orejasGato','bigotes']],perro:['¡Guau, guau!',['orejasPerro']],vaca:['¡Muuuu!',['cuernos']],cerdo:['¡Oink, oink!',['narizCerdo']],cerdito:['¡Oink, oink!',['narizCerdo']],pato:['¡Cuac, cuac!',[]],oveja:['¡Beeee!',[]],gallo:['¡Kikirikí!',[]],rana:['¡Croac, croac!',[]],leon:['¡Grrroaaar!',[]],burro:['¡Iii-aaa!',[]],raton:['¡Iiiii, iiii!',['orejasGato']],lobo:['¡Auuuuuh!',['orejasPerro']],pollito:['¡Pío, pío!',[]],caballo:['¡Hiiiiii!',[]]},
+  pide(t){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,''); const m=n.match(/(?:como|que) (?:hace|dice|hacen|dicen) (?:el|la|un|una|los|las)? ?([a-z]+)|(?:haz|imita|hazme) (?:de |el |la |a un |a una |un |una )?([a-z]+)/); const k=m&&(m[1]||m[2]); return k&&this.A[k.replace(/s$/,'')]?k.replace(/s$/,''):null; },
+  async hacer(k){ const [son,acc]=this.A[k]; acc.forEach(a=>Acc206.poner(a,4500)); Ojos201.poner(k==='leon'||k==='lobo'?'':'feliz',1500); squash(-.25); try{ Sfx.play('pop'); }catch(e){}
+    try{ Robot.decir(son,'feliz'); }catch(e){} Animo200.sube(.03); } };
+
+/* ---------- concentración (pomodoro) ---------- */
+const Pomo206={ on:false, fin:0, ultAviso:0,
+  empezar(min){ min=Math.max(1,Math.min(120,min||25)); this.on=true; this.fin=Date.now()+min*60000; this.ultAviso=Date.now(); Acc206.poner('gafasEstudio');
+    setEmotion('concentrado',4000); try{ Robot.decir(`¡Vamos! ${min} minutos de concentración. Yo me quedo calladito a tu lado.`,'concentrado'); }catch(e){} Iconos206.mostrar(Iconos206.txt(String(min)),Iconos206.txt('min').replace('font-size="1.05"','font-size=".6"'),'',3000); },
+  parar(dicho){ if(!this.on) return; this.on=false; Acc206.quitar('gafasEstudio'); if(dicho) try{ Robot.decir('Vale, paramos. ¡Buen trabajo!','feliz'); }catch(e){} },
+  tick(){ if(!this.on) return; const a=Date.now(), quedan=Math.ceil((this.fin-a)/60000);
+    if(a>=this.fin){ this.on=false; Acc206.quitar('gafasEstudio'); Ojos201.poner('estrella',2500); Ojos201.extra('brillos',2500); Ojos201.extra('notas',2500); squash(-.35); try{ Sfx.play('si'); setTimeout(()=>Sfx.play('risa'),400); Robot.decir('¡Tiempo! Lo has hecho genial. Ahora toca un descanso de cinco minutos.','feliz'); }catch(e){} Animo200.sube(.08); return; }
+    if(a-this.ultAviso>5*60000&&!Vida197.busy){ this.ultAviso=a; Iconos206.mostrar(Iconos206.txt(String(quedan)),Iconos206.txt('min').replace('font-size="1.05"','font-size=".6"'),'',2500); } } };
+setInterval(()=>{ try{ Pomo206.tick(); }catch(e){} },5000);
+/* en concentración no hace travesuras ni explora */
+{ const _mt=Momentos201.tick.bind(Momentos201); Momentos201.tick=async function(){ if(Pomo206.on||Juegos206.on) return; return _mt(); }; const _ct=Curioso200.tick.bind(Curioso200); Curioso200.tick=async function(){ if(Pomo206.on||Juegos206.on) return; return _ct(); }; }
+
+/* ---------- se ha caído ---------- */
+const Caida206={ derechoDesde:0, golpe:0, tumbadoDesde:0, caido:false, ultPide:0, veces:0, okDesde:0,
+  mov(e){ if(!Modo.robot()||Life.asleep) return; const A=e.acceleration, G=e.accelerationIncludingGravity; if(!G||G.x==null) return; const a=Date.now();
+    const gx=G.x-(A&&A.x||0), gy=G.y-(A&&A.y||0), gz=G.z-(A&&A.z||0), gn=Math.hypot(gx,gy,gz)||9.8, m=A&&A.x!=null?Math.hypot(A.x,A.y,A.z):0;
+    if(m>11||Math.hypot(G.x,G.y,G.z)<3) this.golpe=a;
+    const derecho=Math.abs(gx)/gn>.72, tumbado=Math.abs(gz)/gn>.8||Math.abs(gy)/gn>.85;
+    if(derecho){ if(!this.derechoDesde) this.derechoDesde=a; this.tumbadoDesde=0; if(this.caido){ if(!this.okDesde) this.okDesde=a; if(a-this.okDesde>1000) this.levantado(); } return; }
+    this.okDesde=0; if(!tumbado){ this.derechoDesde=0; return; }
+    if(!this.tumbadoDesde) this.tumbadoDesde=a;
+    try{ if(Altura205.arriba) return; }catch(x){}
+    if(!this.caido&&this.derechoDesde&&this.tumbadoDesde-this.derechoDesde>20000&&a-this.golpe<2500&&a-this.tumbadoDesde>1200){ this.caido=true; this.veces=0; this.pide(); }
+    if(this.caido&&a-this.ultPide>25000&&this.veces<3) this.pide(); },
+  pide(){ this.ultPide=Date.now(); this.veces++; Ojos201.poner('espiral',3000); Ojos201.extra('sudor',3000); try{ Sfx.play('susto'); Robot.decir(rnd(['¡Me he caído! ¿Me levantas?','¡Ay! Estoy patas arriba. ¡Ayuda!','Uy, qué golpe… ¿me pones derecho?']),'asustado'); }catch(e){} },
+  levantado(){ this.caido=false; this.okDesde=0; this.derechoDesde=Date.now(); Ojos201.poner('feliz',1500); Ojos201.extra('mofletes',1500); squash(.3); try{ Robot.decir(rnd(['¡Gracias! Ya estoy bien.','¡Uf, menos mal! Gracias.']),'feliz'); }catch(e){} } };
+addEventListener('devicemotion',e=>{ try{ Caida206.mov(e); }catch(x){} });
+
+/* ---------- hambre de batería ---------- */
+const Hambre206={ ultCara:0, ultDicho:0, ultComer:0, antesCarga:Ahorro.carga,
+  async cara(){ if(Vida197.busy) return; Vida197.busy=true; try{ face.ov={s:1.15,top:-1.15,ang:-10,mw:.2,mc:-.05}; for(let i=0;i<3;i++){ face.ov={s:1.15,top:-1.15,ang:-10,mw:.22,open:.2}; await sleep(220); face.ov={s:1.15,top:-1.15,ang:-10,mw:.22,open:0}; await sleep(220); } } finally{ face.ov=null; Vida197.busy=false; } },
+  async comer(){ if(Vida197.busy) return; Vida197.busy=true; try{ for(let i=0;i<4;i++){ face.ov={bot:1.45,mw:.3,open:.25,mc:.2}; await sleep(180); face.ov={bot:1.45,mw:.3,open:0,mc:.3}; await sleep(180); } Ojos201.poner('feliz',1500); Ojos201.extra('mofletes',1800); try{ Sfx.play('si'); }catch(e){} } finally{ face.ov=null; Vida197.busy=false; } },
+  tick(){ if(!Modo.robot()||Life.asleep) return; const a=Date.now(), b=Ahorro.bat, c=Ahorro.carga;
+    if(c&&!this.antesCarga&&b<.6&&a-this.ultComer>30*60000){ this.ultComer=a; this.comer(); try{ Robot.decir(rnd(['¡Ñam, ñam! ¡Qué rico!','¡Por fin comida! Gracias.']),'feliz'); }catch(e){} }
+    this.antesCarga=c;
+    if(!c&&b<.25){ if(a-this.ultCara>15*60000){ this.ultCara=a; this.cara(); }
+      if(a-this.ultDicho>40*60000){ this.ultDicho=a; try{ Robot.decir(rnd(['Tengo hambre… ¿me das de comer? Enchúfame un ratito.','Mi tripa de batería hace ruidos… ¿me cargas?']),'triste'); }catch(e){} } } } };
+setInterval(()=>{ try{ Hambre206.tick(); }catch(e){} },30000);
+
+/* ---------- bailes ---------- */
+const Baila206={ act:false,
+  elegir(per){ if(per&&per<420) return 'disco'; if(per&&per>800) return 'lento'; return ['robot','disco','salsa','lento'][Math.floor(Math.random()*4)]; },
+  async hacer(estilo,per){ if(this.act||Vida197.busy) return; this.act=true; Vida197.busy=true; estilo=estilo||this.elegir(per); const p=Math.max(260,Math.min(900,per||({robot:500,disco:380,salsa:450,lento:850}[estilo]))), libre=libre200(), C=Cuerpo, O=Ojos201, S=n=>{ try{ Sfx.play(n); }catch(e){} };
+    Acc206.poner(estilo==='disco'?'gafasSol':'auriculares',p*12+800); Diag.ap('baile',estilo); Animo200.sube(.04);
+    try{ for(let i=0;i<12;i++){ const l=i%2;
+        if(estilo==='robot'){ face.ov={tilt:l?14:-14,mw:.3,mc:0,s:1}; face.tx=l?.7:-.7; S('pop'); if(libre&&i%3===0){ C.modo='baile'; C.mover(l?45:-45,l?-45:45,180); } }
+        else if(estilo==='disco'){ face.ov={tilt:l?10:-10,bot:1.45,mw:.44,mc:.35}; face.ty=l?-.6:.2; if(i%4===0) O.extra('brillos',800); squash(l?.25:-.2); if(libre&&i%2===0){ C.modo='baile'; C.mover(l?40:-40,l?-40:40,200); } }
+        else if(estilo==='salsa'){ face.ov={tilt:l?16:-16,bot:1.5,mw:.4,mc:.3}; face.tx=l?.8:-.8; O.extra('mofletes',p*2); if(libre){ C.modo='baile'; C.mover(l?42:30,l?30:42,p*.7); } }
+        else { face.ov={tilt:l?7:-7,top:-.6,bot:1.6,mc:.2}; face.tx=l?.4:-.4; if(i%4===0) O.extra('notas',1500); if(libre&&i%4===0){ C.modo='baile'; C.mover(l?30:-30,l?-30:30,300); } }
+        face.lastInput=performance.now(); await sleep(p); }
+      O.poner('estrella',900); squash(-.3);
+    } catch(e){} finally{ try{ if(libre||C.modo==='baile'){ C.mover(0,0); C.modo=null; } }catch(e){} face.ov=null; Vida197.busy=false; this.act=false; } } };
+/* con música (cuando los sonidos estén activados) baila con su estilo según el ritmo */
+Sonidos200.reaccion=(function(orig){ return async function(k){ if(k==='musica') return Baila206.hacer(null,this.periodo); return orig.call(this,k); }; })(Sonidos200.reaccion.bind(Sonidos200));
+
+/* ---------- juegos con show ---------- */
+const Juegos206={ on:null, desde:0, ultEf:0,
+  TIPOS:{trivial:{re:/\b(trivia|trivial|concurso|preguntas de cultura|hazme preguntas|preguntame cosas)\b/,acc:'pajarita',nota:'Ahora eres el PRESENTADOR de un concurso de trivial, con mucha gracia y emoción: haz preguntas de una en una (de cultura general adecuadas a la edad), da 3 opciones, espera la respuesta y anúncia si es correcta con entusiasmo. Lleva la cuenta de los puntos.'},
+    prefieres:{re:/\b(que prefieres|qu[eé] prefieres|juego de preferir)\b/,acc:'pajarita',nota:'Ahora eres presentador del juego «¿Qué prefieres?»: propones dos opciones divertidas, esperas la elección, comentas con humor y das tu propia elección.'},
+    veoveo:{re:/\b(veo veo)\b/,acc:'detective',nota:'Juegas al VEO VEO: tú eliges una cosa que está a la vista y dices «veo veo una cosita que empieza por la letra…». Das pistas si fallan.'},
+    numero:{re:/\b(adivina (el|un) numero|adivinar (el|un) numero|piensa un numero)\b/,acc:'detective',nota:'Juegas a ADIVINA EL NÚMERO: piensas un número del 1 al 100 y vas diciendo «más alto» o «más bajo» hasta que lo acierten; cuenta los intentos.'}},
+  detectar(t){ const n=Vida.norm(t); for(const [k,v] of Object.entries(this.TIPOS)) if(v.re.test(n)) return k; return null; },
+  async empezar(k){ const T=this.TIPOS[k]; this.on=k; this.desde=Date.now(); Acc206.poner(T.acc,0); Ojos201.poner('estrella',1200); Ojos201.extra('brillos',1200); squash(-.3); try{ Sfx.play('si'); setTimeout(()=>Sfx.play('si'),250); }catch(e){}
+    let extra=''; if(k==='veoveo') try{ const img=Cam.on?Cam.snapshot(480):null; if(img){ const o=await geminiJSON('Lista las cosas que se ven claramente en esta imagen (nombres sencillos en español, sin personas).',{type:'object',properties:{cosas:{type:'array',items:{type:'string'}}},required:['cosas']},[{inline_data:{mime_type:'image/jpeg',data:img}}],ESC_MOD,12000); if(o&&o.cosas&&o.cosas.length) extra=' Cosas que ves ahora mismo (elige una de estas): '+o.cosas.slice(0,15).join(', ')+'.'; } }catch(e){}
+    try{ if(Live.on) Live.note(T.nota+extra+' Usa la herramienta efecto_show (acierto, fallo, suspense, fin) en cada momento del juego.'); }catch(e){} this._nota=T.nota+extra; },
+  efecto(ef){ const a=Date.now(); if(ef!=='fin'&&a-this.ultEf<800) return; this.ultEf=a; const O=Ojos201, S=n=>{ try{ Sfx.play(n); }catch(e){} };
+    if(ef==='acierto'){ O.poner('estrella',1500); O.extra('brillos',1500); squash(-.35); S('si'); Animo200.sube(.03); try{ Cabeza199.gesto('si'); }catch(e){} }
+    else if(ef==='fallo'){ O.poner('puntos',900); O.extra('sudor',1500); squash(.2); S('triste'); }
+    else if(ef==='suspense'){ face.ov={s:1.1,mw:.14,open:.06}; for(let i=0;i<4;i++) setTimeout(()=>{ face.tx=i%2?.6:-.6; face.lastInput=performance.now(); },i*250); setTimeout(()=>{ if(!Vida197.busy) face.ov=null; },1100); }
+    else if(ef==='fin'){ O.poner('feliz',1800); O.extra('notas',1800); O.extra('brillos',1800); squash(-.4); S('risa'); this.terminar(); } },
+  terminar(){ if(!this.on) return; const T=this.TIPOS[this.on]; this.on=null; setTimeout(()=>Acc206.quitar(T.acc),1800); },
+  tick(){ if(this.on&&Date.now()-this.desde>15*60000) this.terminar(); } };
+setInterval(()=>{ try{ Juegos206.tick(); }catch(e){} },30000);
+LIVE_TOOLS[0].functionDeclarations.push({name:'efecto_show',description:'Durante un juego o concurso (trivial, qué prefieres, veo veo, adivina el número): lanza la animación de Mor. acierto = cuando aciertan; fallo = cuando fallan; suspense = antes de desvelar algo; fin = al acabar el juego.',parameters:{type:'OBJECT',properties:{efecto:{type:'STRING',enum:['acierto','fallo','suspense','fin']}},required:['efecto']}});
+{ const _tl=Live.tools.bind(Live); Live.tools=async function(calls){ const mias=(calls||[]).filter(c=>c&&c.name==='efecto_show'), resto=(calls||[]).filter(c=>!mias.includes(c));
+    for(const c of mias){ try{ Juegos206.efecto((c.args||{}).efecto); }catch(e){} try{ if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:c.id,name:c.name,response:{ok:true}}]}})); }catch(e){} }
+    if(resto.length) return _tl(resto); }; }
+/* fuera del directo: lo que dice Mor marca aciertos y fallos */
+{ const _lc=logChat; logChat=function(w,t){ try{ if(w==='m'&&Juegos206.on){ const n=Vida.norm(String(t||'')); if(/\b(correcto|has acertado|acertaste|exacto|muy bien|bien hecho|enhorabuena)\b/.test(n)&&!/\bincorrecto\b/.test(n)) Juegos206.efecto('acierto'); else if(/\b(incorrecto|has fallado|fallaste|no era|casi)\b/.test(n)) Juegos206.efecto('fallo'); if(/\b(fin del juego|se acabo el juego|puntuacion final|has ganado|gracias por jugar)\b/.test(n)) Juegos206.efecto('fin'); } }catch(e){} return _lc.apply(this,arguments); }; }
+{ const _spj=systemPrompt; systemPrompt=function(extra){ const s=_spj.apply(this,arguments); return Juegos206.on&&Juegos206._nota?s+'\nJUEGO EN MARCHA: '+Juegos206._nota:s; }; }
+
+/* ---------- despertador ---------- */
+const Desp206={ L:(()=>{ try{ return JSON.parse(localStorage.getItem('mor_despertadores')||'[]'); }catch(e){ return []; } })(), sonando:null,
+  guardar(){ try{ localStorage.setItem('mor_despertadores',JSON.stringify(this.L)); }catch(e){} },
+  poner(h,m){ const d=new Date(); d.setHours(h,m,0,0); if(d<=new Date()) d.setDate(d.getDate()+1); this.L=this.L.filter(x=>x.at>Date.now()); this.L.push({at:d.getTime(),h,m}); this.guardar();
+    const dia=d.getDate()===new Date().getDate()?'hoy':'mañana'; try{ Robot.decir(`¡Hecho! Te despierto ${dia} a las ${h}:${String(m).padStart(2,'0')}.`,'feliz'); }catch(e){} Acc206.poner('gorroDormir',3000); },
+  quitarTodos(){ this.L=[]; this.guardar(); this.parar(); try{ Robot.decir('Despertador quitado.','neutral'); }catch(e){} },
+  async sonar(){ if(this.sonando) return; this.sonando={desde:Date.now(),n:0}; try{ if(Life.asleep) Life.wake(); }catch(e){} Acc206.poner('gorroDormir',0);
+    const frases=['¡Buenos días! ¡Arriba, dormilón!','¡Despierta, que ya es hora! ¡Riiiing!','¡Venga, venga, que se pegan las sábanas!','¡Último aviso! ¡A levantarse!'];
+    while(this.sonando&&this.sonando.n<5){ try{ if(!this.sonando) break; Momentos201.act=false; Vida197.busy=false; await Momentos201.hacer('estirar'); }catch(e){} Ojos201.extra('notas',2500);
+      if(!this.sonando) break; try{ for(let i=0;i<4;i++) setTimeout(()=>Sfx.play(i%2?'si':'pop'),i*220); Robot.decir(frases[Math.min(this.sonando.n,frases.length-1)],'feliz'); }catch(e){}
+      this.sonando.n++; for(let i=0;i<30&&this.sonando;i++) await sleep(1000); }
+    this.parar(); },
+  parar(){ if(!this.sonando) return; this.sonando=null; Acc206.quitar('gorroDormir'); Ojos201.poner('feliz',1200); },
+  tick(){ const a=Date.now(); const toca=this.L.find(x=>x.at<=a&&a-x.at<10*60000); if(toca){ this.L=this.L.filter(x=>x!==toca); this.guardar(); this.sonar(); } this.L=this.L.filter(x=>a-x.at<10*60000||x.at>a); } };
+setInterval(()=>{ try{ Desp206.tick(); }catch(e){} },15000);
+/* se apaga al tocarle o hablarle */
+document.addEventListener('pointerdown',()=>{ if(Desp206.sonando) Desp206.parar(); },true);
+setInterval(()=>{ try{ if(Desp206.sonando&&(Date.now()-(Live._inAt||0)<1500||Date.now()-(Ears.ultimaCharla||0)<1500)) Desp206.parar(); }catch(e){} },700);
+
+/* ---------- órdenes ---------- */
+const _send206=send; send=async function(text,opts={}){ const t=String(text||''); if(Modo.robot()&&t&&!(opts&&opts.event)&&t.length<120){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim();
+    const an=Animales206.pide(t); if(an){ logChat('u',t); return Animales206.hacer(an); }
+    if(/\b(baila|bailame|ponte a bailar|haz un baile|bailate algo|un bailecito)\b/.test(n)){ logChat('u',t); const est=/robot/.test(n)?'robot':/disco/.test(n)?'disco':/salsa/.test(n)?'salsa':/lento|lenta/.test(n)?'lento':null; return Baila206.hacer(est); }
+    let m=n.match(/\b(despiertame|despiertanos|pon (un |el )?despertador|ponme (un |el )?despertador|alarma) (?:a las |para las |a la )?(\d{1,2})(?:[: ](\d{2}))?(?: y (media|cuarto))?(?: de la (manana|tarde|noche))?/);
+    if(m){ logChat('u',t); let h=+m[4], mi=m[5]?+m[5]:m[6]==='media'?30:m[6]==='cuarto'?15:0; if(m[7]==='tarde'||m[7]==='noche'){ if(h<12) h+=12; } return Desp206.poner(h%24,mi%60); }
+    if(/\b(quita|cancela|borra|apaga)\b.{0,15}\b(despertador|alarma)\b/.test(n)){ logChat('u',t); return Desp206.quitarTodos(); }
+    if(/\b(termina|para|acaba|deja|fin)\b.{0,20}\b(concentracion|pomodoro|de estudiar)\b/.test(n)){ logChat('u',t); return Pomo206.parar(true); }
+    m=n.match(/\b(concentracion|pomodoro|ayudame a concentrarme|vamos a estudiar|me pongo a estudiar|modo estudio)\b(?:.*?(\d{1,3}) ?min)?/); if(m&&!/\btablas|dictado|vocabulario\b/.test(n)){ logChat('u',t); return Pomo206.empezar(m[2]?+m[2]:25); }
+    const j=Juegos206.detectar(t); if(j){ await Juegos206.empezar(j); return _send206(text,opts); } }
+  return _send206(text,opts); };
+/* en directo los juegos también se notan por lo que dices */
+{ const _td=Live.turnDone?Live.turnDone.bind(Live):null; if(_td) Live.turnDone=function(){ try{ const j=!Juegos206.on&&Juegos206.detectar(this.inT||''); if(j) Juegos206.empezar(j); }catch(e){} return _td.apply(this,arguments); }; }
+CMDS.splice(12,0,['/disfraz','Ponle un disfraz: pajarita, corona, gafasSol, gafasEstudio, auriculares, gorroNavidad, detective, orejasGato… («/disfraz quitar»)',r=>{ const k=String(r||'').trim(); if(!k||/quit/.test(k)){ Acc206.on={}; Acc206.hasta={}; Acc206.pintar(); return; } const key=Object.keys(Acc206.SVG).find(x=>x.toLowerCase()===k.toLowerCase()); if(key) Acc206.poner(key,0); else toast('Disfraces: '+Object.keys(Acc206.SVG).join(', '),8000); }]);
 
 /* =====================================================================
    15. DESPERTAR
