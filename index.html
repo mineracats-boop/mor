@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v148</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v149</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v148 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v149 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -11828,6 +11828,67 @@ Cuenta202.pintar();
 /* en la hoja de «llave de Gemini»: recuperar con la familia (las llaves se sincronizan cifradas con lo demás) */
 (function(){ const sh=$('sheetKey'); if(!sh||$('kFam202')) return; const d=document.createElement('div'); d.className='row'; d.innerHTML='<button class="tbtn" id="kFam202">Ya tengo Mor en otro aparato: recuperar con mi familia</button>'; sh.insertBefore(d,$('keyMsg'));
   $('kFam202').onclick=()=>{ sh.classList.remove('open'); const L=$('login'); if(L){ L.style.display='flex'; const a=document.querySelector('#cu202 a[data-v="familia"]'); if(a) a.click(); } }; })();
+
+/* =====================================================================
+   203. SOLO USUARIO Y CONTRASEÑA (sin códigos)
+   La cuenta de Mor vive cifrada en tu DatabasePro: con tu usuario y tu
+   contraseña, cualquier aparato se trae la familia, la llave de Gemini y
+   todos los recuerdos. Nadie sin la contraseña puede leerla.
+   - Se crea una vez desde un aparato donde Mor ya está abierto (sale
+     solo un aviso para elegir usuario y contraseña; o con /cuenta).
+   - En un aparato nuevo: usuario + contraseña en la pantalla de entrada y
+     listo.
+   ===================================================================== */
+const Nube203={
+  enc:new TextEncoder(), norm(u){ return String(u||'').trim().toLowerCase(); },
+  async id(u){ const h=new Uint8Array(await crypto.subtle.digest('SHA-256',this.enc.encode('mor-cuenta:'+this.norm(u)))); return 'mor-'+[...h].slice(0,12).map(x=>x.toString(16).padStart(2,'0')).join(''); },
+  async llave(u,p){ const k=await crypto.subtle.importKey('raw',this.enc.encode(this.norm(u)+'\n'+p),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:this.enc.encode('mor-cuenta-v1'),iterations:200000},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']); },
+  async guardar(u,p){ if(!Mas.codigo()||!localStorage.getItem('mor_synckey')) throw new Error('este aparato no tiene a Mor sincronizado todavía');
+    const datos={familia:Mas.codigo(),synckey:localStorage.getItem('mor_synckey'),claves:localStorage.getItem('mor_claves')||'{}',con:localStorage.getItem('mor_conectores')||'{}',at:Date.now()};
+    const iv=crypto.getRandomValues(new Uint8Array(12)), ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await this.llave(u,p),this.enc.encode(JSON.stringify(datos))));
+    await Mas.api(`/api/estado/${await this.id(u)}/cuenta`,{method:'POST',body:JSON.stringify({valor:{iv:b64e(iv),ct:b64e(ct)},reemplazar:true})});
+    localStorage.setItem('mor_cuenta',await loginHash(u,p)); localStorage.setItem('mor_cuenta_nube',this.norm(u)); },
+  /* devuelve true si entró con la cuenta de la nube */
+  async entrar(u,p){ let r; try{ r=await Mas.api(`/api/estado/${await this.id(u)}/cuenta`); }catch(e){ throw new Error('sin conexión con tu DatabasePro'); }
+    const v=r&&r.valor; if(!v||!v.ct) return false;
+    let d; try{ d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(v.iv)},await this.llave(u,p),b64d(v.ct)))); }catch(e){ return false; }
+    localStorage.setItem('mor_familia',d.familia); localStorage.setItem('mor_synckey',d.synckey);
+    try{ const lc=JSON.parse(localStorage.getItem('mor_claves')||'{}'), nc=JSON.parse(d.claves||'{}'); localStorage.setItem('mor_claves',JSON.stringify(Object.assign({},nc,lc))); }catch(e){}
+    try{ const lc=JSON.parse(localStorage.getItem('mor_conectores')||'{}'), nc=JSON.parse(d.con||'{}'); localStorage.setItem('mor_conectores',JSON.stringify(Object.assign({},nc,lc))); }catch(e){}
+    const h=await loginHash(u,p); localStorage.setItem('mor_cuenta',h); localStorage.setItem('mor_cuenta_nube',this.norm(u)); localStorage.setItem('mor_sesion',h);
+    try{ await Sync.ahora(); }catch(e){} return true; },
+  /* ventanita para elegir usuario y contraseña (en el aparato donde Mor ya está) */
+  pedir(){ if($('cu203')) return; const w=document.createElement('div'); w.id='cu203';
+    w.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(2,8,18,.86);display:flex;align-items:center;justify-content:center;overflow-y:auto;padding:16px';
+    w.innerHTML=`<form style="background:var(--bg);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:18px;width:min(360px,92vw);display:flex;flex-direction:column;gap:10px">
+      <b style="font-size:17px;color:var(--cel2)">Tu usuario y contraseña de Mor</b>
+      <small style="color:var(--dim);line-height:1.45">Con ellos entrarás en cualquier aparato y Mor vendrá con todo: tu familia, la llave de Gemini y sus recuerdos. Sin códigos.</small>
+      <input id="c3U" placeholder="Usuario" autocomplete="username" autocapitalize="none" style="padding:12px;border-radius:12px;font-size:16px">
+      <input id="c3P" type="password" placeholder="Contraseña" autocomplete="new-password" style="padding:12px;border-radius:12px;font-size:16px">
+      <input id="c3P2" type="password" placeholder="Repite la contraseña" autocomplete="new-password" style="padding:12px;border-radius:12px;font-size:16px">
+      <button class="tbtn on" type="submit" style="padding:12px">Guardar</button><button class="tbtn" type="button" id="c3X">Ahora no</button><small id="c3E" style="color:var(--dim)"></small></form>`;
+    document.body.appendChild(w); const f=w.querySelector('form'), E=t=>$('c3E').textContent=t;
+    $('c3X').onclick=()=>{ w.remove(); localStorage.setItem('mor_cuenta_luego',String(Date.now())); };
+    f.onsubmit=async e=>{ e.preventDefault(); const u=$('c3U').value.trim(), p=$('c3P').value;
+      if(u.length<2) return E('Pon un usuario'); if(p.length<6) return E('La contraseña, de al menos 6 caracteres'); if(p!==$('c3P2').value) return E('Las contraseñas no coinciden');
+      E('Guardando…'); try{ await this.guardar(u,p); $('c3P').value=$('c3P2').value=''; E('¡Listo! Ya puedes entrar con «'+u+'» en cualquier aparato.'); toast('Cuenta de Mor guardada',4000); setTimeout(()=>w.remove(),2200); }catch(x){ E('No se pudo: '+(x&&x.message||x)); } }; } };
+
+/* pantalla de entrada: solo usuario y contraseña */
+(function(){ const F=$('lgForm'), nav=$('cu202'); if(nav) nav.style.display='none';
+  if(F) F.onsubmit=async e=>{ e.preventDefault(); const u=$('lgUser').value, p=$('lgPass').value, M=t=>$('lgErr').textContent=t; M('Comprobando…');
+    try{ const h=await loginHash(u,p);
+      if(Cuenta202.ok(h)){ Cuenta202.entrar(h); $('lgPass').value=''; M(''); if(h===LOGIN_HASH) _cl202(p).then(()=>Sync.ahora(true)).catch(()=>{}); return; }
+      M('Buscando tu Mor…'); if(await Nube203.entrar(u,p)){ $('lgPass').value=''; M('¡Hola de nuevo! Cargando a Mor…'); setTimeout(()=>location.reload(),900); return; }
+      M('Usuario o contraseña incorrectos'); }catch(x){ M('Error: '+(x&&x.message||x)); } };
+  /* hoja de la llave: entrar con el usuario trae la llave */
+  const b=$('kFam202'); if(b){ b.textContent='Ya tengo Mor en otro aparato: entrar con mi usuario'; b.onclick=()=>{ $('sheetKey').classList.remove('open'); localStorage.removeItem('mor_sesion'); const L=$('login'); if(L){ L.style.display='flex'; const f=$('lgForm'); if(f) f.style.display=''; ['cuCrear','cuFam'].forEach(i=>{ const x=$(i); if(x) x.style.display='none'; }); } }; } })();
+
+/* en el aparato donde Mor ya funciona y aún no hay cuenta en la nube: pedirla una vez (o cada 2 días si dice «ahora no») */
+setTimeout(()=>{ try{ const L=$('login'); if(L&&getComputedStyle(L).display!=='none') return;
+  if(localStorage.getItem('mor_cuenta_nube')||!Mas.codigo()||!localStorage.getItem('mor_synckey')) return;
+  if(Date.now()-(+localStorage.getItem('mor_cuenta_luego')||0)<2*864e5) return; Nube203.pedir(); }catch(e){} },6000);
+CMDS.splice(12,0,['/cuenta','Tu usuario y contraseña de Mor para entrar en cualquier aparato (sin códigos)',()=>Nube203.pedir()]);
 
 /* =====================================================================
    15. DESPERTAR
