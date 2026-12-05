@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v149</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v150</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v149 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v150 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -11889,6 +11889,25 @@ setTimeout(()=>{ try{ const L=$('login'); if(L&&getComputedStyle(L).display!=='n
   if(localStorage.getItem('mor_cuenta_nube')||!Mas.codigo()||!localStorage.getItem('mor_synckey')) return;
   if(Date.now()-(+localStorage.getItem('mor_cuenta_luego')||0)<2*864e5) return; Nube203.pedir(); }catch(e){} },6000);
 CMDS.splice(12,0,['/cuenta','Tu usuario y contraseña de Mor para entrar en cualquier aparato (sin códigos)',()=>Nube203.pedir()]);
+
+/* =====================================================================
+   204. LA VOZ Y LOS AJUSTES DE MOR, IGUALES EN TODOS LOS APARATOS
+   La voz elegida (y su llave), el modo de conversación en directo, el modo
+   niños, los avisos y los sonidos viajan con la sincronización (cifrados).
+   Gana el último cambio que alguien haga a mano en cualquier aparato.
+   ===================================================================== */
+const Prefs204={ K:['mor_voz_cfg','mor_vozg','mor_vozmodo','mor_voztel','mor_piper_voz','mor_piper_fija','mor_ttskey','mor_directo','mor_ninos','mor_ntfy','mor_sonidos'], aplicando:false, t0:Date.now(),
+  leer(){ const v={}; for(const k of this.K){ const x=localStorage.getItem(k); if(x!=null) v[k]=x; } return {at:+localStorage.getItem('mor_prefs_at')||0,v}; },
+  aplicar(p){ if(!p||!p.v||!(p.at>(+localStorage.getItem('mor_prefs_at')||0))) return false; let cambia=false; this.aplicando=true;
+    try{ for(const [k,x] of Object.entries(p.v)) if(this.K.includes(k)&&localStorage.getItem(k)!==x){ localStorage.setItem(k,x); cambia=true; } localStorage.setItem('mor_prefs_at',String(p.at)); } finally{ this.aplicando=false; }
+    return cambia; } };
+/* un cambio hecho aquí a mano (pasado el arranque) manda sobre los demás aparatos */
+const _si204=Storage.prototype.setItem; Storage.prototype.setItem=function(k,v){ const r=_si204.call(this,k,v);
+  try{ if(this===localStorage&&!Prefs204.aplicando&&Prefs204.K.includes(k)&&Date.now()-Prefs204.t0>20000){ _si204.call(localStorage,'mor_prefs_at',String(Date.now())); Sync.dirty=true; } }catch(e){} return r; };
+const _pt204=SyncDBP.partes.bind(SyncDBP); SyncDBP.partes=async function(){ const P=await _pt204(); P.prefs=Prefs204.leer(); return P; };
+const _un204=Sync.unir.bind(Sync); Sync.unir=async function(R){ const r=await _un204(R); try{ if(R&&R.prefs&&Prefs204.aplicar(R.prefs)){ Diag.ap('ajustes','voz y ajustes traídos de otro aparato'); toast('Voz y ajustes puestos como en tus otros aparatos',4000); setTimeout(()=>{ if(!busy) location.reload(); },2500); } }catch(e){} return r; };
+/* «/ajustes subir»: este aparato manda su voz y ajustes a los demás */
+CMDS.splice(12,0,['/ajustes','«/ajustes»: trae la voz y los ajustes de tus otros aparatos · «/ajustes subir»: los de este aparato pasan a los demás',async r=>{ if(/sub/.test(String(r||''))){ _si204.call(localStorage,'mor_prefs_at',String(Date.now())); Sync.dirty=true; localStorage.removeItem('mor_sync_at'); await Sync.ahora(); toast('Ajustes subidos: los otros aparatos los cogerán al abrir Mor',5000); } else { localStorage.removeItem('mor_sync_at'); toast('Trayendo la voz y los ajustes de tus otros aparatos…',4000); await Sync.ahora(); } }]);
 
 /* =====================================================================
    15. DESPERTAR
