@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v146</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v147</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v146 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v147 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -11784,6 +11784,47 @@ const _sp201=systemPrompt; systemPrompt=function(extra){ const s=_sp201.apply(th
     return s+(c?'\nTU MEMORIA (úsala con naturalidad cuando venga a cuento, sin recitarla):\n'+c:'')+'\nAprendes de todo lo que pasa: si te cuentan algo o te corrigen, tenlo en cuenta desde ya.'; }catch(e){ return s; } };
 CMDS.splice(12,0,['/recuerdos','Lo que Mor recuerda (diario de hoy, recuerdos y rutinas). «/recuerdos resumir» lo resume ya',async r=>{ if(/resum/.test(String(r||''))){ toast('Resumiendo el día…',3000); const ok=await Memoria201.consolidar(true); toast(ok?'Hecho: día resumido en recuerdos':'No se pudo (hace falta internet y algo en el diario)',5000); return; }
   const hoy=Memoria201.D[Memoria201.dia()]||[], R=(MEM.recuerdos||[]).slice(-8).reverse(); chatCard(`<div class="ctit">Memoria de Mor</div><p><b>Hoy:</b> ${hoy.length} cosas en el diario.</p>${R.length?'<p><b>Últimos recuerdos:</b></p><ul>'+R.map(x=>'<li>'+esc(x.fecha+' · '+x.texto)+'</li>').join('')+'</ul>':'<p>Aún no ha resumido ningún día (lo hace por la noche mientras duerme).</p>'}${Object.keys(MEM.rutinas||{}).map(n=>Memoria201.suele(n)).filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('')}`); }]);
+
+/* =====================================================================
+   202. CREAR CUENTA Y ENTRAR CON LA FAMILIA (pantalla de entrada)
+   - «Crear cuenta»: usuario y contraseña nuevos para ESTE aparato
+     (se guarda solo su versión cifrada, aquí).
+   - «Entrar con mi familia»: código de familia (mor-…) + contraseña de
+     sincronizar → baja de la nube todo lo que Mor sabía (personas,
+     recuerdos, chats) y crea el usuario de este aparato.
+   ===================================================================== */
+const Cuenta202={ noClave:0,
+  ok(h){ return !!h&&(h===LOGIN_HASH||h===localStorage.getItem('mor_cuenta')); },
+  entrar(h){ localStorage.setItem('mor_sesion',h); const L=$('login'); if(L) L.style.display='none'; },
+  pintar(){ const L=$('login'), F=$('lgForm'); if(!L||!F||$('cu202')) return;
+    const st=document.createElement('style'); st.textContent='#login{overflow-y:auto;justify-content:safe center;padding:16px 0}#cu202{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:6px}#cu202 a{color:var(--cel2);font-size:14px;text-decoration:underline;cursor:pointer;padding:8px 4px}#login form small{color:var(--dim);font-size:13px;line-height:1.4}#login form b{color:var(--cel2)}'; document.head.appendChild(st);
+    const nav=document.createElement('div'); nav.id='cu202'; nav.innerHTML='<a data-v="crear">Crear cuenta</a><a data-v="familia">Entrar con mi familia</a>'; F.after(nav);
+    const mkF=(id,html)=>{ const f=document.createElement('form'); f.id=id; f.style.display='none'; f.setAttribute('autocomplete','on'); f.innerHTML=html; F.after(f); return f; };
+    const cr=mkF('cuCrear',`<b>Crear cuenta en este aparato</b><input id="cuU" placeholder="Usuario" autocomplete="username" autocapitalize="none"><input id="cuP" type="password" placeholder="Contraseña" autocomplete="new-password"><input id="cuP2" type="password" placeholder="Repite la contraseña" autocomplete="new-password"><button type="submit">Crear y entrar</button><small>Mor empezará sin recuerdos. Si ya teníais Mor en otro aparato, usa mejor «Entrar con mi familia».</small><div class="err"></div>`);
+    const fa=mkF('cuFam',`<b>Entrar con mi familia</b><input id="cfC" placeholder="Código de familia (mor-…)" autocomplete="off" autocapitalize="none"><input id="cfS" type="password" placeholder="Contraseña de sincronizar" autocomplete="off"><small>Y elige usuario y contraseña para entrar en este aparato:</small><input id="cfU" placeholder="Usuario" autocomplete="username" autocapitalize="none"><input id="cfP" type="password" placeholder="Contraseña" autocomplete="new-password"><button type="submit">Entrar y recuperar a Mor</button><small>El código sale en <b>/familia</b> en cualquier aparato donde Mor esté abierto; ahí mismo se puede poner una contraseña de sincronizar nueva.</small><div class="err"></div>`);
+    const ver=v=>{ F.style.display=v?'none':''; cr.style.display=v==='crear'?'':'none'; fa.style.display=v==='familia'?'':'none';
+      nav.innerHTML=v?'<a data-v="">Volver a entrar con usuario</a>':'<a data-v="crear">Crear cuenta</a><a data-v="familia">Entrar con mi familia</a>'; };
+    nav.addEventListener('click',e=>{ const a=e.target.closest('a'); if(a) ver(a.dataset.v); });
+    const err=(f,t)=>{ f.querySelector('.err').textContent=t; };
+    cr.onsubmit=async e=>{ e.preventDefault(); const u=$('cuU').value.trim(), p=$('cuP').value;
+      if(u.length<2) return err(cr,'Pon un usuario'); if(p.length<4) return err(cr,'La contraseña tiene que tener al menos 4 caracteres'); if(p!==$('cuP2').value) return err(cr,'Las contraseñas no coinciden');
+      err(cr,'Creando…'); const h=await loginHash(u,p); localStorage.setItem('mor_cuenta',h); $('cuP').value=$('cuP2').value=''; this.entrar(h); err(cr,''); };
+    fa.onsubmit=async e=>{ e.preventDefault(); const c=$('cfC').value.trim().toLowerCase(), s=$('cfS').value, u=$('cfU').value.trim(), p=$('cfP').value;
+      if(!/^mor-[a-z0-9]{4,40}$/.test(c)) return err(fa,'El código empieza por «mor-» (míralo en /familia en otro aparato)'); if(!s) return err(fa,'Falta la contraseña de sincronizar');
+      if(u.length<2||p.length<4) return err(fa,'Elige un usuario y una contraseña (mínimo 4 caracteres) para este aparato');
+      err(fa,'Recuperando a Mor…'); try{ localStorage.setItem('mor_familia',c); await _cl202(s); await Sync.ahora();
+        const h=await loginHash(u,p); localStorage.setItem('mor_cuenta',h); $('cfS').value=$('cfP').value=''; err(fa,'¡Listo! Mor vuelve a recordar todo.'); this.entrar(h); setTimeout(()=>location.reload(),1500); }
+      catch(x){ err(fa,'No se pudo: '+(x&&x.message||x)+'. Revisa el código y la contraseña de sincronizar.'); } };
+    /* entrar con usuario: vale también la cuenta creada en este aparato */
+    F.onsubmit=async e=>{ e.preventDefault(); $('lgErr').textContent='Comprobando…'; try{ const p=$('lgPass').value, h=await loginHash($('lgUser').value,p);
+        if(this.ok(h)){ this.entrar(h); $('lgPass').value=''; $('lgErr').textContent=''; if(h===LOGIN_HASH) _cl202(p).then(()=>Sync.ahora(true)).catch(()=>{}); }
+        else $('lgErr').textContent='Usuario o contraseña incorrectos'; }catch(x){ $('lgErr').textContent='Error: '+x.message; } }; } };
+/* el antiguo «al entrar se pone la contraseña de sincronizar» solo vale para la cuenta original: lo hacemos arriba nosotros */
+const _cl202=Sync.clave.bind(Sync);
+document.addEventListener('submit',e=>{ if(e.target&&e.target.id==='lgForm') Cuenta202.noClave=Date.now()+6000; },true);
+Sync.clave=function(p){ if(Date.now()<Cuenta202.noClave) return Promise.resolve(); return _cl202(p); };
+if(Cuenta202.ok(localStorage.getItem('mor_sesion'))){ const L=$('login'); if(L) L.style.display='none'; }
+Cuenta202.pintar();
 
 /* =====================================================================
    15. DESPERTAR
