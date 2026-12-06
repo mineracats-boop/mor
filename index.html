@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v157</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v158</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v157 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v158 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12191,6 +12191,171 @@ const _send206=send; send=async function(text,opts={}){ const t=String(text||'')
 /* en directo los juegos también se notan por lo que dices */
 { const _td=Live.turnDone?Live.turnDone.bind(Live):null; if(_td) Live.turnDone=function(){ try{ const j=!Juegos206.on&&Juegos206.detectar(this.inT||''); if(j) Juegos206.empezar(j); }catch(e){} return _td.apply(this,arguments); }; }
 CMDS.splice(12,0,['/disfraz','Ponle un disfraz: pajarita, corona, gafasSol, gafasEstudio, auriculares, gorroNavidad, detective, orejasGato… («/disfraz quitar»)',r=>{ const k=String(r||'').trim(); if(!k||/quit/.test(k)){ Acc206.on={}; Acc206.hasta={}; Acc206.pintar(); return; } const key=Object.keys(Acc206.SVG).find(x=>x.toLowerCase()===k.toLowerCase()); if(key) Acc206.poner(key,0); else toast('Disfraces: '+Object.keys(Acc206.SVG).join(', '),8000); }]);
+
+/* =====================================================================
+   208. JUEGOS EN LA PANTALLA (sin cámara)
+   Tres en raya, Conecta 4, Memoria (parejas contra Mor),
+   Simón de colores y Ahorcado (tocando letras o diciéndolas).
+   Mor se aparta a un lado, mira el tablero y reacciona con la cara.
+   ===================================================================== */
+{ const st=document.createElement('style'); st.textContent=`
+#jg208{position:fixed;z-index:60;background:rgba(5,11,28,.94);border:1px solid #1d3a5a;border-radius:18px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#dff1ff;font-family:system-ui;padding:12px;box-sizing:border-box;touch-action:manipulation;user-select:none}
+body.jg208 #jg208{display:flex}
+@media (orientation:landscape){#jg208{right:2vw;top:4vh;bottom:4vh;width:54vw} body.jg208 #face{transform:translateX(-25vw) scale(.8);transition:transform .4s}}
+@media (orientation:portrait){#jg208{left:2vw;right:2vw;bottom:2vh;height:56vh} body.jg208 #face{transform:translateY(-14vh) scale(.75);transition:transform .4s}}
+#jg208 .tit{font-weight:800;font-size:17px;letter-spacing:.5px;color:#7fd8ff}
+#jg208 .info{font-size:14px;opacity:.85;min-height:18px;text-align:center}
+#jg208 .x{position:absolute;top:6px;left:10px;font-size:26px;background:none;border:0;color:#7fd8ff;padding:4px 8px}
+#jg208 .tab{display:grid;gap:6px}
+#jg208 .c{background:#0d2238;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#7fd8ff;transition:background .15s,transform .15s}
+#jg208 .c.on{background:#174469}
+#jg208 .c.mor{color:#ffd166}
+#jg208 .c.win{background:#1f6f4a}
+#jg208 .bt{background:#174469;color:#dff1ff;border:0;border-radius:10px;padding:8px 14px;font-size:15px;font-weight:700}
+#jg208 .teclas{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:100%}
+#jg208 .teclas button{width:30px;height:34px;border:0;border-radius:7px;background:#174469;color:#dff1ff;font-weight:800;font-size:15px}
+#jg208 .teclas button:disabled{opacity:.25}
+#jg208 .pal{font-size:28px;letter-spacing:6px;font-weight:900;color:#ffd166}
+`; document.head.appendChild(st); }
+const Pant208={ el:null, juego:null, id:0, nivel:'normal', pts:{tu:0,mor:0},
+  abrir(tit){ if(!this.el){ this.el=document.createElement('div'); this.el.id='jg208'; document.body.appendChild(this.el); }
+    this.el.innerHTML=`<button class="x" aria-label="Cerrar">✕</button><div class="tit">${tit}</div><div class="info"></div><div class="zona"></div><div class="pie"></div>`;
+    this.id++; this.el.querySelector('.x').onclick=()=>this.cerrar(true); document.body.classList.add('jg208'); this.zona=this.el.querySelector('.zona'); this.pie=this.el.querySelector('.pie'); return this.zona; },
+  info(t){ if(this.el) this.el.querySelector('.info').textContent=t; },
+  vivo(ID){ return ID===this.id&&!!this.juego; },
+  cerrar(dicho){ this.id++; document.body.classList.remove('jg208'); this.juego=null; if(dicho) decir195(rnd(['¡Vale, lo dejamos! Ha sido divertido.','¡Hasta la próxima partida!']),'feliz'); },
+  mirar(i,cols,filas){ /* los ojos miran la casilla */ const x=cols>1?(i%cols)/(cols-1):.5, y=filas>1?Math.floor(i/cols)/(filas-1):.5; face.gx=(x-.5)*1.6+.9; face.gy=(y-.5)*1.2; face.tx=face.gx; face.ty=face.gy; face.lastInput=performance.now(); },
+  S(n){ try{ Sfx.play(n); }catch(e){} },
+  gana(){ this.pts.mor++; Ojos201.poner('estrella',1800); Ojos201.extra('brillos',1800); squash(-.35); this.S('risa'); for(let i=0;i<4;i++) setTimeout(()=>{ face.tx=i%2?.6:-.6; },i*200); Animo200.sube(.02); },
+  pierde(){ this.pts.tu++; Ojos201.poner(Math.random()<.5?'xx':'puntos',1500); Ojos201.extra(Math.random()<.5?'lagrima':'enfado',1800); squash(.3); this.S('triste'); },
+  empate(){ Ojos201.poner('espiral',1000); Ojos201.extra('exclama',1200); this.S('susto'); },
+  pillo(){ Ojos201.poner('guino',900); Ojos201.extra('mofletes',900); },
+  otraVez(f){ this.pie.innerHTML=''; const b=document.createElement('button'); b.className='bt'; b.textContent='Otra partida'; b.onclick=f; this.pie.appendChild(b); },
+  marcador(){ return `Tú ${this.pts.tu} – ${this.pts.mor} Mor`; } };
+
+/* ---------- tres en raya ---------- */
+const Raya208={ L:[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]],
+  ganador(b){ for(const l of this.L) if(b[l[0]]&&b[l[0]]===b[l[1]]&&b[l[0]]===b[l[2]]) return {q:b[l[0]],l}; return b.every(x=>x)?{q:'='}:null; },
+  mm(b,yo){ const g=this.ganador(b); if(g) return g.q==='O'?{v:1}:g.q==='X'?{v:-1}:{v:0}; let mejor={v:yo?-2:2};
+    for(let i=0;i<9;i++) if(!b[i]){ b[i]=yo?'O':'X'; const r=this.mm(b,!yo); b[i]=''; if(yo?r.v>mejor.v:r.v<mejor.v) mejor={v:r.v,i}; } return mejor; },
+  jugada(b){ const lib=b.map((x,i)=>x?-1:i).filter(i=>i>=0), n=Pant208.nivel, fallo=n==='facil'?.5:n==='normal'?.18:0;
+    if(Math.random()<fallo) return lib[Math.floor(Math.random()*lib.length)]; if(lib.length===9) return rnd([4,0,2,6,8]); return this.mm(b.slice(),true).i; },
+  empezar(){ Pant208.juego='raya'; const z=Pant208.abrir('Tres en raya'); let b=Array(9).fill(''), turno='X', fin=false, empiezaMor=Math.random()<.5; const ID=Pant208.id;
+    z.innerHTML=`<div class="tab" style="grid-template-columns:repeat(3,min(17vh,13vw));grid-auto-rows:min(17vh,13vw)">${b.map((_,i)=>`<div class="c" data-i="${i}" style="font-size:min(11vh,8vw)"></div>`).join('')}</div>`;
+    const C=[...z.querySelectorAll('.c')], pinta=()=>C.forEach((c,i)=>{ c.textContent=b[i]==='X'?'✕':b[i]==='O'?'◯':''; c.classList.toggle('mor',b[i]==='O'); });
+    const acaba=g=>{ fin=true; if(g.l) g.l.forEach(i=>C[i].classList.add('win'));
+      if(g.q==='O'){ Pant208.gana(); decir195(rnd(['¡Tres en raya! ¡Gané!','¡Je, je! Te he ganado.']),'feliz'); } else if(g.q==='X'){ Pant208.pierde(); decir195(rnd(['¡Nooo! Me has ganado. ¡Quiero la revancha!','¡Qué bueno eres! Esta vez ganas tú.']),'triste'); } else { Pant208.empate(); decir195('¡Empate! Estamos igualados.','sorprendido'); }
+      Pant208.info(Pant208.marcador()); Pant208.otraVez(()=>this.empezar()); };
+    const mueveMor=async()=>{ if(!Pant208.vivo(ID)) return; Pant208.info('Mor está pensando…'); const lib=b.map((x,i)=>x?-1:i).filter(i=>i>=0);
+      for(let k=0;k<3;k++){ Pant208.mirar(rnd(lib),3,3); await sleep(280); } if(!Pant208.vivo(ID)) return; const i=this.jugada(b);
+      const amenaza=this.L.some(l=>l.includes(i)&&l.filter(j=>b[j]==='X').length===2&&l.every(j=>b[j]!=='O'));
+      Pant208.mirar(i,3,3); await sleep(250); b[i]='O'; pinta(); Pant208.S('pop'); if(amenaza) Pant208.pillo();
+      const g=this.ganador(b); if(g) return acaba(g); turno='X'; Pant208.info('Te toca'); };
+    C.forEach(c=>c.onclick=()=>{ const i=+c.dataset.i; if(fin||turno!=='X'||b[i]) return; b[i]='X'; pinta(); Pant208.S('si'); Pant208.mirar(i,3,3); const g=this.ganador(b); if(g) return acaba(g); turno='O'; mueveMor(); });
+    Pant208.info(empiezaMor?'Empiezo yo…':'Empiezas tú: toca una casilla'); if(empiezaMor){ turno='O'; setTimeout(mueveMor,700); } } };
+
+/* ---------- conecta 4 ---------- */
+const Con4208={ F:6, K:7,
+  caer(b,c){ for(let f=this.F-1;f>=0;f--) if(!b[f][c]) return f; return -1; },
+  linea(b,f,c){ const q=b[f][c]; if(!q) return null; for(const [df,dc] of [[0,1],[1,0],[1,1],[1,-1]]){ const L=[[f,c]];
+      for(const s of [1,-1]){ let ff=f+df*s, cc=c+dc*s; while(ff>=0&&ff<this.F&&cc>=0&&cc<this.K&&b[ff][cc]===q){ L.push([ff,cc]); ff+=df*s; cc+=dc*s; } } if(L.length>=4) return L; } return null; },
+  valor(b){ let v=0; const W=[[0,1],[1,0],[1,1],[1,-1]]; for(let f=0;f<this.F;f++) for(let c=0;c<this.K;c++) for(const [df,dc] of W){ let o=0,x=0,ok=true;
+      for(let k=0;k<4;k++){ const ff=f+df*k, cc=c+dc*k; if(ff<0||ff>=this.F||cc<0||cc>=this.K){ ok=false; break; } if(b[ff][cc]==='O') o++; else if(b[ff][cc]==='X') x++; }
+      if(!ok||(o&&x)) continue; v+=o===3?6:o===2?2:0; v-=x===3?8:x===2?2:0; } for(let f=0;f<this.F;f++){ if(b[f][3]==='O') v+=2; if(b[f][3]==='X') v-=2; } return v; },
+  mm(b,d,yo,a,be){ let mejor=yo?-1e9:1e9, mc=3; const orden=[3,2,4,1,5,0,6];
+    for(const c of orden){ const f=this.caer(b,c); if(f<0) continue; b[f][c]=yo?'O':'X'; let v;
+      if(this.linea(b,f,c)) v=yo?1e6+d:-1e6-d; else if(d===0) v=this.valor(b); else v=this.mm(b,d-1,!yo,a,be).v; b[f][c]='';
+      if(yo){ if(v>mejor){ mejor=v; mc=c; } a=Math.max(a,v); } else { if(v<mejor){ mejor=v; mc=c; } be=Math.min(be,v); } if(a>=be) break; }
+    return {v:mejor,c:mc}; },
+  jugada(b){ const n=Pant208.nivel, libres=[...Array(this.K).keys()].filter(c=>this.caer(b,c)>=0); if(n==='facil'&&Math.random()<.4) return rnd(libres);
+    const r=this.mm(b.map(x=>x.slice()),n==='dificil'?5:n==='normal'?3:1,true,-1e9,1e9); return libres.includes(r.c)?r.c:rnd(libres); },
+  empezar(){ Pant208.juego='conecta'; const z=Pant208.abrir('Conecta 4'); const b=[...Array(this.F)].map(()=>Array(this.K).fill('')); let turno='X', fin=false; const ID=Pant208.id;
+    const t='min(8.5vh,6.3vw)'; z.innerHTML=`<div class="tab" style="grid-template-columns:repeat(7,${t});grid-auto-rows:${t};gap:4px">${[...Array(42)].map((_,i)=>`<div class="c" data-c="${i%7}" style="border-radius:50%"></div>`).join('')}</div>`;
+    const C=[...z.querySelectorAll('.c')], cel=(f,c)=>C[f*7+c], pinta=()=>{ for(let f=0;f<6;f++) for(let c=0;c<7;c++) cel(f,c).style.background=b[f][c]==='X'?'#ff4d6d':b[f][c]==='O'?'#ffd166':''; };
+    const acaba=(L,q)=>{ fin=true; if(L) L.forEach(([f,c])=>cel(f,c).style.boxShadow='0 0 0 3px #fff inset');
+      if(q==='O'){ Pant208.gana(); decir195('¡Cuatro en línea! ¡Gané yo!','feliz'); } else if(q==='X'){ Pant208.pierde(); decir195('¡Has conectado cuatro! Me has ganado.','triste'); } else { Pant208.empate(); decir195('¡Tablero lleno! Empate.','sorprendido'); }
+      Pant208.info(Pant208.marcador()); Pant208.otraVez(()=>this.empezar()); };
+    const lleno=()=>b[0].every(x=>x);
+    const mueveMor=async()=>{ if(!Pant208.vivo(ID)) return; Pant208.info('Mor está pensando…'); for(let k=0;k<3;k++){ Pant208.mirar(Math.floor(Math.random()*7),7,1); await sleep(260); } if(!Pant208.vivo(ID)) return;
+      const c=this.jugada(b), f=this.caer(b,c); Pant208.mirar(c,7,1); await sleep(200);
+      const bloquea=(()=>{ b[f][c]='X'; const l=this.linea(b,f,c); b[f][c]=''; return !!l; })(); b[f][c]='O'; pinta(); Pant208.S('pop'); if(bloquea) Pant208.pillo();
+      const L=this.linea(b,f,c); if(L) return acaba(L,'O'); if(lleno()) return acaba(null,'='); turno='X'; Pant208.info('Te toca: toca una columna'); };
+    C.forEach(e=>e.onclick=()=>{ if(fin||turno!=='X') return; const c=+e.dataset.c, f=this.caer(b,c); if(f<0) return; b[f][c]='X'; pinta(); Pant208.S('si'); Pant208.mirar(c,7,1);
+      const L=this.linea(b,f,c); if(L) return acaba(L,'X'); if(lleno()) return acaba(null,'='); turno='O'; mueveMor(); });
+    Pant208.info('Tú eres rojo. Toca una columna para soltar la ficha'); } };
+
+/* ---------- memoria: parejas contra Mor ---------- */
+const Memo208={ E:['🐱','🐶','🚀','⚽','🍕','🎸','🌈','🦖','🍩','🎈','🐙','⭐'],
+  empezar(){ Pant208.juego='memoria'; const z=Pant208.abrir('Memoria · parejas'); const n=Pant208.nivel==='facil'?6:Pant208.nivel==='dificil'?10:8;
+    const cartas=[...this.E].sort(()=>Math.random()-.5).slice(0,n).flatMap(e=>[e,e]).sort(()=>Math.random()-.5), N=cartas.length, cols=N>16?5:4, filas=N/cols;
+    const vista=new Map(), hecha=Array(N).fill(false), pts={tu:0,mor:0}; let abiertas=[], turno='tu', bloq=false; const ID=Pant208.id;
+    const memoria=Pant208.nivel==='facil'?.45:Pant208.nivel==='normal'?.7:.92; /* probabilidad de acordarse */
+    const t=`min(${Math.floor(46/filas)}vh,${Math.floor(44/cols)}vw)`;
+    z.innerHTML=`<div class="tab" style="grid-template-columns:repeat(${cols},${t});grid-auto-rows:${t}">${cartas.map((_,i)=>`<div class="c" data-i="${i}" style="font-size:calc(${t} * .6)">?</div>`).join('')}</div>`;
+    const C=[...z.querySelectorAll('.c')], marca=()=>Pant208.info(`Parejas — Tú ${pts.tu} · Mor ${pts.mor} · ${turno==='tu'?'te toca':'turno de Mor'}`);
+    const voltear=i=>{ C[i].textContent=cartas[i]; C[i].classList.add('on'); vista.set(i,cartas[i]); Pant208.mirar(i,cols,filas); Pant208.S('pop'); };
+    const tapar=i=>{ C[i].textContent='?'; C[i].classList.remove('on'); };
+    const fin=()=>{ const g=pts.mor>pts.tu?'mor':pts.tu>pts.mor?'tu':'='; if(g==='mor'){ Pant208.gana(); decir195(`¡Gané! ${pts.mor} parejas contra ${pts.tu}. ¡Qué memoria tengo!`,'feliz'); } else if(g==='tu'){ Pant208.pierde(); decir195(`¡Has ganado! ${pts.tu} parejas contra ${pts.mor}. ¡Tienes memoria de elefante!`,'triste'); } else { Pant208.empate(); decir195('¡Empate a parejas!','sorprendido'); } Pant208.otraVez(()=>this.empezar()); };
+    const comprobar=async quien=>{ const [a,b]=abiertas; abiertas=[]; await sleep(700); if(!Pant208.vivo(ID)) return;
+      if(cartas[a]===cartas[b]){ hecha[a]=hecha[b]=true; C[a].classList.add('win'); C[b].classList.add('win'); pts[quien]++; if(quien==='mor'){ Pant208.pillo(); Pant208.S('si'); } else { Ojos201.poner('feliz',800); Pant208.S('si'); }
+        if(hecha.every(x=>x)) return fin(); marca(); if(quien==='mor') return turnoMor(); bloq=false; return; }
+      tapar(a); tapar(b); if(quien==='mor'){ Ojos201.extra('sudor',900); turno='tu'; bloq=false; } else { turno='mor'; turnoMor(); } marca(); };
+    const recuerda=()=>{ const porEmoji={}; for(const [i,e] of vista) if(!hecha[i]&&Math.random()<memoria) (porEmoji[e]=porEmoji[e]||[]).push(i); return porEmoji; };
+    const turnoMor=async()=>{ if(!Pant208.vivo(ID)) return; bloq=true; turno='mor'; marca(); await sleep(700); if(!Pant208.vivo(ID)) return; const libres=[...Array(N).keys()].filter(i=>!hecha[i]); const r=recuerda();
+      const par=Object.values(r).find(l=>l.length>=2); let a,b;
+      if(par){ [a,b]=par; } else { const noVistas=libres.filter(i=>!vista.has(i)); a=rnd(noVistas.length?noVistas:libres); }
+      voltear(a); abiertas=[a]; await sleep(700); if(!Pant208.vivo(ID)) return;
+      if(b==null){ const otra=Object.entries(r).find(([e,l])=>e===cartas[a]&&l.some(i=>i!==a)); b=otra?otra[1].find(i=>i!==a):rnd(libres.filter(i=>i!==a&&!vista.has(i)).concat(libres.filter(i=>i!==a)).slice(0,6)); }
+      voltear(b); abiertas=[a,b]; comprobar('mor'); };
+    C.forEach(e=>e.onclick=()=>{ const i=+e.dataset.i; if(bloq||turno!=='tu'||hecha[i]||abiertas.includes(i)) return; voltear(i); abiertas.push(i); if(abiertas.length===2){ bloq=true; comprobar('tu'); } });
+    marca(); } };
+
+/* ---------- Simón de colores ---------- */
+const Simon208={ COL:['#ff4d6d','#06d6a0','#4cc9f0','#ffd166'], TON:[330,392,494,587],
+  tono(k,d=.32){ try{ Voice.ensure(); Sfx.tone(this.TON[k],this.TON[k],AC.currentTime+.01,d,.1,'triangle'); }catch(e){} },
+  empezar(){ Pant208.juego='simon'; const z=Pant208.abrir('Simón de colores'); let sec=[], pos=0, oye=false, record=+(localStorage.getItem('mor_simon')||0); const ID=Pant208.id;
+    const t='min(20vh,16vw)'; z.innerHTML=`<div class="tab" style="grid-template-columns:repeat(2,${t});grid-auto-rows:${t};gap:10px">${this.COL.map((c,i)=>`<div class="c" data-i="${i}" style="background:${c};opacity:.35;border-radius:22px"></div>`).join('')}</div>`;
+    const C=[...z.querySelectorAll('.c')], luz=async(i,ms=380)=>{ C[i].style.opacity='1'; C[i].style.transform='scale(1.05)'; this.tono(i,ms/1000); Pant208.mirar(i,2,2); await sleep(ms); C[i].style.opacity='.35'; C[i].style.transform=''; };
+    const ronda=async()=>{ if(!Pant208.vivo(ID)) return; oye=false; sec.push(Math.floor(Math.random()*4)); Pant208.info(`Ronda ${sec.length} · récord ${record} — mira bien…`); await sleep(700); if(!Pant208.vivo(ID)) return;
+      const v=Math.max(220,420-sec.length*15); for(const i of sec){ if(!Pant208.vivo(ID)) return; await luz(i,v); await sleep(v*.45); } if(!Pant208.vivo(ID)) return; pos=0; oye=true; Pant208.info(`Ronda ${sec.length} — ¡ahora tú!`); };
+    C.forEach(e=>e.onclick=async()=>{ if(!oye) return; const i=+e.dataset.i; luz(i,220);
+      if(i!==sec[pos]){ oye=false; const pts=sec.length-1; if(pts>record){ record=pts; localStorage.setItem('mor_simon',pts); } Pant208.pierde(); decir195(pts>=record&&pts>0?`¡Uy, fallaste! Pero ${pts} es tu nuevo récord. ¡Genial!`:`¡Uy, esa no era! Has llegado a ${pts}.`,pts>=5?'feliz':'triste'); Pant208.info(`Fin: ${pts} · récord ${record}`); Pant208.otraVez(()=>this.empezar()); return; }
+      pos++; if(pos===sec.length){ oye=false; if(sec.length%5===0){ Pant208.gana(); decir195(`¡${sec.length} seguidos! ¡Qué crack!`,'feliz'); } else { Ojos201.poner('feliz',600); Pant208.S('si'); } setTimeout(ronda,900); } });
+    decir195('¡Repite los colores en el mismo orden!','feliz'); setTimeout(ronda,1600); } };
+
+/* ---------- ahorcado ---------- */
+const Ahor208={ P:['ROBOT','GATO','PLANETA','GUITARRA','PELOTA','DINOSAURIO','COHETE','CHOCOLATE','MONTAÑA','ELEFANTE','ORDENADOR','PIZZA','MARIPOSA','TIBURON','BICICLETA','VOLCAN','HELADO','ASTRONAUTA','CASTILLO','DRAGON','FUTBOL','PINGUINO','TORMENTA','BALLENA','PIRATA','ESTRELLA','MANZANA','TELEFONO','CANGURO','SUBMARINO'],
+  st:null,
+  empezar(){ Pant208.juego='ahorcado'; const z=Pant208.abrir('Ahorcado'); const pal=rnd(this.P), dichas=new Set(), max=Pant208.nivel==='facil'?8:Pant208.nivel==='dificil'?5:6; let fallos=0, fin=false;
+    z.innerHTML=`<div class="pal"></div><div class="info2" style="font-size:22px;letter-spacing:3px">${'❤️'.repeat(max)}</div><div class="teclas">${'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split('').map(l=>`<button data-l="${l}">${l}</button>`).join('')}</div>`;
+    const P=z.querySelector('.pal'), V=z.querySelector('.info2'), pinta=()=>{ P.textContent=pal.split('').map(l=>dichas.has(l)?l:'_').join(''); V.textContent='❤️'.repeat(max-fallos)+'🖤'.repeat(fallos); };
+    const letra=l=>{ l=String(l||'').toUpperCase(); if(fin||!/^[A-ZÑ]$/.test(l)||dichas.has(l)) return false; dichas.add(l); const b=z.querySelector(`[data-l="${l}"]`); if(b) b.disabled=true;
+      if(pal.includes(l)){ Pant208.S('si'); Ojos201.poner('feliz',600); } else { fallos++; Pant208.S('pop'); Ojos201.extra('sudor',800); squash(.2); if(fallos===max-1) decir195('¡Cuidado, te queda una vida!','asustado'); }
+      pinta(); if(pal.split('').every(x=>dichas.has(x))){ fin=true; Pant208.pierde(); decir195(`¡Has adivinado ${pal}! Me has ganado.`,'feliz'); Pant208.otraVez(()=>this.empezar()); }
+      else if(fallos>=max){ fin=true; P.textContent=pal; Pant208.gana(); decir195(`¡Se acabaron las vidas! La palabra era ${pal}.`,'feliz'); Pant208.otraVez(()=>this.empezar()); } return true; };
+    this.st={letra}; z.querySelectorAll('.teclas button').forEach(b=>b.onclick=()=>letra(b.dataset.l)); pinta();
+    Pant208.info(`${pal.length} letras. Toca una letra o dímela («la e»)`); decir195(`He pensado una palabra de ${pal.length} letras. ¡Adivínala!`,'curioso'); } };
+
+/* ---------- órdenes ---------- */
+const JUEGOS208={raya:Raya208,conecta:Con4208,memoria:Memo208,simon:Simon208,ahorcado:Ahor208};
+function jugar208(k,niv){ if(niv) Pant208.nivel=niv; if(Pant208.juego!==k) Pant208.pts={tu:0,mor:0}; JUEGOS208[k].empezar(); }
+{ const _s=send; send=async function(text,opts={}){ const t=String(text||''); if(Modo.robot()&&t&&!(opts&&opts.event)&&t.length<90){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim();
+      const niv=/\bfacil\b/.test(n)?'facil':/\bdificil\b/.test(n)?'dificil':/\bnormal\b/.test(n)?'normal':null;
+      const k=/\btres en raya\b|\b3 en raya\b/.test(n)?'raya':/\bconecta (4|cuatro)\b|\bcuatro en (raya|linea)\b/.test(n)?'conecta':/\b(memoria|parejas)\b/.test(n)&&/\b(juga|juego|jueg|partida|vamos)/.test(n)?'memoria':/\bsimon\b/.test(n)&&!/\bsimon dice\b/.test(n)?'simon':/\bahorcado\b/.test(n)?'ahorcado':null;
+      if(k){ logChat('u',t); return jugar208(k,niv); }
+      if(Pant208.juego){
+        if(/^(salir|sal|para|parar|cierra|cerrar|ya no quiero jugar|deja de jugar|fin|termina)( el juego| de jugar)?$/.test(n)){ logChat('u',t); return Pant208.cerrar(true); }
+        if(niv&&/\b(nivel|modo|pon|ponlo)\b/.test(n)){ logChat('u',t); Pant208.nivel=niv; decir195(`Nivel ${niv==='facil'?'fácil':niv==='dificil'?'difícil':'normal'}. ¡Empezamos!`,'feliz'); return JUEGOS208[Pant208.juego].empezar(); }
+        if(/^(otra|otra vez|otra partida|revancha|la revancha|venga otra)$/.test(n)){ logChat('u',t); return JUEGOS208[Pant208.juego].empezar(); }
+        if(Pant208.juego==='ahorcado'&&Ahor208.st){ const m=n.match(/^(?:(?:la|una|letra|la letra|digo|di|pon)\s+)?([a-zñ])$/); if(m){ logChat('u',t); Ahor208.st.letra(m[1]); return; } } } }
+    return _s(text,opts); }; }
+/* mientras se juega no hace travesuras ni sale a explorar */
+{ const _mt=Momentos201.tick.bind(Momentos201); Momentos201.tick=async function(){ if(Pant208.juego) return; return _mt(); }; const _ct=Curioso200.tick.bind(Curioso200); Curioso200.tick=async function(){ if(Pant208.juego) return; return _ct(); }; }
+CMDS.splice(12,0,['/juegos','Juegos en pantalla: tres en raya, conecta 4, memoria, simón, ahorcado («/juegos raya difícil»)',r=>{ const a=Vida.norm(String(r||'')); const k=Object.keys(JUEGOS208).find(x=>a.includes(x))||'raya'; jugar208(k,/facil/.test(a)?'facil':/dificil/.test(a)?'dificil':null); }]);
+/* en directo: si dices el nombre del juego (o una letra en el ahorcado) también funciona */
+{ const _td=Live.turnDone?Live.turnDone.bind(Live):null; if(_td) Live.turnDone=function(){ try{ const n=Vida.norm(this.inT||'').replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim();
+      const k=/\btres en raya\b|\b3 en raya\b/.test(n)?'raya':/\bconecta (4|cuatro)\b/.test(n)?'conecta':/\bparejas\b|\bjuego de memoria\b/.test(n)?'memoria':/\bsimon\b/.test(n)&&!/\bsimon dice\b/.test(n)?'simon':/\bahorcado\b/.test(n)?'ahorcado':null;
+      if(k&&Pant208.juego!==k) jugar208(k); else if(Pant208.juego==='ahorcado'&&Ahor208.st){ const m=n.match(/^(?:(?:la|una|letra|la letra|digo)\s+)?([a-zñ])$/); if(m) Ahor208.st.letra(m[1]); } }catch(e){} return _td.apply(this,arguments); }; }
 
 /* =====================================================================
    15. DESPERTAR
