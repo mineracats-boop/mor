@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v158</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v159</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v158 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v159 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -6982,7 +6982,7 @@ const Mas={
         else { this.ojosCerrados[n]=0; if(this.dormidos[n]) delete this.dormidos[n]; }
         /* triste */
         const tr=f.expressions.sad||0; if(tr>.55){ this.tristes[n]=(this.tristes[n]||0)+1; if(this.tristes[n]>=2&&!busy&&!this.silencio()&&ahora-(this['tr_'+n]||0)>30*60000){ this['tr_'+n]=ahora; this.tristes[n]=0;
-            send(null,{event:`${n.toUpperCase()} PARECE TRISTE (se le nota en la cara). Pregúntale con mucho cariño si está bien y si quiere hablar o que le cuentes un chiste. Una o dos frases, sin exagerar.`,image:null}); } } else this.tristes[n]=0; } }
+            send(null,{event:`${n.toUpperCase()} PARECE TRISTE (se le nota en la cara). Pregúntale con mucho cariño si está bien y si quiere hablar o que le cuentes un chiste. Una o dos frases, sin exagerar.`,image:null}); } } else this.tristes[n]=0; try{ Sonrisa209.ver(n,f.expressions.happy||0); }catch(x){} } }
     catch(e){} },
   silencio(){ const t=Date.now(); for(const n in this.dormidos){ if(!(Faces.now||[]).includes(n)&&t-this.dormidos[n]>120000) delete this.dormidos[n]; } return Object.keys(this.dormidos).length>0; },
   /* ---------- batería ---------- */
@@ -12356,6 +12356,127 @@ CMDS.splice(12,0,['/juegos','Juegos en pantalla: tres en raya, conecta 4, memori
 { const _td=Live.turnDone?Live.turnDone.bind(Live):null; if(_td) Live.turnDone=function(){ try{ const n=Vida.norm(this.inT||'').replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim();
       const k=/\btres en raya\b|\b3 en raya\b/.test(n)?'raya':/\bconecta (4|cuatro)\b/.test(n)?'conecta':/\bparejas\b|\bjuego de memoria\b/.test(n)?'memoria':/\bsimon\b/.test(n)&&!/\bsimon dice\b/.test(n)?'simon':/\bahorcado\b/.test(n)?'ahorcado':null;
       if(k&&Pant208.juego!==k) jugar208(k); else if(Pant208.juego==='ahorcado'&&Ahor208.st){ const m=n.match(/^(?:(?:la|una|letra|la letra|digo)\s+)?([a-zñ])$/); if(m) Ahor208.st.letra(m[1]); } }catch(e){} return _td.apply(this,arguments); }; }
+
+/* =====================================================================
+   209. SOLO MODO ROBOT + VER MEJOR (estilo LOOI)
+   - Se quita el modo IA: Mor siempre es robot.
+   - Ojos con Claude: para saber en qué habitación está cuando duda, Mor
+     manda UNA foto pequeña a Claude (por el servidor de DatabasePro, con
+     tope diario). Si no hay Claude o se acaba, usa Gemini; si no, pregunta.
+   - Caras: presentación guiada con más fotos (de frente, de lado, cerca) y
+     «no soy X, soy Y» para corregirle. Reacciona a una sonrisa clara.
+   - Gestos más seguros (mano cerca y mantenida), «ven aquí» con la mano y
+     la uve mantenida para hacer una foto.
+   - Reloj de reposo cuando está solo y sueños que cuenta por la mañana.
+   ===================================================================== */
+
+/* ---------- 1. siempre modo robot ---------- */
+try{ localStorage.setItem('mor_modo','robot'); }catch(e){}
+Modo.get=function(){ return 'robot'; };
+{ const _p=Modo.poner.bind(Modo); Modo.poner=function(m,nuevo){ return _p('robot',nuevo); }; }
+Modo.elegir=function(){ try{ localStorage.setItem('mor_modo','robot'); this.aplicar(false); }catch(e){} };
+{ const st=document.createElement('style'); st.textContent='button.tbtn[data-a="ia"],[data-s="ia"],#modoElige{display:none!important}'; document.head.appendChild(st); }
+
+/* ---------- 2. ojos con Claude (y Gemini de reserva) ---------- */
+const VistaIA={ TOPE:30,
+  dia(){ return new Date().toISOString().slice(0,10); },
+  cuenta(){ try{ const o=JSON.parse(localStorage.getItem('mor_vistaia')||'{}'); return o.d===this.dia()?o:{d:this.dia(),claude:0,gemini:0}; }catch(e){ return {d:this.dia(),claude:0,gemini:0}; } },
+  suma(k){ const o=this.cuenta(); o[k]=(o[k]||0)+1; try{ localStorage.setItem('mor_vistaia',JSON.stringify(o)); }catch(e){} },
+  pausaClaude:0,
+  async claude(pregunta,img){ const r=await fetch(Mas.base()+'/api/mor-vista',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fam:Mas.codigo(),imagen:img,pregunta})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){ const e=d.error||('http '+r.status); this.pausaClaude=Date.now()+(e==='sin_clave'?6*3600e3:e==='limite'?12*3600e3:r.status===429?3600e3:10*60e3); throw new Error(e); }
+    const m=String(d.texto||'').match(/\{[\s\S]*\}/); if(!m) throw new Error('sin JSON'); return JSON.parse(m[0]); },
+  /* pregunta sobre una foto: primero Claude, si no Gemini. Devuelve {json, quien} o null */
+  async mirar(pregunta,schema,img){ img=img||(Cam.on?Cam.snapshot(512):null); if(!img) return null; const c=this.cuenta();
+    if(Mas.codigo()&&c.claude<this.TOPE&&Date.now()>this.pausaClaude){ try{ this.suma('claude'); const j=await this.claude(pregunta+'\nResponde solo con JSON con esta forma: '+JSON.stringify(schema.properties?Object.fromEntries(Object.keys(schema.properties).map(k=>[k,'…'])):{}),img); Diag.ap('vista','Claude: '+JSON.stringify(j).slice(0,120)); return {json:j,quien:'claude'}; }catch(e){ Diag.ap('vista','Claude no: '+e.message); } }
+    if(c.gemini<80){ try{ this.suma('gemini'); const j=await geminiJSON(pregunta,schema,[{inline_data:{mime_type:'image/jpeg',data:img}}],ESC_MOD,15000); Diag.ap('vista','Gemini: '+JSON.stringify(j).slice(0,120)); return {json:j,quien:'gemini'}; }catch(e){ Diag.ap('vista','Gemini no: '+(e&&e.message)); } }
+    return null; } };
+CMDS.splice(12,0,['/vista','Cuántas fotos ha mirado hoy con Claude y con Gemini',()=>{ const c=VistaIA.cuenta(); toast(`Hoy: Claude ${c.claude}/${VistaIA.TOPE} · Gemini ${c.gemini}`+(Date.now()<VistaIA.pausaClaude?' · Claude en pausa':''),6000); }]);
+
+/* ---------- 3. lugares: si duda, mira con Claude/Gemini antes de preguntar ---------- */
+const Lugar209={ ocupado:false, ult:0,
+  async resolver(f,A,B){ this.ocupado=true; this.ult=Date.now();
+    try{ const nombres=Mapa.sitios.map(s=>s.nombre).filter(Boolean);
+      const r=await VistaIA.mirar(`Esta foto la ha hecho un robot desde el suelo o una mesa, dentro de una casa. Habitaciones que conoce: ${nombres.join(', ')}. Ahora duda entre «${A.nombre}» y «${B.nombre}». ¿En cuál de las habitaciones que conoce está? Fíjate en los muebles y objetos. Si no se puede saber, pon "ninguno".`,
+        {type:'object',properties:{sitio:{type:'string'},seguro:{type:'number'}},required:['sitio','seguro']});
+      const j=r&&r.json; if(!j) return false; const n=Vida.norm(j.sitio||''); if(!n||/ningun/.test(n)||(+j.seguro||0)<.6) return false;
+      const S=[A,B].find(s=>Vida.norm(s.nombre)===n)||[A,B].find(s=>n.includes(Vida.norm(s.nombre))||Vida.norm(s.nombre).includes(n)); if(!S) return false;
+      Mapa.duda={a:A.id,b:B.id,f,at:Date.now()}; const ok=Mapa.aprenderDuda(S.nombre); if(ok) Diag.ap('sitio','lo he visto ('+r.quien+'): '+S.nombre); return !!ok;
+    }catch(e){ return false; } finally{ this.ocupado=false; } } };
+{ const _d=Mapa.dudar.bind(Mapa); Mapa.dudar=function(f,notas,cur){ const [a,b]=notas||[]; if(!a||!b||a.s===b.s) return _d(f,notas,cur);
+    const dudoso=b.p>=Mapa.UMBRAL-.05&&a.p-b.p<.05; if(!dudoso) return _d(f,notas,cur);
+    if(Lugar209.ocupado) return true; if(Date.now()-Lugar209.ult<3*60000) return _d(f,notas,cur);
+    Lugar209.resolver(f,a.s,b.s).then(ok=>{ if(!ok) try{ _d(f,notas,cur); }catch(e){} }); return true; }; }
+
+/* ---------- 4. caras ---------- */
+const Caras209={
+  mayor(){ return (Faces._ult||[]).slice().sort((a,b)=>b.detection.box.area-a.detection.box.area)[0]; },
+  /* presentación guiada: más fotos y de varias maneras */
+  async guiada(P){ if(!P||!Cam.on) return; const pasos=['Mírame de frente.','Ahora gira un poquito la cabeza hacia un lado.','Y ahora hacia el otro lado.','Acércate un poco.','Y ahora aléjate un poquito.'];
+    let n=0; for(const paso of pasos){ decir195(paso,'concentrado'); await espera195(400); await sleep(900);
+      for(let k=0;k<4;k++){ const r=await Faces.describe($('video')); const f=r&&r[0]; if(f&&(!Faces.calidad||Faces.calidad(f).ok)){ P.descs.push(Array.from(f.descriptor)); n++; break; } await sleep(500); } }
+    if(P.descs.length>40) P.descs.splice(3,P.descs.length-40); try{ await DB.put('people',P); }catch(e){}
+    Ojos201.poner('estrella',1500); decir195(n>=3?`¡Listo, ${P.name}! Ahora te reconozco mucho mejor.`:'Uy, no te he visto bien. Prueba con más luz.', n>=3?'feliz':'triste'); },
+  corregir(mal,bien){ const nb=Vida.norm(bien); const P=Faces.people.find(p=>Vida.norm(p.name)===nb)||Faces.people.find(p=>Vida.norm(p.name).split(' ')[0]===nb.split(' ')[0]); if(!P) return null;
+    const f=this.mayor(); if(f){ P.descs.push(Array.from(f.descriptor)); if(P.descs.length>40) P.descs.splice(3,1); DB.put('people',P); }
+    for(const t of (Faces.tracks||[])) if(!mal||t.n===mal||Faces.tracks.length===1){ t.n=P.name; t.v={[P.name]:3}; }
+    Faces.now=(Faces.now||[]).map(n=>n===mal||(!mal&&Faces.now.length===1)?P.name:n); Diag.ap('caras','corregido: '+(mal||'?')+' → '+P.name); return P; } };
+{ const _e=Faces.enroll.bind(Faces); Faces.enroll=async function(name,rel){ const r=await _e(name,rel); try{ const P=Faces.people.find(p=>p.name===name); if(P){ await sleep(3500); await Caras209.guiada(P); } }catch(e){} return r; }; }
+/* sonrisa clara y mantenida: se alegra (sin hablar casi nunca) */
+const Sonrisa209={ n:{}, ult:{},
+  ver(nombre,feliz){ if(!nombre) return; if(feliz>.85){ this.n[nombre]=(this.n[nombre]||0)+1; if(this.n[nombre]>=2&&Date.now()-(this.ult[nombre]||0)>40*60000&&!Vida197.busy&&!busy){ this.ult[nombre]=Date.now(); this.n[nombre]=0;
+        Ojos201.poner('feliz',1800); Ojos201.extra('mofletes',1800); squash(-.2); try{ Sfx.play('si'); }catch(e){} if(Math.random()<.35) decir195(rnd([`¡Qué sonrisa, ${nombre}!`,'¡Me encanta verte contento!','¡Esa sonrisa me alegra el día!']),'feliz'); } }
+    else this.n[nombre]=0; } };
+
+/* ---------- 5. gestos: mano cerca y mantenida, «ven aquí» y foto ---------- */
+const Gesto209={ hist:[], fotoAt:0, venAt:0, victoria:0,
+  ancho(lm){ let a=1,b=0; for(const p of lm){ a=Math.min(a,p.x); b=Math.max(b,p.x); } return b-a; },
+  filtrar(r){ if(!r||!r.landmarks||!r.gestures) return r; const g=r.gestures.map((gs,i)=>this.ancho(r.landmarks[i]||[])>=.09?gs:[]); return Object.assign({},r,{gestures:g}); },
+  ver(r){ const a=Date.now(); const g=(r.gestures||[]).map(x=>x[0]).filter(x=>x&&x.score>.65)[0], c=g?g.categoryName:'';
+    if(c==='Open_Palm'||c==='Closed_Fist'){ const u=this.hist[this.hist.length-1]; if(!u||u.c!==c) this.hist.push({c,t:a}); }
+    this.hist=this.hist.filter(h=>a-h.t<2600);
+    /* «ven aquí»: abrir y cerrar la mano varias veces */
+    const cambios=this.hist.length-1; if(cambios>=3&&a-this.venAt>20000){ this.venAt=a; this.hist=[]; this.ven(); }
+    /* uve mantenida ~1,5 s: foto */
+    if(c==='Victory'){ if(!this.victoria) this.victoria=a; if(a-this.victoria>1500&&a-this.fotoAt>120000&&typeof Fotografo!=='undefined'&&!Vida197.busy){ this.fotoAt=a; this.victoria=0; try{ Fotografo.hacer(); }catch(e){} } } else this.victoria=0; },
+  async ven(){ Ojos201.poner('feliz',900); squash(-.25); try{ Sfx.play('si'); }catch(e){}
+    if(Cuerpo.on&&!Cuerpo.seguro()){ decir195('¡Voy!','feliz'); Cuerpo.modo='ir'; setTimeout(()=>{ if(Cuerpo.modo==='ir'){ try{ Cuerpo.mover(0,0); }catch(e){} Cuerpo.modo=null; } },7000); }
+    else decir195(rnd(['¡Ya voy! Bueno… cuando tenga ruedas.','¡Voy, voy! Ay, que no tengo ruedas puestas.']),'feliz'); } };
+{ const _vm=Vista.manos.bind(Vista); Vista.manos=function(r){ let f=r; try{ f=Gesto209.filtrar(r); Gesto209.ver(f); }catch(e){} return _vm(f); }; }
+/* la uve ahora sirve para la foto: que no diga «¡paz y amor!» encima */
+{ const _r=Vista.reaccion.bind(Vista); Vista.reaccion=function(k){ if(k==='Victory') return; return _r.apply(this,arguments); }; }
+/* un gesto tiene que mantenerse algo más para contar */
+{ const _es=Vista.estable.bind(Vista); Vista.estable=function(c){ _es(c); return (this.cuenta[c]||{}).n>=4; }; }
+
+/* ---------- 6. reloj de reposo y sueños ---------- */
+const Reposo209={ ultGente:Date.now(), ultReloj:0,
+  tick(){ const a=Date.now(); if((Faces.now||[]).length||(Vista.persona&&a-Vista.persona.at<5000)||a-(ultimaPalabra||0)<60000) this.ultGente=a;
+    if(Life.asleep||Vida197.busy||Pant208.juego||busy) return;
+    if(a-this.ultGente>3*60000&&a-this.ultReloj>45000){ this.ultReloj=a; try{ Iconos206.reloj(5000); }catch(e){} } } };
+setInterval(()=>{ try{ Reposo209.tick(); }catch(e){} },5000);
+const Sueno209={ dormidoDesde:0, pendiente:null, contado:'',
+  tick(){ const a=Date.now(), h=new Date().getHours();
+    if(Life.asleep){ if(!this.dormidoDesde) this.dormidoDesde=a; return; }
+    if(this.dormidoDesde){ const dur=a-this.dormidoDesde; this.dormidoDesde=0; if(dur>2*3600e3&&h>=6&&h<13&&this.contado!==new Date().toDateString()) this.inventar(); }
+    if(this.pendiente&&!busy&&!Vida197.busy&&((Faces.now||[]).some(n=>n&&n!=='desconocido')||a-(ultimaPalabra||0)<30000)){ const t=this.pendiente; this.pendiente=null; this.contado=new Date().toDateString();
+      Ojos201.extra('zzz',1500); setTimeout(()=>{ Ojos201.poner('estrella',1500); decir195(t,'feliz'); },1200); } },
+  async inventar(){ try{ const quien=(Faces.people||[]).map(p=>p.name).slice(0,6).join(', ');
+      const j=await geminiJSON(`Eres Mor, un robot doméstico gracioso y cariñoso. Inventa el sueño que has tenido esta noche: corto (2 frases), divertido y apto para niños, por ejemplo que eras un pirata, un astronauta o que volabas por la casa. Puedes meter a alguien de la familia (${quien||'la familia'}). Empieza por «¡Buenos días! Esta noche he soñado que…».`,{type:'object',properties:{sueno:{type:'string'}},required:['sueno']},[],MODELOS_RAPIDOS,15000);
+      if(j&&j.sueno) this.pendiente=String(j.sueno).slice(0,400); }catch(e){} } };
+setInterval(()=>{ try{ Sueno209.tick(); }catch(e){} },10000);
+
+/* ---------- 7. órdenes ---------- */
+{ const _s=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<90){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim();
+      let m=n.match(/^(?:que |pero )?no soy (?:el |la )?([a-zñ]+)(?: (?:soy|que soy) (?:el |la )?([a-zñ ]+))?$/)||n.match(/^(?:que )?soy (?:el |la )?([a-zñ]+) no (?:el |la )?([a-zñ]+)$/);
+      if(m){ const mal=m[2]&&n.startsWith('soy')?m[2]:m[1], bien=n.startsWith('soy')?m[1]:m[2];
+        if(bien){ const P=Caras209.corregir(Faces.people.find(p=>Vida.norm(p.name)===mal)?.name||null,bien); if(P){ logChat('u',t); Ojos201.poner('puntos',800); return decir195(`¡Uy, perdona, ${P.name}! Ya me lo apunto para no equivocarme más.`,'carinoso'); } } }
+      if(/\b(aprende mejor mi cara|aprendete mejor mi cara|mirame bien la cara|no me reconoces bien)\b/.test(n)){ const q=(Faces.now||[]).find(x=>x&&x!=='desconocido'); const P=q&&Faces.people.find(p=>p.name===q);
+        logChat('u',t); if(!P) return decir195('Primero dime quién eres: «soy …» o preséntate.','curioso'); return Caras209.guiada(P); }
+      if(/\b(que llevo puesto|que ropa llevo|como voy vestido|como voy vestida|que es esto|que tengo en la mano|que ves)\b/.test(n)&&Cam.on){ logChat('u',t); Ojos201.extra('pregunta',1500);
+        const r=await VistaIA.mirar(`Un niño le pregunta a su robot: «${t}». Contesta tú como el robot Mor, en español, en una o dos frases cortas, simpáticas y concretas (colores, tipo de ropa u objeto). No digas quién es la persona.`,{type:'object',properties:{respuesta:{type:'string'}},required:['respuesta']});
+        if(r&&r.json&&r.json.respuesta) return decir195(String(r.json.respuesta).slice(0,300),'curioso'); return _s(text,opts); } }
+    return _s(text,opts); }; }
 
 /* =====================================================================
    15. DESPERTAR
