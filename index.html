@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v160</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v161</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v160 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v161 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12522,6 +12522,86 @@ setInterval(()=>{ try{ FotoPillada210.tick(); }catch(e){} },20000);
       if(/\b(no me hagas (mas )?fotos|deja de hacerme fotos|no me saques fotos)\b/.test(n)){ logChat('u',t); FotoPillada210.on=false; localStorage.setItem('mor_fotopillada','0'); return decir195('Vale, nada de fotos sorpresa.','neutral'); }
       if(/\b(hazme fotos sorpresa|puedes hacerme fotos|vuelve a hacerme fotos)\b/.test(n)){ logChat('u',t); FotoPillada210.on=true; localStorage.setItem('mor_fotopillada','1'); return decir195('¡Genial! De vez en cuando te pillaré con una foto.','feliz'); }
       if(/\b(que has hecho|que has visto|cuentame (una historia|que has hecho|tu aventura)|que tal la exploracion)\b/.test(n)&&Modo.robot()){ logChat('u',t); return Historia210.contar((Faces.now||[]).find(x=>x&&x!=='desconocido')); } }
+    return _s(text,opts); }; }
+
+/* =====================================================================
+   211. LIMPIEZA, CALIBRAR RUEDAS, GALERÍA, RESUMEN DIARIO Y RUTINAS
+   - Personas: quita fichas que no son personas («Padre de HABLANTE»,
+     «Humor», «Pon», «Loy»…) y no deja que vuelvan a aparecer.
+   - Calibrar ruedas: «calibra las ruedas» → anda recto 3 s y te pregunta
+     si se ha desviado y cuántos centímetros ha avanzado; con eso ajusta.
+   - Galería: Mor Control puede ver, descargar y borrar sus fotos.
+   - Resumen del día: a las 21:45 (o al pedírselo) resume el día y lo
+     manda al móvil y a Mor Control.
+   - Rutinas: si llegas a tu hora de siempre te lo dice; si tardas mucho
+     más de lo normal, también.
+   - Mor Control: el plano sabe qué salas ha explorado hoy.
+   ===================================================================== */
+
+/* ---------- personas que no son personas ---------- */
+const Limpia211={ MALAS:['padre de hablante','hablante','humor','pon','loy','usuario','alguien','nadie','gente','todos','eso','esto','vale','hola','mor'],
+  mala(n){ const k=Personas.k(n); return !k||this.MALAS.includes(k)||/\bhablante\b|\busuario\b/.test(k)||k.length<3; },
+  async limpiar(){ let n=0; const P=Personas.todas(); for(const k of Object.keys(P)){ if(this.mala(P[k].nombre||k)){ delete P[k]; n++; } }
+    try{ for(const p of (Faces.people||[]).slice()){ if(this.mala(p.name)){ await DB.del('people',p.id); Faces.people=Faces.people.filter(x=>x!==p); n++; } } }catch(e){}
+    if(n){ saveMem(); Diag.ap('personas','quitadas '+n+' fichas que no eran personas'); } return n; } };
+{ const _f=Personas.ficha.bind(Personas); Personas.ficha=function(n,crear){ if(crear&&Limpia211.mala(n)) return null; return _f(n,crear); }; }
+setTimeout(()=>{ try{ Limpia211.limpiar(); }catch(e){} },8000); setInterval(()=>{ try{ Limpia211.limpiar(); }catch(e){} },10*60000);
+
+/* ---------- calibrar ruedas ---------- */
+const Calibra211={ espera:null,
+  trim(){ return {l:+(MEM.trimL||1),r:+(MEM.trimR||1)}; },
+  async empezar(){ if(!Cuerpo.on) return decir195('Primero conéctame las ruedas. Después dime «calibra las ruedas».','curioso'); const s=Cuerpo.seguro(); if(s) return decir195('Ahora no puedo moverme: '+s+'.','pensativo');
+    decir195('Ponme en el suelo con un metro libre delante y marca dónde estoy. Voy a andar recto tres segundos. ¡Allá voy!','concentrado'); await espera195(1500); await sleep(1500);
+    Cuerpo.modo='paso'; Cuerpo.mover(60,60,3000); await sleep(3300); Cuerpo.mover(0,0); Cuerpo.modo=null;
+    this.espera={at:Date.now()}; decir195('¿Me he ido hacia la izquierda, hacia la derecha o he ido recto? Y dime cuántos centímetros he avanzado, por ejemplo: «recto, 50».','curioso'); },
+  oir(t){ if(!this.espera||Date.now()-this.espera.at>3*60000) return false; const n=Vida.norm(t); let hecho=[];
+    const T=this.trim(); if(/izquierda/.test(n)){ T.l=Math.min(1.3,T.l*1.06); T.r=Math.max(.7,T.r*.97); hecho.push('he subido un poco la rueda izquierda'); }
+    else if(/derecha/.test(n)){ T.r=Math.min(1.3,T.r*1.06); T.l=Math.max(.7,T.l*.97); hecho.push('he subido un poco la rueda derecha'); }
+    else if(/recto|derecho|bien/.test(n)) hecho.push('el rumbo está bien');
+    const m=n.match(/(\d{1,3})(?:[.,]\d+)?\s*(cm|centimetros)?/); if(m){ const cm=+m[1]; if(cm>=5&&cm<=300){ MEM.odomK=+(cm/3/.6).toFixed(1); hecho.push(`ando unos ${Math.round(MEM.odomK*.6)} centímetros por segundo`); } }
+    if(!hecho.length) return false; MEM.trimL=+T.l.toFixed(3); MEM.trimR=+T.r.toFixed(3); saveMem(); this.espera=null;
+    decir195('¡Apuntado! '+hecho.join(' y ')+'. Si quieres, repítelo para afinar más: «calibra las ruedas».','feliz'); return true; } };
+{ const _m=Cuerpo.mover.bind(Cuerpo); Cuerpo.mover=function(l,r,ms){ const T=Calibra211.trim(); return _m(Math.round((l||0)*T.l),Math.round((r||0)*T.r),ms); }; }
+
+/* ---------- resumen del día ---------- */
+const Resumen211={
+  L(){ return MEM.resumenes=(MEM.resumenes||{}); },
+  async hacer(){ const hoy=Vida.hoy(); const D=(Memoria201.D&&Memoria201.D[Memoria201.dia()])||[], V=(Vida.diario()[hoy]||[]);
+    const lineas=[...D.map(e=>e.h+' '+e.t),...V.map(e=>e.h+' '+e.t)].filter(x=>!/^\d\d:\d\d Mor dice:/.test(x)).slice(-60).join('\n');
+    const fotos=(Fotografo.L()||[]).filter(f=>new Date(f.at).toDateString()===new Date().toDateString()).length;
+    let t=''; try{ const j=await geminiJSON(`Eres Mor, un robot doméstico cariñoso y gracioso. Este es tu diario de hoy:\n${lineas||'(casi nada)'}\nHoy has hecho ${fotos} fotos. Escribe el RESUMEN DEL DÍA para la familia: 3 a 5 frases cortas, en primera persona, con lo más interesante (quién ha venido y cuándo, qué salas has explorado, qué habéis hecho juntos) y una frase final simpática. No inventes nada que no esté en el diario.`,{type:'object',properties:{resumen:{type:'string'}},required:['resumen']},[],MODELOS_RAPIDOS,20000); t=String(j&&j.resumen||''); }catch(e){}
+    if(!t) t='Hoy ha sido un día tranquilo. ¡Mañana más!'; this.L()[hoy]=t; const ks=Object.keys(this.L()).sort(); while(ks.length>14) delete this.L()[ks.shift()]; saveMem(); return t; },
+  async mandar(t){ try{ await fetch('https://ntfy.sh/'+Vida.ntfy(),{method:'POST',headers:{Title:'Resumen del día de Mor'},body:t}); }catch(e){} },
+  tick(){ const d=new Date(), hoy=Vida.hoy(); if(this.L()[hoy]||this._hoy===hoy) return; if(d.getHours()<21||(d.getHours()===21&&d.getMinutes()<45)) return; this._hoy=hoy; this.hacer().then(t=>this.mandar(t)); } };
+setInterval(()=>{ try{ Resumen211.tick(); }catch(e){} },60000);
+
+/* ---------- rutinas: llegar a tu hora (o tarde) ---------- */
+const Rutina211={ dicho:{},
+  tick(){ if(!Modo.robot()||Life.asleep) return; const hoy=Vida.hoy(), d=new Date(), ahora=d.getHours()*60+d.getMinutes(), finde=[0,6].includes(d.getDay());
+    for(const n of (Faces.now||[]).filter(x=>x&&x!=='desconocido')){ if(this.dicho[n]===hoy) continue; const r=(MEM.rutinas||{})[n]; if(!r) continue;
+      const L=r.llegadas.filter(x=>[0,6].includes(x.w)===finde&&x.d!==hoy).map(x=>x.m).sort((a,b)=>a-b); if(L.length<4) continue;
+      const hoyL=r.llegadas.find(x=>x.d===hoy); if(!hoyL||ahora-hoyL.m>3) continue; this.dicho[n]=hoy; const m=L[Math.floor(L.length/2)], dif=hoyL.m-m;
+      if(Math.abs(dif)<=15&&Math.random()<.6) decir195(rnd([`¡Hola, ${n}! Justo a tu hora de siempre.`,`¡${n}! Puntual como un reloj.`]),'feliz');
+      else if(dif>=45) decir195(rnd([`¡${n}! Hoy has tardado más que otros días. ¿Todo bien?`,`¡Por fin, ${n}! Ya te echaba de menos, hoy llegas más tarde.`]),'carinoso'); } } };
+setInterval(()=>{ try{ Rutina211.tick(); }catch(e){} },15000);
+
+/* ---------- Mor Control: galería, resumen y salas exploradas ---------- */
+{ const _e=Remoto.estado.bind(Remoto); Remoto.estado=async function(){ const e=await _e(); try{ const V=Explorar.visto||{}; (e.sitios||[]).forEach(s=>{ if(V[s.id]) s.explo=V[s.id]; }); e.explorar=Object.assign({},e.explorar||{},{on:Explorar.on,activo:Explorar.activo}); }catch(x){} return e; }; }
+const Galeria211={ async mini(img,w){ try{ const im=new Image(); im.src=img; await im.decode(); const c=document.createElement('canvas'); c.width=w; c.height=Math.round(w*im.height/im.width); c.getContext('2d').drawImage(im,0,0,c.width,c.height); return c.toDataURL('image/jpeg',w>400?.8:.6); }catch(e){ return null; } } };
+{ const _c=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _c(); const w=this.ws; if(!w||w._f211) return; w._f211=true;
+  w.addEventListener('message',async e=>{ if(e.data==='pong') return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } const resp=o=>{ try{ w.send(JSON.stringify(o)); }catch(x){} };
+    if(m.t==='galeria'){
+      if(m.accion==='lista'){ const L=(Fotografo.L()||[]).slice(-24).reverse(), out=[]; for(const f of L){ const r=await VDBget(f.id); if(r&&r.img){ out.push({id:f.id,at:f.at,mini:await Galeria211.mini(r.img,160)}); } } resp({t:'galeriaok',lista:out}); }
+      else if(m.accion==='ver'){ const r=await VDBget(m.id); resp({t:'galeriaok',id:m.id,img:r&&r.img?await Galeria211.mini(r.img,1024):null}); }
+      else if(m.accion==='borrar'){ try{ await VDB.del(m.id); MEM.fotos=(MEM.fotos||[]).filter(x=>x.id!==m.id); saveMem(); }catch(x){} resp({t:'galeriaok',borrada:m.id}); } }
+    if(m.t==='resumen'){ const hoy=Vida.hoy(); const t=m.nuevo||!Resumen211.L()[hoy]?await Resumen211.hacer():Resumen211.L()[hoy]; resp({t:'resumenok',texto:t,dias:Resumen211.L()}); }
+    if(m.t==='calibrar'){ Calibra211.empezar(); resp({t:'calibrarok',r:'Mor va a andar recto 3 segundos y luego te preguntará (contéstale de palabra).'}); } }); }; }
+
+/* ---------- órdenes ---------- */
+{ const _s=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<80){ if(Calibra211.oir(t)){ logChat('u',t); return; }
+      const n=Vida.norm(t).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim();
+      if(/\b(calibra|calibrar|ajusta) (las )?ruedas\b|\bcalibra(te)? los motores\b/.test(n)){ logChat('u',t); return Calibra211.empezar(); }
+      if(/\b(resumen del dia|resumeme el dia|que tal el dia|como ha ido el dia)\b/.test(n)){ logChat('u',t); Ojos201.extra('pregunta',1200); const r=await Resumen211.hacer(); return decir195(r,'feliz'); } }
     return _s(text,opts); }; }
 
 /* =====================================================================
