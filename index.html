@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v159</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v160</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v159 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v160 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12476,6 +12476,52 @@ setInterval(()=>{ try{ Sueno209.tick(); }catch(e){} },10000);
       if(/\b(que llevo puesto|que ropa llevo|como voy vestido|como voy vestida|que es esto|que tengo en la mano|que ves)\b/.test(n)&&Cam.on){ logChat('u',t); Ojos201.extra('pregunta',1500);
         const r=await VistaIA.mirar(`Un niño le pregunta a su robot: «${t}». Contesta tú como el robot Mor, en español, en una o dos frases cortas, simpáticas y concretas (colores, tipo de ropa u objeto). No digas quién es la persona.`,{type:'object',properties:{respuesta:{type:'string'}},required:['respuesta']});
         if(r&&r.json&&r.json.respuesta) return decir195(String(r.json.respuesta).slice(0,300),'curioso'); return _s(text,opts); } }
+    return _s(text,opts); }; }
+
+/* =====================================================================
+   210. SOLO EN CASA: NUNCA SE DUERME POR NO HABLARLE, HISTORIAS Y FOTOS
+   - Ya no se duerme porque no le hablen (ni de noche): solo cuando toca su
+     horario, cuando se lo decís o si se queda sin batería.
+   - Cuando vuelve alguien después de explorar, le cuenta una historia
+     corta de lo que ha hecho y visto (de su diario).
+   - Si estás con el ordenador, de vez en cuando te hace una foto, se ríe y
+     te la manda al móvil (como mucho 3 al día; «no me hagas fotos» lo apaga).
+   ===================================================================== */
+{ const _sl=Life.sleepNow.bind(Life); Life.sleepNow=function(forzar){ if(!forzar){ this.lastAct=performance.now(); return; } return _sl(forzar); }; }
+
+const Historia210={ ultima:0,
+  async contar(nombre){ const D=Vida.diario(), hoy=D[Vida.hoy()]||[], notas=hoy.slice(-8).map(e=>e.h+' '+e.t).join('\n');
+    if(!notas){ return decir195(`¡Hola${nombre?', '+nombre:''}! Hoy he estado tranquilo, mirando por aquí.`,'feliz'); }
+    try{ const j=await geminiJSON(`Eres Mor, un robot doméstico gracioso y curioso. Mientras no había nadie has estado explorando la casa. Esto es lo que apuntaste en tu diario:\n${notas}\nCuéntale a ${nombre||'quien ha llegado'} una historia MUY corta (2 o 3 frases) y divertida de lo que has hecho y visto, como una pequeña aventura. No inventes cosas que contradigan el diario. En español de España.`,{type:'object',properties:{historia:{type:'string'}},required:['historia']},[],MODELOS_RAPIDOS,15000);
+      if(j&&j.historia){ this.ultima=Date.now(); Ojos201.poner('estrella',1200); Ojos201.extra('brillos',1200); return decir195(String(j.historia).slice(0,500),'feliz'); } }catch(e){}
+    decir195('¡He estado de aventura por la casa! Luego te cuento.','feliz'); } };
+{ const _p=Explorar.parar.bind(Explorar); Explorar.parar=function(motivo){ const dur=this.activo?Date.now()-(this.desde||Date.now()):0; const r=_p.apply(this,arguments);
+    if(motivo==='hay alguien'&&dur>60000&&Date.now()-Historia210.ultima>20*60000){ const n=(Faces.now||[]).find(x=>x&&x!=='desconocido'); setTimeout(()=>{ try{ Historia210.contar(n); }catch(e){} },5000); }
+    return r; }; }
+
+const FotoPillada210={ on:localStorage.getItem('mor_fotopillada')!=='0', prox:Date.now()+30*60000, vistoOrd:0,
+  hoy(){ try{ const o=JSON.parse(localStorage.getItem('mor_fotopillada_n')||'{}'); return o.d===Vida.hoy()?o.n:0; }catch(e){ return 0; } },
+  sumar(){ try{ localStorage.setItem('mor_fotopillada_n',JSON.stringify({d:Vida.hoy(),n:this.hoy()+1})); }catch(e){} },
+  conOrdenador(){ const c=(Vista.cosas||[]).join(' '); return /portatil|portátil|teclado|raton|ratón|tele|pantalla|monitor/i.test(c); },
+  tick(){ if(!this.on||!Cam.on||document.hidden||Life.asleep) return; const a=Date.now(), h=new Date().getHours(); if(h<9||h>=22) return;
+    const conocido=(Faces.now||[]).find(x=>x&&x!=='desconocido'); if(conocido&&this.conOrdenador()) this.vistoOrd=this.vistoOrd||a; else if(!conocido) this.vistoOrd=0;
+    if(!this.vistoOrd||a-this.vistoOrd<5*60000||a<this.prox||this.hoy()>=3||busy||Vida197.busy||Pant208.juego) return;
+    this.prox=a+(45+Math.random()*45)*60000; this.hacer(conocido); },
+  async hacer(nombre){ Vida197.busy=true; try{
+      Ojos201.extra('pregunta',800); await sleep(900);
+      let img=null; try{ const r=await Foto.tomar(1280); if(r) img=String(r).startsWith('data:')?r:'data:image/jpeg;base64,'+r; }catch(e){} if(!img){ const v=$('video'); img=v&&v.videoWidth?V184.jpeg(v,1280,.85):null; } if(!img) return;
+      const f=document.createElement('div'); f.style.cssText='position:fixed;inset:0;background:#fff;z-index:9999;pointer-events:none;transition:opacity .4s'; document.body.appendChild(f); setTimeout(()=>{ f.style.opacity='0'; setTimeout(()=>f.remove(),450); },80);
+      try{ Sfx.play('risa'); }catch(e){} Ojos201.poner('guino',1200); Ojos201.extra('mofletes',1500); squash(-.25);
+      const id='foto:'+Date.now(); await VDB.put({id,img,at:Date.now(),tipo:'foto'}); const L=Fotografo.L(); L.push({id,at:Date.now()}); while(L.length>40){ const x=L.shift(); VDB.del(x.id); } saveMem(); Fotografo.ult=id; this.sumar();
+      decir195(rnd([`¡Je, je! Te he pillado${nombre?', '+nombre:''}. ¡Foto para el recuerdo! Te la mando al móvil.`,'¡Patata! Je, je, qué concentrado estabas. Te la mando.','¡Clic! Esta foto es de las buenas. ¡Te la envío!']),'feliz');
+      try{ await Fotografo.mandar(); }catch(e){} Diag.ap('foto','foto pillada y enviada');
+    } finally{ Vida197.busy=false; } } };
+setInterval(()=>{ try{ FotoPillada210.tick(); }catch(e){} },20000);
+
+{ const _s=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<80){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim();
+      if(/\b(no me hagas (mas )?fotos|deja de hacerme fotos|no me saques fotos)\b/.test(n)){ logChat('u',t); FotoPillada210.on=false; localStorage.setItem('mor_fotopillada','0'); return decir195('Vale, nada de fotos sorpresa.','neutral'); }
+      if(/\b(hazme fotos sorpresa|puedes hacerme fotos|vuelve a hacerme fotos)\b/.test(n)){ logChat('u',t); FotoPillada210.on=true; localStorage.setItem('mor_fotopillada','1'); return decir195('¡Genial! De vez en cuando te pillaré con una foto.','feliz'); }
+      if(/\b(que has hecho|que has visto|cuentame (una historia|que has hecho|tu aventura)|que tal la exploracion)\b/.test(n)&&Modo.robot()){ logChat('u',t); return Historia210.contar((Faces.now||[]).find(x=>x&&x!=='desconocido')); } }
     return _s(text,opts); }; }
 
 /* =====================================================================
