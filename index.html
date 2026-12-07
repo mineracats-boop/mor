@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v162</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v163</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v162 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v163 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12638,6 +12638,120 @@ const Vivo212={ prox:0, aparta:0,
     let hablaYo=false; try{ hablaYo=moorHabla200(); }catch(e){}
     if(siguiendo&&!a212ocupado()&&Math.random()<(hablaYo?.12:.06)){ face.mx=(Math.random()<.5?-1:1)*(.45+Math.random()*.25); face.my=-.15-Math.random()*.2; this.aparta=a+450+Math.random()*450; } } };
 setInterval(()=>{ try{ if(Modo.robot()) Vivo212.tick(); }catch(e){} },60);
+
+/* =====================================================================
+   213. EL SHOW DE CADA DÍA: lo que pides tiene su animación
+   - «Pon Despacito» / «quiero escuchar…» → se pone los cascos, busca la
+     canción en YouTube y suena en una pantallita; él cierra los ojos y
+     mueve la cabeza al ritmo. Baja el volumen cuando le hablas.
+   - Chiste → nariz de payaso y «¡ba-dum-tss!». Cuento → gafas de leer y
+     luz más baja. Receta/hambre → gorro de cocinero. Ejercicio → cinta del
+     pelo y sudor. Frío → bufanda; calor → abanico. Cumpleaños → gorro de
+     fiesta, confeti y «Cumpleaños feliz». Triste → ojos de corazón y mimos.
+     Buenas noches → gorro de dormir y bostezo. Magia → sombrero de mago y
+     ¡tachán! Moneda y dado → gira en sus ojos. Lluvia → paraguas. ¡Gol! →
+     confeti y celebración.
+   ===================================================================== */
+Object.assign(Acc206.SLOT,{narizPayaso:'cara',gorroChef:'cabeza',cinta:'cabeza',bufanda:'cuello',gorroFiesta:'cabeza',sombreroMago:'cabeza',paraguas:'cabeza',gafasLectura:'ojos'});
+Object.assign(Acc206.SVG,{
+  narizPayaso:'<circle cy="1.02" r=".32" fill="#ff2d55"/><circle cx="-.1" cy=".92" r=".08" fill="#fff" opacity=".7"/>',
+  gorroChef:'<g transform="translate(0,-1.45)"><rect x="-.95" y="-.15" width="1.9" height=".45" rx=".1" fill="#f4f4f4" stroke="#ddd" stroke-width=".04"/><circle cx="-.6" cy="-.5" r=".5" fill="#fff"/><circle cx="0" cy="-.75" r=".6" fill="#fff"/><circle cx=".6" cy="-.5" r=".5" fill="#fff"/></g>',
+  cinta:'<g><rect x="-2.2" y="-1.55" width="4.4" height=".38" rx=".19" fill="#ff4d6d"/><path d="M2 -1.4 l.6 .4 l-.1 -.6z" fill="#ff4d6d"/></g>',
+  bufanda:'<g transform="translate(0,2.15)"><rect x="-1.6" y="-.22" width="3.2" height=".44" rx=".2" fill="#e63946"/><rect x=".8" y=".1" width=".45" height=".9" rx=".12" fill="#e63946"/><path d="M-1.3 -.22v.44M-.6 -.22v.44M.1 -.22v.44" stroke="#fff" stroke-width=".1"/></g>',
+  gorroFiesta:'<g transform="translate(.5,-1.4) rotate(14)"><path d="M-.6 0 L0 -1.5 L.6 0Z" fill="#9b5de5"/><path d="M-.45 -.35 L.45 -.35 M-.3 -.75 L.3 -.75 M-.15 -1.1 L.15 -1.1" stroke="#ffd166" stroke-width=".12"/><circle cy="-1.55" r=".17" fill="#ffd166"/></g>',
+  sombreroMago:'<g transform="translate(0,-1.4)"><rect x="-1.3" y="-.1" width="2.6" height=".22" rx=".1" fill="#2b2d42"/><path d="M-.8 -.1 L-.6 -1.4 L.6 -1.4 L.8 -.1Z" fill="#2b2d42"/><rect x="-.66" y="-.5" width="1.32" height=".2" fill="#9b5de5"/><text x="0" y="-.75" font-size=".35" text-anchor="middle" fill="#ffd166">★</text></g>',
+  paraguas:'<g transform="translate(0,-1.7)"><path d="M-2.2 .1 Q0 -1.6 2.2 .1 Q1.65 -.15 1.1 .1 Q.55 -.15 0 .1 Q-.55 -.15 -1.1 .1 Q-1.65 -.15 -2.2 .1Z" fill="#4cc9f0"/><path d="M0 -.75 V.5" stroke="#555" stroke-width=".08"/></g>',
+  gafasLectura:'<g fill="none" stroke="#c08552" stroke-width=".09"><rect x="-2.35" y="-.2" width="1.9" height="1.05" rx=".35"/><rect x=".45" y="-.2" width="1.9" height="1.05" rx=".35"/><path d="M-.45 .1 Q0 -.1 .45 .1"/></g>'});
+
+/* ---------- confeti ---------- */
+function confeti213(n=70){ const c=['#ff4d6d','#ffd166','#06d6a0','#4cc9f0','#9b5de5','#fff']; const box=document.createElement('div'); box.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden'; document.body.appendChild(box);
+  for(let i=0;i<n;i++){ const d=document.createElement('i'), s=6+Math.random()*8; d.style.cssText=`position:absolute;left:${Math.random()*100}vw;top:-20px;width:${s}px;height:${s*.5}px;background:${c[i%c.length]};border-radius:2px;transform:rotate(${Math.random()*360}deg);transition:transform ${2+Math.random()*1.5}s linear, top ${2+Math.random()*1.5}s cubic-bezier(.2,.6,.4,1), opacity .6s ${2.4}s`; box.appendChild(d);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ d.style.top=(80+Math.random()*30)+'vh'; d.style.transform=`rotate(${Math.random()*1080}deg) translateX(${(Math.random()*2-1)*80}px)`; d.style.opacity='0'; })); }
+  setTimeout(()=>box.remove(),4200); }
+
+/* ---------- música con YouTube ---------- */
+const Cancion213={ el:null, player:null, cola:[], titulo:'', on:false, vol:70, baile:null, ultHabla:0,
+  api(){ return new Promise(res=>{ if(window.YT&&YT.Player) return res(); const prev=window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady=()=>{ try{ prev&&prev(); }catch(e){} res(); }; if(!document.getElementById('ytapi')){ const s=document.createElement('script'); s.id='ytapi'; s.src='https://www.youtube.com/iframe_api'; document.head.appendChild(s); } setTimeout(res,8000); }); },
+  caja(){ if(this.el) return; this.el=document.createElement('div'); this.el.style.cssText='position:fixed;right:10px;bottom:10px;width:220px;height:124px;z-index:55;border-radius:12px;overflow:hidden;box-shadow:0 4px 18px #0008;display:none;background:#000'; this.el.innerHTML='<div id="yt213"></div><button aria-label="Parar música" style="position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:26px;height:26px;background:#000a;color:#fff;font-size:15px">✕</button>'; document.body.appendChild(this.el); this.el.querySelector('button').onclick=()=>this.parar(true); },
+  async poner(q){ q=String(q||'').trim(); if(!q) return; this.caja(); try{ Mas.pararMusica(); }catch(e){}
+    Acc206.poner('auriculares',0); Ojos201.extra('notas',2000); try{ Robot.decir(rnd([`¡Marchando ${q}!`,`¡Vamos con ${q}!`,'¡Me pongo los cascos!']),'feliz'); }catch(e){}
+    let L=[]; try{ const d=await (await fetch(Mas.base()+'/api/mor-yt?q='+encodeURIComponent(q))).json(); L=d.videos||[]; }catch(e){}
+    if(!L.length){ Acc206.quitar('auriculares'); return decir195('No encuentro esa canción. ¿Me la dices de otra forma?','pensativo'); }
+    this.cola=L.slice(); await this.api(); this.siguiente(); },
+  siguiente(){ const v=this.cola.shift(); if(!v){ this.parar(false); return decir195('Uy, esa canción no me deja ponerla. Prueba con otra.','triste'); } this.titulo=v.titulo||'';
+    if(this.player){ try{ this.player.loadVideoById(v.id); this.player.setVolume(this.vol); }catch(e){} }
+    else this.player=new YT.Player('yt213',{width:220,height:124,videoId:v.id,playerVars:{autoplay:1,playsinline:1,controls:0,rel:0,modestbranding:1},events:{
+      onReady:e=>{ try{ e.target.setVolume(this.vol); e.target.playVideo(); }catch(x){} },
+      onError:()=>this.siguiente(),
+      onStateChange:e=>{ if(e.data===1) this.empezar(); if(e.data===0) this.parar(false,true); } }});
+    this.el.style.display='block'; },
+  empezar(){ if(this.on) return; this.on=true; Diag.ap('musica',this.titulo); clearInterval(this.baile); let i=0;
+    this.baile=setInterval(()=>{ if(!this.on||Vida197.busy) return; i++; const l=i%2; face.ov={tilt:l?8:-8,top:-.7,bot:1.55,mc:.25,mw:.34}; squash(l?.12:-.08); if(i%8===0) Ojos201.extra('notas',1200); if(i%16===0&&Math.random()<.5) Ojos201.poner('feliz',900); face.lastInput=performance.now(); },520); },
+  parar(dicho,acabo){ this.on=false; clearInterval(this.baile); face.ov=null; try{ this.player&&this.player.stopVideo(); }catch(e){} if(this.el) this.el.style.display='none'; Acc206.quitar('auriculares');
+    if(acabo) decir195(rnd(['¡Qué temazo! ¿Ponemos otra?','¡Se acabó! ¿Otra canción?']),'feliz'); else if(dicho) decir195('Música fuera.','neutral'); },
+  /* baja el volumen cuando alguien habla o habla Mor */
+  tick(){ if(!this.on||!this.player||!this.player.setVolume) return; let habla=false; try{ habla=moorHabla200()||Date.now()-Vad212.voz<1500; }catch(e){} const v=habla?18:this.vol; if(v!==this._v){ this._v=v; try{ this.player.setVolume(v); }catch(e){} } } };
+setInterval(()=>{ try{ Cancion213.tick(); }catch(e){} },300);
+/* la radio de siempre también con cascos y baile */
+{ const _pm=Mas.ponerMusica.bind(Mas); Mas.ponerMusica=async function(q){ try{ Cancion213.parar(false); }catch(e){} Acc206.poner('auriculares',0); const r=await _pm(q); if(!this.radio) Acc206.quitar('auriculares'); return r; };
+  const _pa=Mas.pararMusica.bind(Mas); Mas.pararMusica=function(){ Acc206.quitar('auriculares'); return _pa(); }; }
+
+/* ---------- escenas ---------- */
+const Escena213={ ult:{},
+  hacer(k){ const a=Date.now(); if(a-(this.ult[k]||0)<20000) return; this.ult[k]=a; const O=Ojos201, S=n=>{ try{ Sfx.play(n); }catch(e){} };
+    switch(k){
+      case 'chiste': Acc206.poner('narizPayaso',25000); O.poner('feliz',1200); setTimeout(()=>{ for(let i=0;i<3;i++) setTimeout(()=>S('pop'),i*160); O.extra('notas',900); },9000); break;
+      case 'cuento': Acc206.poner('gafasLectura',90000); this.luz(.28,90000); O.poner('estrella',900); break;
+      case 'cocina': Acc206.poner('gorroChef',40000); O.extra('brillos',1200); break;
+      case 'ejercicio': Acc206.poner('cinta',60000); for(let i=1;i<=6;i++) setTimeout(()=>{ squash(.28); O.extra('sudor',700); },i*900); break;
+      case 'frio': Acc206.poner('bufanda',30000); { let n=0; const iv=setInterval(()=>{ face.ov={shake:.06}; if(++n>10){ clearInterval(iv); face.ov=null; } },120); } break;
+      case 'calor': Acc206.poner('gafasSol',30000); O.extra('sudor',3000); break;
+      case 'cumple': Acc206.poner('gorroFiesta',60000); confeti213(); O.poner('estrella',2000); O.extra('brillos',2000); S('si'); setTimeout(()=>S('risa'),400); break;
+      case 'triste': O.poner('corazon',2500); O.extra('mofletes',3000); face.ov={tilt:10,top:-.9,mc:.15}; setTimeout(()=>{ if(!Vida197.busy) face.ov=null; },2500); break;
+      case 'noches': Acc206.poner('gorroDormir',20000); face.ov={top:-.2,bot:1.55,open:.35}; setTimeout(()=>{ face.ov=null; O.extra('zzz',2500); },1300); break;
+      case 'magia': Acc206.poner('sombreroMago',25000); setTimeout(()=>{ O.extra('brillos',1500); O.poner('estrella',1200); squash(-.35); S('si'); },2500); break;
+      case 'lluvia': Acc206.poner('paraguas',12000); break;
+      case 'gol': confeti213(90); O.poner('estrella',2500); O.extra('exclama',1500); for(let i=0;i<6;i++) setTimeout(()=>{ squash(i%2?.3:-.3); face.tx=i%2?.7:-.7; },i*220); S('risa'); break; } },
+  luz(v,ms){ let d=document.getElementById('luz213'); if(!d){ d=document.createElement('div'); d.id='luz213'; d.style.cssText='position:fixed;inset:0;background:#000;pointer-events:none;z-index:40;opacity:0;transition:opacity 1.2s'; document.body.appendChild(d); } d.style.opacity=v; clearTimeout(this._lt); this._lt=setTimeout(()=>{ d.style.opacity=0; },ms); },
+  detectar(t){ const n=Vida.norm(t);
+    if(/\b(chiste|algo gracioso|hazme reir)\b/.test(n)) return 'chiste';
+    if(/\b(cuentame un cuento|un cuento|cuentame una historia|leeme)\b/.test(n)) return 'cuento';
+    if(/\b(receta|cocinar|que como|que ceno|tengo hambre|que hago de comer)\b/.test(n)) return 'cocina';
+    if(/\b(ejercicio|entrenar|flexiones|abdominales|hacer deporte)\b/.test(n)) return 'ejercicio';
+    if(/\b(que frio|tengo frio|hace frio)\b/.test(n)) return 'frio';
+    if(/\b(que calor|tengo calor|hace calor)\b/.test(n)) return 'calor';
+    if(/\b(es mi cumple|mi cumpleanos|feliz cumpleanos|hoy cumplo)\b/.test(n)) return 'cumple';
+    if(/\b(estoy triste|me siento mal|estoy mal|estoy de bajon|he llorado)\b/.test(n)) return 'triste';
+    if(/\b(buenas noches|me voy a dormir|me voy a la cama)\b/.test(n)) return 'noches';
+    if(/\b(magia|un truco|haz un truco|eres mago)\b/.test(n)) return 'magia';
+    if(/\b(gol|golazo|hemos ganado|ha ganado el cadiz)\b/.test(n)) return 'gol';
+    return null; } };
+/* lluvia: paraguas cuando sale lluvia en los ojos */
+{ const _t=Iconos206.tiempo.bind(Iconos206); Iconos206.tiempo=function(d,ms){ const k=_t(d,ms); try{ if(k==='lluvia') Escena213.hacer('lluvia'); else if(k==='sol') Acc206.poner('gafasSol',8000); }catch(e){} return k; }; }
+
+/* moneda y dado (lo hace él solo, en sus ojos) */
+const Azar213={ async moneda(){ const r=Math.random()<.5?'CARA':'CRUZ'; for(let i=0;i<8;i++){ Iconos206.mostrar(Iconos206.txt(i%2?'○':'●'),Iconos206.txt(i%2?'●':'○'),'',260); squash(i%2?.15:-.15); await sleep(130); }
+    Iconos206.mostrar(Iconos206.txt(r==='CARA'?'☺':'✕').replace('1.05','1.2'),Iconos206.txt(r==='CARA'?'☺':'✕').replace('1.05','1.2'),'',2500); try{ Sfx.play('si'); }catch(e){} decir195(`¡Ha salido ${r.toLowerCase()}!`,'feliz'); },
+  async dado(){ let n=1; for(let i=0;i<9;i++){ n=1+Math.floor(Math.random()*6); Iconos206.mostrar(Iconos206.txt(n),Iconos206.txt(n),'',240); squash(i%2?.15:-.15); await sleep(120); }
+    try{ Sfx.play('si'); }catch(e){} Ojos201.extra('brillos',1200); decir195(`¡Un ${n}!`,'feliz'); } };
+
+/* ---------- órdenes ---------- */
+LIVE_TOOLS[0].functionDeclarations.push({name:'poner_cancion',description:'Pone una canción concreta (o un artista) que pida la persona: la busca en YouTube y suena en Mor mientras baila con cascos. Úsala cuando pidan «pon …», «quiero escuchar …», «ponme una canción de …».',parameters:{type:'OBJECT',properties:{busqueda:{type:'STRING',description:'Título y/o artista, p. ej. «Despacito Luis Fonsi»'}},required:['busqueda']}},
+  {name:'parar_musica',description:'Para la canción o la radio que esté sonando.',parameters:{type:'OBJECT',properties:{}}});
+{ const _tl=Live.tools.bind(Live); Live.tools=async function(calls){ const mias=(calls||[]).filter(c=>c&&(c.name==='poner_cancion'||c.name==='parar_musica')), resto=(calls||[]).filter(c=>!mias.includes(c));
+    for(const c of mias){ let r={ok:true}; try{ if(c.name==='poner_cancion') Cancion213.poner((c.args||{}).busqueda); else { Cancion213.parar(false); Mas.pararMusica(); } }catch(e){ r={error:e.message}; }
+      try{ if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({toolResponse:{functionResponses:[{id:c.id,name:c.name,response:Object.assign(r,{nota:'Ya suena / ya está: no digas nada largo, como mucho una frase corta.'})}]}})); }catch(e){} }
+    if(resto.length) return _tl(resto); }; }
+{ const _s=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<120){ const n=Vida.norm(t).replace(/[¿?¡!.,]/g,' ').replace(/\s+/g,' ').trim();
+      let m=n.match(/^(?:mor )?(?:pon(?:me)?|reproduce|quiero escuchar|escuchemos)\s+(?:la cancion de |la cancion |el tema |una cancion de |algo de |musica de )?(.+)$/);
+      const esCancion=m&&(/(cancion|tema|escuchar|escuchemos|reproduce|musica de|algo de)/.test(n))&&!/\b(radio|temporizador|alarma|despertador|linterna|nivel)\b/.test(n);
+      if(esCancion){ logChat('u',t); return Cancion213.poner(m[1].replace(/^(la |el )/,'')); }
+      if(/\b(para|quita|apaga|corta)\b.{0,10}\b(la musica|la cancion|la radio|eso)\b|^(silencio|para la musica)$/.test(n)&&(Cancion213.on||Mas.radio)){ logChat('u',t); Cancion213.parar(true); Mas.pararMusica(); return; }
+      if(/\b(lanza|tira) una moneda\b|\bcara o cruz\b/.test(n)){ logChat('u',t); return Azar213.moneda(); }
+      if(/\b(tira|lanza) (un|el) dado\b/.test(n)){ logChat('u',t); return Azar213.dado(); }
+      const e=Escena213.detectar(t); if(e) Escena213.hacer(e); }
+    return _s(text,opts); }; }
+{ const _td=Live.turnDone?Live.turnDone.bind(Live):null; if(_td) Live.turnDone=function(){ try{ const t=this.inT||''; const e=Escena213.detectar(t); if(e) Escena213.hacer(e); }catch(x){} return _td.apply(this,arguments); }; }
 
 /* =====================================================================
    15. DESPERTAR
