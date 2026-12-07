@@ -50,6 +50,7 @@ Todo se conecta pinchando cables o apretando tornillitos. La **protoboard hace d
 
 ## Programar la placa
 1. Arduino IDE → Gestor de placas → «esp32 by Espressif» → elegir «ESP32 Dev Module».
+   En Tools → Partition Scheme elegir «Huge APP (3MB No OTA/1MB SPIFFS)»: con la partición por defecto (1,2 MB) el programa no cabe (ocupa ~1,6 MB por Bluetooth + Wi-Fi).
 2. Abrir `mor_cuerpo.ino` y subirlo. No necesita librerías extra.
 3. En Mor (modo robot): ⚙ → «Conectar el cuerpo» → **MOR-CUERPO**.
 4. En modo IA, `/cuerpo`: botones para probar adelante, atrás y giros, e «invertir» si una rueda va al revés.
