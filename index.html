@@ -740,7 +740,7 @@ function render(t){
   // mirada: objetivo (ratón / cámara) o mirar de lado a lado cuando está tranquilo
   if(t-face.lastInput>3500){ if(t>face.idleT){ face.idleT=t+900+Math.random()*2600;
       face.tx=(Math.random()*2-1)*.9; face.ty=(Math.random()*2-1)*.45; if(Math.random()<.3){face.tx=0;face.ty=0;} } }
-  const tgx=C.look? C.look : face.tx, tgy=C.lookUp? -.8 : face.ty;
+  const tgx=(C.look? C.look : face.tx)+(face.mx||0), tgy=(C.lookUp? -.8 : face.ty)+(face.my||0);
   /* la mirada salta con un poquito de rebote; la cabeza la sigue más tarde (movimiento secundario) */
   /* el objetivo se filtra (las detecciones tiemblan y varias partes lo escriben): sin tirones ni temblores */
   if(face.gx==null){ face.gx=tgx; face.gy=tgy; } if(Math.abs(tgx-face.gx)>.05||Math.abs(tgy-face.gy)>.05){ const kk=1-Math.pow(.004,dt); face.gx+=(tgx-face.gx)*kk; face.gy+=(tgy-face.gy)*kk; }
@@ -758,7 +758,7 @@ function render(t){
   const wob=C.wobble? Math.sin(t/260)*4 : 0;
   const breathe=Math.sin(t/900)*.025, sleepDrop=face.sleep*.25;
   const cabeceo=face.talk>.04? Math.sin(t/170)*face.talk*4 : 0;
-  { const tr=`translate(${face.hx*.42+shake},${face.hy*.28+breathe+sleepDrop}) rotate(${C.tilt+wob+cabeceo}) scale(${sx},${sy})`; head.setAttribute('transform',tr); if(window._acc206) _acc206.setAttribute('transform',tr); }
+  { const tr=`translate(${face.hx*.42+shake},${face.hy*.28+breathe+sleepDrop}) rotate(${C.tilt+wob+cabeceo+(face.sleep>.5?0:Math.sin(t/2300)*1.6+Math.sin(t/3700+1)*.9)}) scale(${sx},${sy})`; head.setAttribute('transform',tr); if(window._acc206) _acc206.setAttribute('transform',tr); }
   // ojos
   [['L',-1.38,eL,1],['R',1.38,eR,-1]].forEach(([side,x,g,dir])=>{
     const s=C.s*(1+(side==='L'?C.asym:-C.asym)*.5);
@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v161</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v162</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v161 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v162 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12603,6 +12603,41 @@ const Galeria211={ async mini(img,w){ try{ const im=new Image(); im.src=img; awa
       if(/\b(calibra|calibrar|ajusta) (las )?ruedas\b|\bcalibra(te)? los motores\b/.test(n)){ logChat('u',t); return Calibra211.empezar(); }
       if(/\b(resumen del dia|resumeme el dia|que tal el dia|como ha ido el dia)\b/.test(n)){ logChat('u',t); Ojos201.extra('pregunta',1200); const r=await Resumen211.hacer(); return decir195(r,'feliz'); } }
     return _s(text,opts); }; }
+
+/* =====================================================================
+   212. MÁS VIVO: REACCIONA AL INSTANTE Y NUNCA ESTÁ QUIETO
+   - Oye que empiezas a hablar por el volumen del micro (en ~0,15 s), sin
+     esperar a internet: te mira, abre los ojos y asiente al momento.
+   - Micro-movimientos siempre: los ojos hacen pequeños saltitos aunque te
+     esté mirando, a veces aparta la vista un instante y vuelve, y la
+     cabeza se balancea muy suave (como alguien vivo).
+   ===================================================================== */
+const Vad212={ an:null, src:null, buf:null, piso:.006, voz:0, desde:0, ultReac:0,
+  enganchar(){ if(this.src||!Live.on||!Live.mic) return; try{ this.an=AC.createAnalyser(); this.an.fftSize=512; this.buf=new Float32Array(this.an.fftSize); this.src=AC.createMediaStreamSource(Live.mic); this.src.connect(this.an); }catch(e){ this.src=null; } },
+  soltar(){ if(!this.src) return; try{ this.src.disconnect(); }catch(e){} this.src=null; this.an=null; },
+  tick(){ if(!Live.on||!Live.mic){ this.soltar(); return; } this.enganchar(); if(!this.an) return;
+    this.an.getFloatTimeDomainData(this.buf); let s=0; for(const x of this.buf) s+=x*x; const rms=Math.sqrt(s/this.buf.length), a=Date.now();
+    let morHabla=false; try{ morHabla=moorHabla200(); }catch(e){}
+    if(morHabla){ this.desde=0; return; }
+    if(rms<this.piso*2.2) this.piso=this.piso*.97+rms*.03; else this.piso=Math.min(.05,this.piso*.999+rms*.001);
+    if(rms>Math.max(.015,this.piso*3)){ if(!this.desde) this.desde=a; if(a-this.desde>120){ const nueva=a-this.voz>1500; this.voz=a; if(nueva) this.empieza(); } } else this.desde=0; },
+  empieza(){ if(Life.asleep||a212ocupado()) return; const a=Date.now(); face.lastInput=performance.now(); if(a-this.ultReac<2500) return; this.ultReac=a;
+    squash(-.1); face.blink=Math.max(face.blink||0,1); try{ Cabeza199.gesto('escucha'); }catch(e){} } };
+function a212ocupado(){ try{ return ocupadoCara200(); }catch(e){ return false; } }
+setInterval(()=>{ try{ if(Modo.robot()) Vad212.tick(); }catch(e){} },50);
+/* Atento200 «te está oyendo» también con el volumen (antes de que llegue el texto) */
+{ const _h=Atento200.hablando.bind(Atento200); Atento200.hablando=function(){ return Date.now()-Vad212.voz<500||_h(); }; }
+
+const Vivo212={ prox:0, aparta:0,
+  tick(){ const a=Date.now(); if(Life.asleep){ face.mx=face.my=0; return; }
+    const siguiendo=performance.now()-(face.lastInput||0)<3500;
+    if(this.aparta&&a<this.aparta) return; if(this.aparta){ this.aparta=0; face.mx=face.my=0; this.prox=a+500; return; }
+    if(a<this.prox) return; this.prox=a+350+Math.random()*1100;
+    const amp=siguiendo?.07:.12; face.mx=(Math.random()*2-1)*amp; face.my=(Math.random()*2-1)*amp*.6;
+    /* de vez en cuando aparta la mirada un momento (pensando, como una persona) y vuelve */
+    let hablaYo=false; try{ hablaYo=moorHabla200(); }catch(e){}
+    if(siguiendo&&!a212ocupado()&&Math.random()<(hablaYo?.12:.06)){ face.mx=(Math.random()<.5?-1:1)*(.45+Math.random()*.25); face.my=-.15-Math.random()*.2; this.aparta=a+450+Math.random()*450; } } };
+setInterval(()=>{ try{ if(Modo.robot()) Vivo212.tick(); }catch(e){} },60);
 
 /* =====================================================================
    15. DESPERTAR
