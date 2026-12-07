@@ -43,6 +43,8 @@ Todo se conecta pinchando cables o apretando tornillitos. La **protoboard hace d
 - Los motores y la rueda loca se pegan al bote con pegamento caliente o cinta de doble cara fuerte. Las ruedas TT entran a presión en el eje del motor.
 - Con el L298N a 5 V los motores reciben ~3,5 V: Mor va tranquilo (unos 20 cm/s). Por eso el programa tiene `VEL_MIN = 110` (si no, a poca velocidad no arrancan).
 - Si algún día se cambia a DRV8833, poner `VEL_MIN = 0`.
+- **Sin reprogramar:** en `/cuerpo` hay «Fuerza mínima». Si a poca velocidad los motores pitan pero no giran, súbela; si dan tirones, bájala. Se guarda en la placa.
+- Si al arrancar los motores la placa se reinicia, Mor lo dice («me he quedado sin corriente»): es el power bank o un cable de alimentación flojo (ver checklist del día D en la guía).
 
 - **El móvil no lo cargues con el mismo power bank** mientras Mor se mueve: si Mor nota que se está cargando, se queda quieto a propósito (piensa que está en el cargador).
 - Si un motor gira al revés, no hace falta recablear: en `/cuerpo` marca «invertir».

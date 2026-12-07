@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v164</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v165</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v164 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v165 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -7999,14 +7999,37 @@ CMDS.splice(2,0,['/compra','Lista de la compra de la familia',()=>{ const L=Casa
 const Cuerpo={ dev:null, rx:null, on:false, dist:400, mv:0, l:0, r:0, hasta:0, modo:null, VMAX:60,
   inv(){ try{ return JSON.parse(localStorage.getItem('mor_cuerpo_inv')||'{}'); }catch(e){ return {}; } },
   async conectar(){ if(!navigator.bluetooth){ Casa.decir('Este navegador no tiene Bluetooth para el cuerpo. Usa Chrome en el móvil.','triste'); return; }
-    try{ const S='6e400001-b5a3-f393-e0a9-e50e24dcca9e'; this.dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'MOR'}],optionalServices:[S]});
-      this.dev.addEventListener('gattserverdisconnected',()=>{ this.on=false; Diag.ap('cuerpo','desconectado'); Casa.decir('He perdido la conexión con mis ruedas.','triste'); });
-      const g=await this.dev.gatt.connect(), sv=await g.getPrimaryService(S); this.rx=await sv.getCharacteristic('6e400002-b5a3-f393-e0a9-e50e24dcca9e');
-      const tx=await sv.getCharacteristic('6e400003-b5a3-f393-e0a9-e50e24dcca9e'); await tx.startNotifications(); let b='';
-      tx.addEventListener('characteristicvaluechanged',e=>{ b+=new TextDecoder().decode(e.target.value); let i; while((i=b.indexOf('\n'))>=0){ const l=b.slice(0,i); b=b.slice(i+1); if(l[0]==='D') this.dist=+l.split(',')[1]||400; if(l[0]==='V') this.mv=+l.split(',')[1]||0; if(l.startsWith('E,')) Diag.ap('cuerpo',l.slice(2)); } });
-      this.on=true; localStorage.setItem('mor_cuerpo','1'); Diag.ap('cuerpo','conectado'); Casa.decir('¡Ruedas listas!','feliz'); }
-    catch(e){ Diag.ap('cuerpo-error',e.message); if(!/cancel/i.test(e.message)) Casa.decir('No he podido conectar con mis ruedas.','triste'); } },
-  async enviar(s){ if(!this.on||!this.rx) return; if(this._env) return; this._env=true; try{ await this.rx.writeValueWithoutResponse(new TextEncoder().encode(s+'\n')); }catch(e){} finally{ this._env=false; } },
+    try{ const S='6e400001-b5a3-f393-e0a9-e50e24dcca9e'; const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'MOR'}],optionalServices:[S]});
+      this._preparar(dev); await this._enlazar(); this._intentos=0; Casa.decir('¡Ruedas listas!','feliz'); }
+    catch(e){ Diag.ap('cuerpo-error',e.message); if(!/cancel/i.test(e.message)) Casa.decir('No he podido conectar con mis ruedas. Comprueba que la placa tiene luz y que el Bluetooth del móvil está encendido.','triste'); } },
+  _preparar(dev){ if(this.dev===dev) return; this.dev=dev;
+    dev.addEventListener('gattserverdisconnected',()=>{ if(this.sim) return; const era=this.on; this.on=false; this.rx=null; Diag.ap('cuerpo','desconectado'); if(era) this._reconectar(); }); },
+  async _enlazar(){ const S='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const g=await this.dev.gatt.connect(), sv=await g.getPrimaryService(S); const rx=await sv.getCharacteristic('6e400002-b5a3-f393-e0a9-e50e24dcca9e');
+    const tx=await sv.getCharacteristic('6e400003-b5a3-f393-e0a9-e50e24dcca9e'); await tx.startNotifications(); let b='';
+    if(this._tx&&this._oir) try{ this._tx.removeEventListener('characteristicvaluechanged',this._oir); }catch(e){}
+    this._oir=e=>{ b+=new TextDecoder().decode(e.target.value); let i; while((i=b.indexOf('\n'))>=0){ const l=b.slice(0,i).trim(); b=b.slice(i+1); this._linea(l); } if(b.length>200) b=''; };
+    tx.addEventListener('characteristicvaluechanged',this._oir); this._tx=tx; this.rx=rx; this._q=[]; this._env=false; this._radioOk=null;
+    this.on=true; localStorage.setItem('mor_cuerpo','1'); Diag.ap('cuerpo','conectado'); this.enviar('H'); },
+  _linea(l){ if(!l) return; const p=l.split(',');
+    if(l[0]==='D') this.dist=+p[1]||400; else if(l[0]==='V') this.mv=+p[1]||0;
+    else if(l.startsWith('E,')) Diag.ap('cuerpo',l.slice(2));
+    else if(l[0]==='H'){ this.info={motivo:p[1]||'',vmin:+p[2],ver:p[3]||'1',at:Date.now()}; Diag.ap('cuerpo','hola: arranque '+p[1]+', fuerza mínima '+p[2]+', v'+(p[3]||'?'));
+      if(p[1]==='corriente'&&!this._avisoCorr){ this._avisoCorr=true; Casa.decir('Ojo: mi placa se ha reiniciado porque le ha faltado corriente. Revisa el power bank y los cables de la fila + y −.','triste'); } }
+    else if(l[0]==='k'){ if(this.info) this.info.vmin=+p[1]; toast('Fuerza mínima guardada: '+p[1]); } },
+  async _reconectar(){ if(this._reconectando||!this.dev) return; this._reconectando=true; this._avisado=false;
+    try{ for(let n=0;n<20&&!this.on;n++){ if(n===2&&!this._avisado){ this._avisado=true; Casa.decir('Se me ha cortado la conexión con las ruedas. Intento reconectar…','triste'); }
+        try{ await this._enlazar(); break; }catch(e){ Diag.ap('cuerpo','reconectar '+(n+1)+': '+e.message); }
+        await new Promise(r=>setTimeout(r,n<5?1500:4000)); }
+      if(this.on){ if(this._avisado) Casa.decir('¡Ruedas otra vez conectadas!','feliz'); }
+      else Casa.decir('He perdido la conexión con mis ruedas. Comprueba que la placa tiene luz y dale a «Conectar el cuerpo».','triste'); }
+    finally{ this._reconectando=false; } },
+  /* cola: no se pierde ninguna orden; de cada tipo solo vale la última (M y S cuentan como la misma) */
+  async enviar(s){ if(!this.on||!this.rx) return; s=String(s); const q=this._q||(this._q=[]); const k=c=>(c==='S'||c==='M'||c==='P')?'m':c;
+    const i=q.findIndex(x=>k(x[0])===k(s[0])); if(i>=0) q[i]=s; else q.push(s); if(q.length>10) q.splice(0,q.length-10);
+    if(this._env) return; this._env=true;
+    try{ while(q.length&&this.on&&this.rx){ const m=q.shift(); try{ await this.rx.writeValueWithoutResponse(new TextEncoder().encode(m+'\n')); }catch(e){} } }
+    finally{ this._env=false; } },
   mover(l,r,ms){ this.l=l; this.r=r; this.hasta=ms?Date.now()+ms:0; },
   parar(){ this.l=this.r=0; this.modo=null; this.hasta=0; this.enviar('S'); },
   seguro(){ if(Vida.quieto) return 'quieto'; try{ if(Sentidos.volcado) return 'volcado'; if(Date.now()-(Sentidos.ultimo.cae||0)<3000) return 'cae'; if(Sentidos.estado==='llevado'&&!(this.l||this.r||this.modo)) return 'en brazos'; }catch(e){} return ''; },
@@ -8028,8 +8051,17 @@ const Cuerpo={ dev:null, rx:null, on:false, dist:400, mv:0, l:0, r:0, hasta:0, m
     if(l||r) this._mov=Date.now(); l=lim(l)*(I.izq?-1:1); r=lim(r)*(I.der?-1:1); this.enviar(l||r?`M,${l},${r}`:'S'); },
   panel(){ const I=this.inv(); const c=chatCard(`<div class="ctit">Cuerpo de Mor (ruedas)</div><small>${this.on?'Conectado · obstáculo a '+this.dist+' cm · batería '+(this.mv/1000).toFixed(1)+' V':'Sin conectar. Las piezas y el programa de la placa están en lib/cuerpo del repositorio.'}</small>
     <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px"><button class="tbtn on" data-k="c">${this.on?'Reconectar':'Conectar'}</button><button class="tbtn" data-k="a">⬆ Adelante</button><button class="tbtn" data-k="t">⬇ Atrás</button><button class="tbtn" data-k="i">⬅ Izquierda</button><button class="tbtn" data-k="d">➡ Derecha</button><button class="tbtn" data-k="s">■ Parar</button></div>
-    <div style="margin-top:6px;font-size:13px"><label><input type="checkbox" data-v="izq" ${I.izq?'checked':''}> invertir ruedas izquierdas</label><br><label><input type="checkbox" data-v="der" ${I.der?'checked':''}> invertir ruedas derechas</label><br><label><input type="checkbox" data-v="giro" ${I.giro?'checked':''}> gira al lado contrario al buscarte</label></div>`);
-    const acc={c:()=>this.conectar(),a:()=>this.mover(45,45,700),t:()=>this.mover(-45,-45,700),i:()=>this.mover(-40,40,500),d:()=>this.mover(40,-40,500),s:()=>this.parar()};
+    <div style="margin-top:6px;font-size:13px"><label><input type="checkbox" data-v="izq" ${I.izq?'checked':''}> invertir ruedas izquierdas</label><br><label><input type="checkbox" data-v="der" ${I.der?'checked':''}> invertir ruedas derechas</label><br><label><input type="checkbox" data-v="giro" ${I.giro?'checked':''}> gira al lado contrario al buscarte</label></div>
+    ${this.on&&!this.sim?`<div style="margin-top:8px;font-size:13px">Placa: ${this.info?('v'+esc(this.info.ver)+' · último arranque: '+esc(this.info.motivo)):'sin datos (programa antiguo)'}</div>
+    <div style="margin-top:6px;font-size:13px">Fuerza mínima de arranque: <b data-vm>${this.info&&!isNaN(this.info.vmin)?this.info.vmin:110}</b><br><input type="range" min="0" max="200" step="5" value="${this.info&&!isNaN(this.info.vmin)?this.info.vmin:110}" data-vmin style="width:100%"><button class="tbtn" data-k="vm">Guardar fuerza</button> <small style="opacity:.7">Si a poca velocidad pitan y no giran, súbela; si dan tirones, bájala.</small></div>
+    <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px"><button class="tbtn" data-k="c1">Cuello ⬅</button><button class="tbtn" data-k="c2">Cuello ●</button><button class="tbtn" data-k="c3">Cuello ➡</button><button class="tbtn" data-k="h1">Cabeza ⬆</button><button class="tbtn" data-k="h2">Cabeza ●</button><button class="tbtn" data-k="h3">Cabeza ⬇</button></div>
+    <div class="row" style="margin-top:6px"><button class="tbtn on" data-k="pr">🧪 Prueba completa</button></div>`:''}`);
+    const acc={c:()=>this.conectar(),a:()=>this.mover(45,45,700),t:()=>this.mover(-45,-45,700),i:()=>this.mover(-40,40,500),d:()=>this.mover(40,-40,500),s:()=>this.parar(),
+      vm:()=>{ const v=+c.querySelector('[data-vmin]').value; this.enviar('K,'+v); },
+      c1:()=>this._probarServo('C',150), c2:()=>this._probarServo('C',90), c3:()=>this._probarServo('C',30),
+      h1:()=>this._probarServo('A',135), h2:()=>this._probarServo('A',100), h3:()=>this._probarServo('A',70),
+      pr:()=>this.prueba()};
+    const rg=c.querySelector('[data-vmin]'); if(rg) rg.oninput=()=>{ c.querySelector('[data-vm]').textContent=rg.value; };
     c.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>acc[b.dataset.k]());
     c.querySelectorAll('[data-v]').forEach(x=>x.onchange=()=>{ const J=this.inv(); J[x.dataset.v]=x.checked; localStorage.setItem('mor_cuerpo_inv',JSON.stringify(J)); }); }
 };
@@ -12802,6 +12834,47 @@ CMDS.splice(12,0,['/momento2','Ver un momento nuevo: chicle, cabezadita, bizco, 
       const m=n.match(/^(?:mor )?(?:pon|ponme|pon algo de)\s+(?:algo de )?(?:la )?(musica|radio)(?: de (?:la |el )?(.+))?$/);
       if(m&&!/\b(cancion|tema)\b/.test(n)){ logChat('u',t); return Mas.ponerMusica(m[2]||'pop'); } }
     return _s(text,opts); }; }
+
+/* =====================================================================
+   215. CUERPO A PRUEBA DE FALLOS (día del montaje)
+   Botones de cuello y cabeza, y «🧪 Prueba completa»: Mor prueba cada pieza
+   en orden y dice cuál falla. También «Mor, prueba tu cuerpo».
+   ===================================================================== */
+Cuerpo._probarServo=function(t,g){ if(!this.on) return; try{ if(t==='C'){ Cuello.pausa=Date.now()+3000; Cuello.env=g; Cuello.ang=g; } }catch(e){}
+  try{ if(t==='A'&&typeof Cabeza!=='undefined'){ Cabeza.pausa=Date.now()+3000; Cabeza.ang=g; Cabeza.env=g; Cabeza.ult=Date.now(); } }catch(e){}
+  this._servoPrueba=true; try{ this.enviar(t+','+g); } finally{ this._servoPrueba=false; } };
+Cuerpo.prueba=async function(){ if(!this.on){ Casa.decir('Primero conecta mi cuerpo: ⚙ → «Conectar el cuerpo».','triste'); return; }
+  if(this._probando) return; this._probando=true; const dormir=ms=>new Promise(r=>setTimeout(r,ms)); const res=[];
+  const di=async(t,ms)=>{ try{ Casa.decir(t,'curioso'); }catch(e){} await dormir(ms||1800); };
+  try{ Diag.ap('cuerpo','prueba completa');
+    await di('Prueba de cuerpo. Ponme con las ruedas en el aire, sobre algo. Empiezo en 3 segundos.',3500);
+    await di('Cuello: miro a mi izquierda, a mi derecha y al centro.',1500); this._probarServo('C',150); await dormir(900); this._probarServo('C',30); await dormir(900); this._probarServo('C',90); await dormir(800);
+    await di('Cabeza: arriba, abajo y recta.',1500); this._probarServo('A',135); await dormir(900); this._probarServo('A',70); await dormir(900); this._probarServo('A',100); await dormir(800);
+    await di('Ruedas hacia delante.',1500); this.modo='paso'; this.mover(50,50,1200); await dormir(1600);
+    await di('Ruedas hacia atrás.',1500); this.modo='paso'; this.mover(-50,-50,1200); await dormir(1600);
+    await di('Solo la rueda izquierda, hacia delante.',1500); this.modo='paso'; this.mover(50,0,1200); await dormir(1600);
+    await di('Solo la rueda derecha, hacia delante.',1500); this.modo='paso'; this.mover(0,50,1200); await dormir(1600);
+    const d=this.dist; res.push(d>=400?'el sensor de distancia no ve nada (o no está conectado)':'el sensor ve algo a '+d+' cm');
+    if(!this.info) res.push('la placa tiene el programa antiguo');
+    else if(this.info.motivo==='corriente') res.push('la placa se reinició por falta de corriente');
+    if(!this.on) res.push('se cortó la conexión durante la prueba');
+    Casa.decir('Prueba terminada: '+res.join('; ')+'. Si alguna rueda giró al revés, marca «invertir». Si la izquierda y la derecha estaban cambiadas, intercambia los cables IN1-IN2 con IN3-IN4.','feliz');
+    Diag.ap('cuerpo','prueba: '+res.join(' | ')); }
+  catch(e){ Diag.ap('cuerpo-error','prueba: '+e.message); }
+  finally{ this._probando=false; try{ this.parar(); }catch(e){} } };
+CMDS.splice(12,0,['/pruebacuerpo','Probar cuello, cabeza, ruedas y sensor uno a uno',()=>Cuerpo.prueba()]);
+const _send215=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<50){ const n=Vida.norm(t).replace(/[^a-zñ ]/g,'').replace(/^mor /,'').trim();
+    if(/^(prueba|comprueba|revisa) (tu|el) cuerpo$/.test(n)){ logChat('u',t); Cuerpo.prueba(); return; } }
+  return _send215(text,opts); };
+/* al abrir Mor: si ya tenía el cuerpo emparejado, reconectar solo (Chrome lo permite si recuerda el permiso) */
+setTimeout(async()=>{ try{ if(Cuerpo.on||!localStorage.getItem('mor_cuerpo')||!navigator.bluetooth||!navigator.bluetooth.getDevices) return;
+  const L=await navigator.bluetooth.getDevices(); const d=L.find(x=>/^MOR/.test(x.name||'')); if(!d) return;
+  Cuerpo._preparar(d); await Cuerpo._enlazar(); Diag.ap('cuerpo','reconectado al abrir'); Casa.decir('¡Ruedas conectadas!','feliz'); }catch(e){ try{ Diag.ap('cuerpo','auto al abrir: '+e.message); }catch(x){} } },4000);
+
+/* durante la prueba, solo la prueba mueve el cuello y la cabeza */
+const _env215=Cuerpo.enviar.bind(Cuerpo); Cuerpo.enviar=function(s){ s=String(s); if(this._probando&&/^[CA],/.test(s)&&!this._servoPrueba) return; return _env215(s); };
+/* que el seguimiento de la cabeza no pise las pruebas */
+Cabeza.pausa=0; const _cbt215=Cabeza.tick.bind(Cabeza); Cabeza.tick=function(){ if(Date.now()<(this.pausa||0)) return; return _cbt215(); };
 
 /* =====================================================================
    15. DESPERTAR

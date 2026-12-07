@@ -21,6 +21,8 @@ Mensajes de texto ASCII, uno por línea, terminados en `\n`, campos separados po
 | `C,<grados>` | cuello de 0 a 180. **90 = de frente**, 0 = todo a la derecha de Mor, 180 = todo a su izquierda |
 | `A,<grados>` | cabeza arriba/abajo (2.º servo, opcional) de 45 a 160. **90 = recto**, más = mirando hacia arriba. Reposo: 100 |
 | `P` | «sigo aquí» (no cambia nada) |
+| `K,<n>` | fuerza mínima de arranque de los motores (0–200; L298N ≈110, DRV8833 0). Se guarda en la placa. Responde `k,<n>` |
+| `H` | pedir el «hola» |
 | `W` | escanear las redes Wi-Fi de alrededor (no se conecta a ninguna) |
 | `R` | escanear Bluetooth de alrededor (balizas): ~1 s, para los motores mientras tanto. Solo con Mor quieto |
 
@@ -29,6 +31,7 @@ La mente manda una orden cada 200 ms mientras está conectada (`M`, `S` o `P`).
 ## Cuerpo → mente
 | Mensaje | Cuándo |
 |---|---|
+| `H,<motivo>,<fuerzaMin>,<versión>` | al conectar (y si se pide con `H`). Motivo del último arranque: `normal`, `corriente` (le faltó corriente: se reinició), `fallo`, `programa`, `otro` |
 | `D,<cm>` | distancia al obstáculo de delante, cada ~150 ms (400 = nada) |
 | `E,obstaculo` | ha frenado solo porque había algo a menos de 15 cm delante |
 | `V,<mV>` | opcional: voltaje de batería (con power bank no hace falta) |
@@ -38,6 +41,7 @@ La mente manda una orden cada 200 ms mientras está conectada (`M`, `S` o `P`).
 | `b,<mac>,<rssi>` … `b,fin` | resultado de `R`: hasta 14 aparatos Bluetooth |
 
 ## Seguridad del cuerpo (aunque la mente falle)
+0. Arranque suave: al acelerar sube poco a poco (~0,2 s hasta el máximo) para no pedir de golpe mucha corriente; frenar es inmediato.
 1. Sin ninguna orden en **600 ms** → para.
 2. Si se pierde la conexión → para, cuello a 90 y cabeza a 100.
 3. Si las dos ruedas van hacia delante y `D` < **15 cm** → no avanza (sí deja ir atrás y girar).

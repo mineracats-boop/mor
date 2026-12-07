@@ -8,10 +8,13 @@
    Habla con la mente (la app de Mor en Chrome de Android) por Bluetooth
    BLE con el servicio UART de Nordic. Contrato completo: CONTRATO.md
      mente → cuerpo:  "M,izq,der\n"  (-100..100)   "S\n" parar
+                      "K,n\n" fuerza mínima de arranque (0..200, se guarda)
+                      "H\n" pedir el «hola»
                       "C,grados\n"   cuello 0..180 (90 = de frente)
                       "P\n"          sigo aquí
                       "W\n" escanear Wi-Fi   "R\n" escanear Bluetooth (balizas)
-     cuerpo → mente:  "D,cm\n" cada 150 ms   "E,obstaculo\n"   "E,borde\n"
+     cuerpo → mente:  "H,motivo,fuerzaMin,version\n" al conectar   "k,n\n"
+                      "D,cm\n" cada 150 ms   "E,obstaculo\n"   "E,borde\n"
                       "B,izq,der\n" (1 = hay suelo) al cambiar
                       "w,<bssid>,<rssi>\n"… "w,fin\n"   "b,<mac>,<rssi>\n"… "b,fin\n"
    Seguridad propia: sin órdenes 0,6 s → para; si se pierde la conexión →
@@ -25,6 +28,10 @@
 #include <BLEUtils.h>
 #include <BLE2902.h>
 #include <WiFi.h>
+#include <Preferences.h>
+#include "esp_system.h"
+
+#define VERSION_CUERPO "2"
 
 // ---- pines (los del montaje visual) ----
 const int IN1 = 26, IN2 = 27;   // motor izquierdo (DRV8833 OUT1/OUT2)
@@ -49,6 +56,12 @@ volatile bool conectado = false;
 volatile unsigned long ultimaOrden = 0;
 String buf = "";
 int velI = 0, velD = 0;     // lo último que pidió la mente
+int tgtI = 0, tgtD = 0;     // lo que toca (con frenos de seguridad)
+int curI = 0, curD = 0;     // lo que reciben ahora los motores (arranque suave)
+int velMin = VEL_MIN;       // se puede cambiar desde Mor sin reprogramar (orden K)
+Preferences prefs;
+bool pideHola = false;
+unsigned long conectadoEn = 0;
 long dist = 400;
 bool avisadoObs = false;
 bool sueloI = true, sueloD = true, avisadoBorde = false;
@@ -76,10 +89,12 @@ void cabeza(int grados) {                                // subir y bajar la cab
   servo2Escribir((int)(us * 16384L / 20000L));
 }
 
-// ---- motores con DRV8833 (PWM en las entradas) ----
+int acercar(int cur, int tgt, bool soloBajar);
+
+// ---- motores (L298N o DRV8833, PWM en las entradas) ----
 void motor(int a, int b, int v) {                       // v de -100 a 100
   v = constrain(v, -100, 100);
-  int d = v == 0 ? 0 : map(abs(v), 1, 100, VEL_MIN, VEL_MAX);
+  int d = v == 0 ? 0 : map(abs(v), 1, 100, velMin, VEL_MAX);
   if (v > 0)      { analogWrite(a, d); analogWrite(b, 0); }
   else if (v < 0) { analogWrite(a, 0); analogWrite(b, d); }
   else            { analogWrite(a, 0); analogWrite(b, 0); }
@@ -88,11 +103,37 @@ void aplicar() {
   int i = velI, d = velD;
   if (dist < FRENO_CM && i > 0 && d > 0) { i = 0; d = 0; }   // no avanzar contra un obstáculo
   if (CON_BORDES && (!sueloI || !sueloD) && (i > 0 || d > 0)) { i = min(i, 0); d = min(d, 0); }   // borde delante: solo hacia atrás
-  motor(IN1, IN2, i); motor(IN3, IN4, d);
+  tgtI = i; tgtD = d;
+  curI = acercar(curI, tgtI, true); curD = acercar(curD, tgtD, true);   // frenar o bajar: al momento
+  motor(IN1, IN2, curI); motor(IN3, IN4, curD);
+}
+// arranque suave: subir de golpe pide mucha corriente y puede reiniciar la placa
+int acercar(int cur, int tgt, bool soloBajar) {
+  if (tgt == 0) return 0;
+  if (cur != 0 && ((cur > 0) != (tgt > 0))) return 0;      // cambio de sentido: primero parar
+  if (abs(tgt) <= abs(cur)) return tgt;
+  if (soloBajar) return cur;
+  int paso = min(15, abs(tgt - cur));
+  return cur + (tgt > 0 ? paso : -paso);
+}
+unsigned long ultRampa = 0;
+void rampa() {
+  if (millis() - ultRampa < 25) return;
+  ultRampa = millis();
+  if (curI == tgtI && curD == tgtD) return;
+  curI = acercar(curI, tgtI, false); curD = acercar(curD, tgtD, false);
+  motor(IN1, IN2, curI); motor(IN3, IN4, curD);
 }
 void parar() { velI = velD = 0; aplicar(); }
 
 void enviar(const String &s) { if (!conectado) return; tx->setValue((uint8_t*)s.c_str(), s.length()); tx->notify(); }
+
+// «hola»: por qué se encendió la última vez (si dice «corriente», la batería no da para los motores)
+void enviarHola() {
+  esp_reset_reason_t r = esp_reset_reason();
+  String m = r == ESP_RST_POWERON ? "normal" : r == ESP_RST_BROWNOUT ? "corriente" : r == ESP_RST_SW ? "programa" : (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "fallo" : "otro";
+  enviar("H," + m + "," + String(velMin) + "," + VERSION_CUERPO + "\n");
+}
 
 void orden(String s) {
   s.trim(); if (!s.length()) return;
@@ -102,14 +143,16 @@ void orden(String s) {
   if (c == 'P') return;
   if (c == 'W') { if (!escaneandoWifi) { WiFi.scanDelete(); WiFi.scanNetworks(true, true, false, 120); escaneandoWifi = true; } return; }
   if (c == 'R') { pideBLE = true; return; }
+  if (c == 'H') { pideHola = true; return; }
   int a = s.indexOf(','), b = s.indexOf(',', a + 1);
   if (c == 'M' && a > 0 && b > a) { velI = s.substring(a + 1, b).toInt(); velD = s.substring(b + 1).toInt(); aplicar(); return; }
   if (c == 'C' && a > 0) { cuello(s.substring(a + 1).toInt()); return; }
   if (c == 'A' && a > 0) { cabeza(s.substring(a + 1).toInt()); return; }
+  if (c == 'K' && a > 0) { velMin = constrain((int)s.substring(a + 1).toInt(), 0, 200); prefs.putInt("vmin", velMin); enviar("k," + String(velMin) + "\n"); return; }
 }
 
 class Conexion : public BLEServerCallbacks {
-  void onConnect(BLEServer *s) { conectado = true; ultimaOrden = millis(); }
+  void onConnect(BLEServer *s) { conectado = true; ultimaOrden = millis(); conectadoEn = millis(); pideHola = true; }
   void onDisconnect(BLEServer *s) { conectado = false; parar(); cuello(90); cabeza(INCL_REPOSO); delay(200); s->getAdvertising()->start(); }
 };
 class Recibir : public BLECharacteristicCallbacks {
@@ -167,6 +210,7 @@ void setup() {
   pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
   pinMode(BORDE_I, INPUT); pinMode(BORDE_D, INPUT);
   WiFi.mode(WIFI_STA); WiFi.disconnect();          // solo para escuchar las redes, no se conecta a ninguna
+  prefs.begin("mor", false); velMin = prefs.getInt("vmin", VEL_MIN);
   servoIniciar(); cuello(90); cabeza(INCL_REPOSO); parar();
   BLEDevice::init("MOR-CUERPO");
   BLEServer *srv = BLEDevice::createServer(); srv->setCallbacks(new Conexion());
@@ -184,6 +228,8 @@ void loop() {
   leerBordes();
   if (escaneandoWifi) wifiListo();
   if (pideBLE) { pideBLE = false; escanearBLE(); }
+  if (pideHola && conectado && millis() - conectadoEn > 800) { pideHola = false; enviarHola(); }
+  rampa();
   if (millis() - ultMedida > 150) {
     ultMedida = millis(); dist = medir(); aplicar();
     if (dist < FRENO_CM && velI > 0 && velD > 0) { if (!avisadoObs) { enviar("E,obstaculo\n"); avisadoObs = true; } } else avisadoObs = false;
