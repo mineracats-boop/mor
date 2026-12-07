@@ -8049,7 +8049,7 @@ const Cuerpo={ dev:null, rx:null, on:false, dist:400, mv:0, l:0, r:0, hasta:0, m
     if((l>0||r>0)&&this.dist<20){ l=Math.min(l,0); r=Math.min(r,0); try{ setEmotion('sorprendido',1500); }catch(e){} }
     const lim=x=>Math.max(-this.VMAX,Math.min(this.VMAX,Math.round(x)));
     if(l||r) this._mov=Date.now(); l=lim(l)*(I.izq?-1:1); r=lim(r)*(I.der?-1:1); this.enviar(l||r?`M,${l},${r}`:'S'); },
-  panel(){ const I=this.inv(); const c=chatCard(`<div class="ctit">Cuerpo de Mor (ruedas)</div><small>${this.on?'Conectado · obstáculo a '+this.dist+' cm · batería '+(this.mv/1000).toFixed(1)+' V':'Sin conectar. Las piezas y el programa de la placa están en lib/cuerpo del repositorio.'}</small>
+  panel(){ const I=this.inv(); const c=chatCard(`<div class="ctit">Cuerpo de Mor (ruedas)</div><small>${this.on?'Conectado · sensor: '+(this.dist>=400?'nada delante':'algo a '+this.dist+' cm')+(this.mv?' · batería '+(this.mv/1000).toFixed(1)+' V':''):'Sin conectar. Las piezas y el programa de la placa están en lib/cuerpo del repositorio.'}</small>
     <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px"><button class="tbtn on" data-k="c">${this.on?'Reconectar':'Conectar'}</button><button class="tbtn" data-k="a">⬆ Adelante</button><button class="tbtn" data-k="t">⬇ Atrás</button><button class="tbtn" data-k="i">⬅ Izquierda</button><button class="tbtn" data-k="d">➡ Derecha</button><button class="tbtn" data-k="s">■ Parar</button></div>
     <div style="margin-top:6px;font-size:13px"><label><input type="checkbox" data-v="izq" ${I.izq?'checked':''}> invertir ruedas izquierdas</label><br><label><input type="checkbox" data-v="der" ${I.der?'checked':''}> invertir ruedas derechas</label><br><label><input type="checkbox" data-v="giro" ${I.giro?'checked':''}> gira al lado contrario al buscarte</label></div>
     ${this.on&&!this.sim?`<div style="margin-top:8px;font-size:13px">Placa: ${this.info?('v'+esc(this.info.ver)+' · último arranque: '+esc(this.info.motivo)):'sin datos (programa antiguo)'}</div>
@@ -12873,6 +12873,22 @@ setTimeout(async()=>{ try{ if(Cuerpo.on||!localStorage.getItem('mor_cuerpo')||!n
 
 /* durante la prueba, solo la prueba mueve el cuello y la cabeza */
 const _env215=Cuerpo.enviar.bind(Cuerpo); Cuerpo.enviar=function(s){ s=String(s); if(this._probando&&/^[CA],/.test(s)&&!this._servoPrueba) return; return _env215(s); };
+/* en modo robot el chat está oculto: el panel del cuerpo sale en una ventana encima de la cara */
+const _panel215=Cuerpo.panel.bind(Cuerpo); Cuerpo.panel=function(){ const r=_panel215(); try{ if(!Modo.robot()) return r;
+    const feed=$('feed'), card=feed&&feed.lastElementChild; if(!card) return r; const v=$('morPanelCuerpo'); if(v) v.remove();
+    const o=document.createElement('div'); o.id='morPanelCuerpo'; o.style.cssText='position:fixed;inset:0;z-index:9600;background:#050b14;overflow:auto;padding:16px;color:#e8f6ff;font:15px system-ui';
+    const x=document.createElement('button'); x.textContent='✕ Cerrar'; x.style.cssText='display:block;margin:0 0 10px auto;padding:10px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font-size:15px';
+    x.onclick=()=>o.remove(); o.appendChild(x); card.style.cssText+=';max-width:560px;margin:0 auto;background:rgba(255,255,255,.06);border-radius:16px;padding:12px'; o.appendChild(card); document.body.appendChild(o);
+    card.querySelectorAll('[data-k="pr"]').forEach(b=>b.addEventListener('click',()=>o.remove())); }catch(e){} return r; };
+const _salirM215=Salir.mostrar.bind(Salir); Salir.mostrar=function(){ _salirM215(); const d=$('morSalir'); if(!d||d.querySelector('[data-cu215]')) return; const b=document.createElement('button'); b.dataset.cu215=1; b.textContent='🔧 Probar y ajustar el cuerpo';
+  b.style.cssText='min-width:240px;padding:12px;border-radius:18px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#cfefff;font-size:15px'; b.onclick=()=>{ d.remove(); Cuerpo.panel(); }; d.appendChild(b); };
+/* también por voz: «invierte la rueda izquierda», «abre el panel del cuerpo» */
+const _send215b=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<60){ const n=Vida.norm(t).replace(/[^a-zñ ]/g,'').replace(/^mor /,'').trim();
+    let m=n.match(/^(?:invierte|da la vuelta a|cambia) (?:la |las )?ruedas? (izquierdas?|derechas?)$/);
+    if(m){ logChat('u',t); const k=/^iz/.test(m[1])?'izq':'der'; const J=Cuerpo.inv(); J[k]=!J[k]; localStorage.setItem('mor_cuerpo_inv',JSON.stringify(J)); Casa.decir('Hecho: rueda '+(k==='izq'?'izquierda':'derecha')+(J[k]?' invertida.':' otra vez normal.'),'feliz'); return; }
+    if(/^(abre |ensename |enseña )?(el )?panel (del|de mi|de tu) cuerpo$|^ajusta (tu|el) cuerpo$/.test(n)){ logChat('u',t); Cuerpo.panel(); return; } }
+  return _send215b(text,opts); };
+
 /* que el seguimiento de la cabeza no pise las pruebas */
 Cabeza.pausa=0; const _cbt215=Cabeza.tick.bind(Cabeza); Cabeza.tick=function(){ if(Date.now()<(this.pausa||0)) return; return _cbt215(); };
 
