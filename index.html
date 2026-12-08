@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v166</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v167</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v166 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v167 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12891,6 +12891,53 @@ const _send215b=send; send=async function(text,opts={}){ const t=String(text||''
 
 /* que el seguimiento de la cabeza no pise las pruebas */
 Cabeza.pausa=0; const _cbt215=Cabeza.tick.bind(Cabeza); Cabeza.tick=function(){ if(Date.now()<(this.pausa||0)) return; return _cbt215(); };
+
+/* =====================================================================
+   216. CONVERSACIONES (ver y copiar el historial, también en modo robot)
+   Desde que no hay modo IA, el chat está oculto: aquí se puede leer,
+   buscar y copiar todo lo hablado con Mor (⚙ → 💬 Conversaciones).
+   ===================================================================== */
+const Conv216={
+  async abrir(){ const v=$('morConv216'); if(v) v.remove();
+    const o=document.createElement('div'); o.id='morConv216'; o.style.cssText='position:fixed;inset:0;z-index:9650;background:#050b14;color:#e8f6ff;font:15px system-ui;display:flex;flex-direction:column';
+    o.innerHTML=`<div style="display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.12)">
+      <button data-a="atras" style="display:none;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff">◀</button>
+      <b data-t style="flex:1;font-size:16px">💬 Conversaciones</b>
+      <button data-a="cerrar" style="padding:9px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff">✕ Cerrar</button></div>
+      <div style="padding:8px 12px"><input data-q placeholder="Buscar en todo lo hablado (por ejemplo: He)" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#0d1726;color:#fff;font-size:15px"></div>
+      <div data-l style="flex:1;overflow:auto;padding:4px 12px 20px"></div>`;
+    document.body.appendChild(o);
+    this.o=o; this.L=o.querySelector('[data-l]'); this.T=o.querySelector('[data-t]'); this.B=o.querySelector('[data-a="atras"]');
+    o.querySelector('[data-a="cerrar"]').onclick=()=>o.remove(); this.B.onclick=()=>this.lista();
+    let tq; o.querySelector('[data-q]').oninput=e=>{ clearTimeout(tq); const q=e.target.value; tq=setTimeout(()=>q.trim().length>=2?this.buscar(q):this.lista(),250); };
+    this.todos=(await DB.all('chats')).filter(m=>m&&m.t).sort((a,b)=>(a.at||0)-(b.at||0));
+    this.lista(); },
+  titulo(cid){ const c=Convs.list().find(x=>x.id===(cid||'main')); return c?c.title:'Chat principal'; },
+  fecha(t){ try{ return new Date(t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } },
+  lista(){ this.T.textContent='💬 Conversaciones'; this.B.style.display='none'; const g={};
+    for(const m of this.todos){ const k=m.cid||'main'; (g[k]=g[k]||{n:0,at:0}); g[k].n++; g[k].at=Math.max(g[k].at,m.at||0); }
+    const ks=Object.keys(g).sort((a,b)=>g[b].at-g[a].at);
+    this.L.innerHTML=ks.length?ks.map(k=>`<div data-c="${esc(k)}" style="padding:12px;margin:6px 0;border-radius:14px;background:rgba(255,255,255,.06);cursor:pointer"><b>${esc(this.titulo(k))}</b><br><small style="opacity:.7">${g[k].n} mensajes · ${this.fecha(g[k].at)}</small></div>`).join(''):'<p style="opacity:.7">Todavía no hay conversaciones guardadas.</p>';
+    this.L.querySelectorAll('[data-c]').forEach(d=>d.onclick=()=>this.ver(d.dataset.c)); },
+  burbuja(m,extra){ const yo=m.r==='u'; return `<div data-m="${m.id}" style="margin:8px 0;padding:10px 12px;border-radius:14px;max-width:92%;${yo?'margin-left:auto;background:#123a5c':'background:rgba(255,255,255,.07)'};white-space:pre-wrap;word-break:break-word;cursor:pointer"><small style="opacity:.6">${yo?'Tú':'Mor'} · ${this.fecha(m.at)}${extra||''} · toca para copiar</small><br>${esc(m.t)}</div>`; },
+  enlazar(L){ this.L.querySelectorAll('[data-m]').forEach(d=>d.onclick=()=>{ const m=L.find(x=>String(x.id)===d.dataset.m); if(m) this.copiar(m.t,d); }); },
+  ver(cid){ this.T.textContent=this.titulo(cid); this.B.style.display=''; const L=this.todos.filter(m=>(m.cid||'main')===cid).slice(-400);
+    this.L.innerHTML=`<button data-todo style="margin:4px 0 8px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#cfefff">📋 Copiar toda la conversación</button>`+L.map(m=>this.burbuja(m)).join('');
+    this.L.querySelector('[data-todo]').onclick=e=>this.copiar(L.map(m=>(m.r==='u'?'Yo: ':'Mor: ')+m.t).join('\n\n'),e.target);
+    this.enlazar(L); this.L.scrollTop=this.L.scrollHeight; },
+  buscar(q){ const n=Vida.norm(q); this.T.textContent='🔎 '+q; this.B.style.display=''; const L=this.todos.filter(m=>Vida.norm(m.t).includes(n)).slice(-150).reverse();
+    this.L.innerHTML=L.length?L.map(m=>this.burbuja(m,' · '+esc(this.titulo(m.cid)))+`<button data-ir="${esc(m.cid||'main')}" style="margin:-2px 0 10px;padding:6px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#9fd8ff;font-size:13px">Abrir la conversación →</button>`).join(''):'<p style="opacity:.7">No he encontrado nada con eso.</p>'; this.enlazar(L);
+    this.L.querySelectorAll('[data-ir]').forEach(x=>x.onclick=()=>this.ver(x.dataset.ir)); },
+  async copiar(t,el){ let ok=false; try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){ try{ const a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); ok=document.execCommand('copy'); a.remove(); }catch(x){} }
+    if(el){ const b=el.style.outline; el.style.outline='2px solid '+(ok?'#3ddc97':'#ff6b6b'); setTimeout(()=>el.style.outline=b,900); }
+    try{ Casa.decir(ok?'Copiado.':'No he podido copiarlo.',ok?'feliz':'triste'); }catch(e){} }
+};
+const _salirM216=Salir.mostrar.bind(Salir); Salir.mostrar=function(){ _salirM216(); const d=$('morSalir'); if(!d||d.querySelector('[data-cv216]')) return; const b=document.createElement('button'); b.dataset.cv216=1; b.textContent='💬 Conversaciones';
+  b.style.cssText='min-width:240px;padding:12px;border-radius:18px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#cfefff;font-size:15px'; b.onclick=()=>{ d.remove(); Conv216.abrir(); }; d.appendChild(b); };
+const _send216=send; send=async function(text,opts={}){ const t=String(text||''); if(t&&!(opts&&opts.event)&&t.length<60){ const n=Vida.norm(t).replace(/[^a-zñ ]/g,'').replace(/^mor /,'').trim();
+    if(/^(ensename|abre|muestrame|ver) (las |nuestras )?conversaciones$|^(ensename|abre) (el )?historial$/.test(n)){ logChat('u',t); Conv216.abrir(); return; } }
+  return _send216(text,opts); };
+CMDS.splice(12,0,['/conversaciones','Ver, buscar y copiar todo lo hablado',()=>Conv216.abrir()]);
 
 /* =====================================================================
    15. DESPERTAR
