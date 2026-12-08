@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v167</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v168</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v167 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v168 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12938,6 +12938,37 @@ const _send216=send; send=async function(text,opts={}){ const t=String(text||'')
     if(/^(ensename|abre|muestrame|ver) (las |nuestras )?conversaciones$|^(ensename|abre) (el )?historial$/.test(n)){ logChat('u',t); Conv216.abrir(); return; } }
   return _send216(text,opts); };
 CMDS.splice(12,0,['/conversaciones','Ver, buscar y copiar todo lo hablado',()=>Conv216.abrir()]);
+
+/* =====================================================================
+   217. AVISOS A MOR CONTROL Y ACCIONES RÁPIDAS
+   - Cada aviso que Mor manda por ntfy (visitas, batería, ayuda, resumen,
+     fotos…) también va a Mor Control, que lo enseña como notificación del
+     móvil aunque la app esté cerrada.
+   - Mor Control puede pedirle: despertar, dormir, probar el cuerpo,
+     poner una canción, parar la música y vigilar la casa.
+   ===================================================================== */
+const Push217={ base:'',
+  async mandar(topic,titulo,texto){ try{ const c=Mas.codigo(); if(!MorNube.listo||!c||!MorNube.tok) return; const b=Vida.ntfy();
+      const para=topic===b?'todos':(topic.indexOf(b+'-')===0?topic.slice(b.length+1):'todos');
+      await fetch(Mas.base()+`/api/mor/${c}/push/aviso`,{method:'POST',headers:{'Content-Type':'application/json','X-Mor-Token':MorNube.tok},body:JSON.stringify({para,titulo:String(titulo||'Mor').slice(0,80),texto:String(texto||'').slice(0,400)})}); }catch(e){} } };
+{ const _f=window.fetch.bind(window); window.fetch=function(u,o){ const p=_f(u,o);
+    try{ const s=typeof u==='string'?u:(u&&u.url)||''; const m=s.match(/^https:\/\/ntfy\.sh\/([A-Za-z0-9_-]+)\/?$/);
+      if(m&&o&&/^(POST|PUT)$/i.test(o.method||'')){ const h=o.headers||{}, g=k=>{ for(const x in h) if(x.toLowerCase()===k) return h[x]; return ''; };
+        const texto=typeof o.body==='string'?o.body:(g('message')||'📷 Te ha mandado una foto (mírala en Mor Control → Fotos de Mor).');
+        Push217.mandar(m[1],g('title')||'Mor',texto); } }catch(e){}
+    return p; }; }
+{ const _c=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _c(); const w=this.ws; if(!w||w._a217) return; w._a217=true;
+  w.addEventListener('message',async e=>{ if(e.data==='pong') return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; } if(m.t!=='accion') return;
+    const resp=r=>{ try{ w.send(JSON.stringify({t:'accionok',a:m.a,r})); }catch(x){} }; const de=m.de?String(m.de).slice(0,30):'';
+    try{
+      if(m.a==='despertar'){ Horario.despertarRato(30); try{ Life.wake(); }catch(x){} Robot.decir(de?`¡Buenas! ${de} me ha despertado desde el móvil.`:'¡Ya estoy despierto!','feliz'); resp('Mor se ha despertado (media hora; luego vuelve a su horario).'); }
+      else if(m.a==='dormir'){ try{ Explorar.parar('a dormir'); }catch(x){} Robot.decir('Vale, me voy a dormir. ¡Buenas noches!','cansado'); setTimeout(()=>Life.sleepNow(true),2500); resp('Mor se va a dormir.'); }
+      else if(m.a==='prueba'){ if(!Cuerpo.on){ resp('El cuerpo no está conectado: en el móvil de Mor, ⚙ → Conectar el cuerpo.'); return; } Cuerpo.prueba(); resp('Prueba del cuerpo en marcha: Mor irá diciendo lo que mueve.'); }
+      else if(m.a==='parar'){ try{ Cancion213.parar(true); }catch(x){} try{ Mas.pararMusica(); }catch(x){} resp('Música parada.'); }
+      else if(m.a==='cancion'){ const q=String(m.q||'').slice(0,80); if(!q){ resp('Falta la canción.'); return; } await send('pon '+q); resp('Pidiendo «'+q+'» a Mor…'); }
+      else if(m.a==='vigilar'){ Vida.vigilando=true; Robot.decir('Vale, vigilo la casa. Si veo a alguien que no conozco, aviso.','concentrado'); resp('Mor vigila la casa: si ve a alguien que no conoce, te llega un aviso.'); }
+    }catch(x){ resp('No ha podido: '+x.message); } }); }; }
+if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
 
 /* =====================================================================
    15. DESPERTAR
