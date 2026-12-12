@@ -13,7 +13,10 @@
                       "C,grados\n"   cuello 0..180 (90 = de frente)
                       "P\n"          sigo aquí
                       "W\n" escanear Wi-Fi   "R\n" escanear Bluetooth (balizas)
-     cuerpo → mente:  "H,motivo,fuerzaMin,version\n" al conectar   "k,n\n"
+                      "Z,seg,respaldo\n" dormir seg segundos (sueño profundo) y despertar solo;
+                        si al despertar nadie conecta en 10 min, vuelve a dormir «respaldo» s
+     cuerpo → mente:  "H,motivo,fuerzaMin,version\n" al conectar (motivo «sueno» = despertó del sueño)
+                      "k,n\n"   "z,seg\n" (me duermo)
                       "D,cm\n" cada 150 ms   "E,obstaculo\n"   "E,borde\n"
                       "B,izq,der\n" (1 = hay suelo) al cambiar
                       "w,<bssid>,<rssi>\n"… "w,fin\n"   "b,<mac>,<rssi>\n"… "b,fin\n"
@@ -30,8 +33,10 @@
 #include <WiFi.h>
 #include <Preferences.h>
 #include "esp_system.h"
+#include "esp_sleep.h"
+#include "driver/gpio.h"
 
-#define VERSION_CUERPO "2"
+#define VERSION_CUERPO "3"
 
 // ---- pines (los del montaje visual) ----
 const int IN1 = 26, IN2 = 27;   // motor izquierdo (DRV8833 OUT1/OUT2)
@@ -66,6 +71,10 @@ long dist = 400;
 bool avisadoObs = false;
 bool sueloI = true, sueloD = true, avisadoBorde = false;
 bool escaneandoWifi = false, pideBLE = false;
+// ---- sueño profundo (horario de sueño) ----
+RTC_DATA_ATTR uint32_t respaldoSeg = 3600;   // se conserva dormido
+bool despiertoDeSueno = false, huboConexion = false;
+uint32_t pideDormir = 0;
 
 // ---- servo con LEDC (50 Hz) ----
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -131,7 +140,7 @@ void enviar(const String &s) { if (!conectado) return; tx->setValue((uint8_t*)s.
 // «hola»: por qué se encendió la última vez (si dice «corriente», la batería no da para los motores)
 void enviarHola() {
   esp_reset_reason_t r = esp_reset_reason();
-  String m = r == ESP_RST_POWERON ? "normal" : r == ESP_RST_BROWNOUT ? "corriente" : r == ESP_RST_SW ? "programa" : (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "fallo" : "otro";
+  String m = despiertoDeSueno ? "sueno" : r == ESP_RST_POWERON ? "normal" : r == ESP_RST_BROWNOUT ? "corriente" : r == ESP_RST_SW ? "programa" : (r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT) ? "fallo" : "otro";
   enviar("H," + m + "," + String(velMin) + "," + VERSION_CUERPO + "\n");
 }
 
@@ -148,11 +157,16 @@ void orden(String s) {
   if (c == 'M' && a > 0 && b > a) { velI = s.substring(a + 1, b).toInt(); velD = s.substring(b + 1).toInt(); aplicar(); return; }
   if (c == 'C' && a > 0) { cuello(s.substring(a + 1).toInt()); return; }
   if (c == 'A' && a > 0) { cabeza(s.substring(a + 1).toInt()); return; }
+  if (c == 'Z' && a > 0) {
+    uint32_t seg = constrain((long)s.substring(a + 1, b > a ? b : (int)s.length()).toInt(), 20L, 86400L);
+    if (b > a) respaldoSeg = constrain((long)s.substring(b + 1).toInt(), 60L, 86400L);
+    pideDormir = seg; return;
+  }
   if (c == 'K' && a > 0) { velMin = constrain((int)s.substring(a + 1).toInt(), 0, 200); prefs.putInt("vmin", velMin); enviar("k," + String(velMin) + "\n"); return; }
 }
 
 class Conexion : public BLEServerCallbacks {
-  void onConnect(BLEServer *s) { conectado = true; ultimaOrden = millis(); conectadoEn = millis(); pideHola = true; }
+  void onConnect(BLEServer *s) { conectado = true; huboConexion = true; ultimaOrden = millis(); conectadoEn = millis(); pideHola = true; }
   void onDisconnect(BLEServer *s) { conectado = false; parar(); cuello(90); cabeza(INCL_REPOSO); delay(200); s->getAdvertising()->start(); }
 };
 class Recibir : public BLECharacteristicCallbacks {
@@ -205,7 +219,30 @@ long medir() {
   return t ? t / 58 : 400;
 }
 
+const int PINES_QUIETOS[] = { IN1, IN2, IN3, IN4, SERVO, SERVO2 };
+void soltarPin(int p) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcDetach(p);
+#else
+  ledcDetachPin(p);
+#endif
+}
+// duerme «seg» segundos con los motores y servos sujetos a 0 V (que no se muevan solos)
+void dormir(uint32_t seg) {
+  parar(); curI = curD = 0; motor(IN1, IN2, 0); motor(IN3, IN4, 0);
+  enviar("z," + String((long)seg) + "\n"); delay(300);
+  BLEDevice::getAdvertising()->stop();
+  WiFi.mode(WIFI_OFF);
+  for (int p : PINES_QUIETOS) { soltarPin(p); pinMode(p, OUTPUT); digitalWrite(p, LOW); gpio_hold_en((gpio_num_t)p); }
+  gpio_deep_sleep_hold_en();
+  esp_sleep_enable_timer_wakeup((uint64_t)seg * 1000000ULL);
+  esp_deep_sleep_start();
+}
+
 void setup() {
+  gpio_deep_sleep_hold_dis();
+  for (int p : PINES_QUIETOS) gpio_hold_dis((gpio_num_t)p);
+  despiertoDeSueno = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
   pinMode(IN1, OUTPUT); pinMode(IN2, OUTPUT); pinMode(IN3, OUTPUT); pinMode(IN4, OUTPUT);
   pinMode(TRIG, OUTPUT); pinMode(ECHO, INPUT);
   pinMode(BORDE_I, INPUT); pinMode(BORDE_D, INPUT);
@@ -225,6 +262,8 @@ void setup() {
 unsigned long ultMedida = 0;
 void loop() {
   if (millis() - ultimaOrden > 600 && (velI || velD)) parar();     // sin órdenes: quieto
+  if (pideDormir) { uint32_t s = pideDormir; pideDormir = 0; dormir(s); }
+  if (despiertoDeSueno && !huboConexion && millis() > 600000UL) dormir(respaldoSeg);   // nadie me ha llamado: a dormir otra vez
   leerBordes();
   if (escaneandoWifi) wifiListo();
   if (pideBLE) { pideBLE = false; escanearBLE(); }

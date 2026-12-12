@@ -44,6 +44,7 @@ Todo se conecta pinchando cables o apretando tornillitos. La **protoboard hace d
 - Con el L298N a 5 V los motores reciben ~3,5 V: Mor va tranquilo (unos 20 cm/s). Por eso el programa tiene `VEL_MIN = 110` (si no, a poca velocidad no arrancan).
 - Si algún día se cambia a DRV8833, poner `VEL_MIN = 0`.
 - **Sin reprogramar:** en `/cuerpo` hay «Fuerza mínima». Si a poca velocidad los motores pitan pero no giran, súbela; si dan tirones, bájala. Se guarda en la placa.
+- **Horario de sueño (programa v3):** en Mor, menú → «😴 Horario de sueño del cuerpo». Para cuando el cuerpo no está en la base de carga: duerme y solo se despierta en su horario (por defecto 18:00-19:00), avisa a Mor Control al despertar y al dormirse, y se quita solo en la fecha que pongas. Botón «🧪 Prueba: dormir 2 minutos» para comprobarlo. Ojo: algunos power banks se apagan solos si gastas muy poco; pruébalo una noche antes de fiarte.
 - Si al arrancar los motores la placa se reinicia, Mor lo dice («me he quedado sin corriente»): es el power bank o un cable de alimentación flojo (ver checklist del día D en la guía).
 
 - **El móvil no lo cargues con el mismo power bank** mientras Mor se mueve: si Mor nota que se está cargando, se queda quieto a propósito (piensa que está en el cargador).

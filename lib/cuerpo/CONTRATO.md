@@ -25,13 +25,14 @@ Mensajes de texto ASCII, uno por línea, terminados en `\n`, campos separados po
 | `H` | pedir el «hola» |
 | `W` | escanear las redes Wi-Fi de alrededor (no se conecta a ninguna) |
 | `R` | escanear Bluetooth de alrededor (balizas): ~1 s, para los motores mientras tanto. Solo con Mor quieto |
+| `Z,<seg>,<respaldo>` | (v3) dormir `seg` segundos (20–86400) en sueño profundo, con motores y servos sujetos a 0 V. Despierta solo. Si al despertar nadie conecta en 10 min, vuelve a dormir `respaldo` segundos (60–86400, por defecto 3600). Responde `z,<seg>` justo antes de dormirse |
 
 La mente manda una orden cada 200 ms mientras está conectada (`M`, `S` o `P`).
 
 ## Cuerpo → mente
 | Mensaje | Cuándo |
 |---|---|
-| `H,<motivo>,<fuerzaMin>,<versión>` | al conectar (y si se pide con `H`). Motivo del último arranque: `normal`, `corriente` (le faltó corriente: se reinició), `fallo`, `programa`, `otro` |
+| `H,<motivo>,<fuerzaMin>,<versión>` | al conectar (y si se pide con `H`). Motivo del último arranque: `normal`, `corriente` (le faltó corriente: se reinició), `fallo`, `programa`, `otro`, `sueno` (v3: se ha despertado del sueño profundo) |
 | `D,<cm>` | distancia al obstáculo de delante, cada ~150 ms (400 = nada) |
 | `E,obstaculo` | ha frenado solo porque había algo a menos de 15 cm delante |
 | `V,<mV>` | opcional: voltaje de batería (con power bank no hace falta) |
@@ -39,6 +40,7 @@ La mente manda una orden cada 200 ms mientras está conectada (`M`, `S` o `P`).
 | `E,borde` | ha frenado solo porque delante no hay suelo |
 | `w,<bssid>,<rssi>` … `w,fin` | resultado de `W`: hasta 16 redes (bssid sin «:», rssi en dBm) |
 | `b,<mac>,<rssi>` … `b,fin` | resultado de `R`: hasta 14 aparatos Bluetooth |
+| `z,<seg>` | (v3) me duermo ahora durante `seg` segundos |
 
 ## Seguridad del cuerpo (aunque la mente falle)
 0. Arranque suave: al acelerar sube poco a poco (~0,2 s hasta el máximo) para no pedir de golpe mucha corriente; frenar es inmediato.
