@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v169</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v170</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v169 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v170 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -12998,9 +12998,13 @@ const Sueno218={ durmiendo:false, _int:false, _ultInt:0, ultMov:0,
   async avisar(titulo,texto){ try{ const c=Mas.codigo(); if(!MorNube.listo||!c||!MorNube.tok) return;
       await fetch(Mas.base()+`/api/mor/${c}/push/aviso`,{method:'POST',headers:{'Content-Type':'application/json','X-Mor-Token':MorNube.tok},body:JSON.stringify({para:'todos',titulo:String(titulo).slice(0,80),texto:String(texto).slice(0,400)})}); }catch(e){} },
   dormir(seg,motivo){ const c=this.cfg(); this.durmiendo=true; this._dormidoAt=Date.now(); try{ Cuerpo.parar(); }catch(e){}
-    Cuerpo.enviar('Z,'+Math.max(20,Math.round(seg))+','+c.resp); try{ Diag.ap('cuerpo','a dormir '+Math.round(seg)+' s ('+motivo+')'); }catch(e){} },
+    seg=Math.max(20,Math.round(seg)); this._despiertaEn=Date.now()+seg*1000;
+    Cuerpo.enviar('Z,'+seg+','+c.resp); try{ Diag.ap('cuerpo','a dormir '+seg+' s ('+motivo+')'); }catch(e){}
+    /* cortar ya la conexión: algunos móviles tardan minutos en notar que la placa se ha dormido */
+    setTimeout(()=>{ try{ if(Cuerpo.dev&&Cuerpo.dev.gatt.connected) Cuerpo.dev.gatt.disconnect(); }catch(e){} Cuerpo.on=false; Cuerpo.rx=null; },2500); },
   /* reconectar en silencio mientras duerme (el cuerpo se despierta solo y se anuncia) */
   async reintentar(){ if(this._int||!Cuerpo.dev||Cuerpo._reconectando||Cuerpo.on) return; if(Date.now()-this._ultInt<40000) return;
+    if(this.durmiendo&&this._despiertaEn&&Date.now()<this._despiertaEn-5000) return;   /* aún duerme: no molestar */
     this._int=true; this._ultInt=Date.now();
     try{ await Promise.race([Cuerpo._enlazar(),new Promise((_,r)=>setTimeout(()=>r(new Error('tiempo')),30000))]); }catch(e){}
     finally{ this._int=false; } },
