@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v176</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v177</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v176 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v177 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -6830,7 +6830,7 @@ setInterval(()=>{ if(!Modo.robot()) return; Vida.iniciarVoz(); Vida.vigilarTick(
   if(Vida.pendiente){ if(ahora-Vida.pendiente.at>300000) Vida.pendiente=null; else { const d=Vida.descNuevo(); if(d&&Vida.pendiente.descs.length<6) Vida.pendiente.descs.push(d); } }
 },3000);
 /* se queda quieto solo mientras se carga */
-if(navigator.getBattery) navigator.getBattery().then(b=>{ const f=()=>{ if(!Modo.robot()) return; if(b.charging&&!Vida.quieto) Vida.setQuieto(true,'carga'); else if(!b.charging&&Vida.quieto&&Vida.porCarga) Vida.setQuieto(false); }; b.addEventListener('chargingchange',f); f(); }).catch(()=>{});
+if(navigator.getBattery) navigator.getBattery().then(b=>{ const f=()=>{ if(!Modo.robot()) return; if(b.charging&&!Vida.quieto&&!Seg176.off()) Vida.setQuieto(true,'carga'); else if(!b.charging&&Vida.quieto&&Vida.porCarga) Vida.setQuieto(false); }; b.addEventListener('chargingchange',f); f(); }).catch(()=>{});
 const _rs128=Robot.sentidos; Robot.sentidos=()=>({..._rs128(),quieto:Vida.quieto,puedeAvanzar:_rs128().puedeAvanzar&&!Vida.quieto});
 /* curiosidad: el comentario espontáneo lleva lo que ve la cámara */
 const _tick128=Robot.tick.bind(Robot); Robot.tick=function(){ const s=send, img=Cam.on?Cam.snapshot(384):null; if(img){ send=(t,o)=>s(t,Object.assign({},o,o&&o.event&&/LLEVÁIS UN RATO SIN HABLAR/.test(o.event)?{image:img,event:o.event+' Tienes la imagen de lo que ves ahora: si hay algo curioso, comenta o pregunta por ello.'}:{})); }
@@ -7996,6 +7996,8 @@ CMDS.splice(2,0,['/compra','Lista de la compra de la familia',()=>{ const L=Casa
    «date una vuelta», «baila», «para». Se para solo ante obstáculos, si le
    levantan, si está «quieto» o si se pierde la conexión.
    ===================================================================== */
+/* v177: seguridad del cuerpo quitada por defecto (la pidió Guille). «pon la seguridad» la vuelve a activar. */
+const Seg176={ off(){ return localStorage.getItem('mor_seguridad')!=='on'; }, poner(sin){ localStorage.setItem('mor_seguridad',sin?'off':'on'); if(sin&&Vida.quieto&&Vida.porCarga) try{ Vida.setQuieto(false); }catch(x){} } };
 const Cuerpo={ dev:null, rx:null, on:false, dist:400, mv:0, l:0, r:0, hasta:0, modo:null, VMAX:60,
   inv(){ try{ return JSON.parse(localStorage.getItem('mor_cuerpo_inv')||'{}'); }catch(e){ return {}; } },
   async conectar(){ if(!navigator.bluetooth){ Casa.decir('Este navegador no tiene Bluetooth para el cuerpo. Usa Chrome en el móvil.','triste'); return; }
@@ -8032,7 +8034,7 @@ const Cuerpo={ dev:null, rx:null, on:false, dist:400, mv:0, l:0, r:0, hasta:0, m
     finally{ this._env=false; } },
   mover(l,r,ms){ this.l=l; this.r=r; this.hasta=ms?Date.now()+ms:0; },
   parar(){ this.l=this.r=0; this.modo=null; this.hasta=0; this.enviar('S'); },
-  seguro(){ if(Vida.quieto) return 'quieto'; try{ if(Sentidos.volcado) return 'volcado'; if(Date.now()-(Sentidos.ultimo.cae||0)<3000) return 'cae'; if(Sentidos.estado==='llevado'&&!(this.l||this.r||this.modo)) return 'en brazos'; }catch(e){} return ''; },
+  seguro(){ if(Vida.quieto&&!(Seg176.off()&&Vida.porCarga)) return 'quieto'; if(Seg176.off()) return ''; try{ if(Sentidos.volcado) return 'volcado'; if(Date.now()-(Sentidos.ultimo.cae||0)<3000) return 'cae'; if(Sentidos.estado==='llevado'&&!(this.l||this.r||this.modo)) return 'en brazos'; }catch(e){} return ''; },
   tick(){ if(!this.on) return; const I=this.inv(); let l=this.l, r=this.r;
     if(this.hasta&&Date.now()>this.hasta){ l=r=0; this.l=this.r=0; this.hasta=0; if(this.modo==='paso') this.modo=null; }
     const motivo=(this._probando||Date.now()-(this._manual||0)<1500)?'':this.seguro(); if(motivo){ l=r=0; if(this.modo){ this.modo=null; } }
@@ -8046,7 +8048,7 @@ const Cuerpo={ dev:null, rx:null, on:false, dist:400, mv:0, l:0, r:0, hasta:0, m
       if(this.modo==='ir'&&A&&Date.now()-A.at>15000){ this.modo=null; Robot.accion=null; } }
     if(this.modo==='baile'){ const k=Math.floor((Date.now()-this._baile)/400)%4; [l,r]=[[40,-40],[-40,40],[30,30],[-30,-30]][k]; if(Date.now()-this._baile>6000){ this.modo=null; l=r=0; } }
     /* obstáculo delante */
-    if((l>0||r>0)&&this.dist<20&&!this._probando){ l=Math.min(l,0); r=Math.min(r,0); try{ setEmotion('sorprendido',1500); }catch(e){} }
+    if((l>0||r>0)&&this.dist<20&&!this._probando&&!Seg176.off()){ l=Math.min(l,0); r=Math.min(r,0); try{ setEmotion('sorprendido',1500); }catch(e){} }
     const lim=x=>Math.max(-this.VMAX,Math.min(this.VMAX,Math.round(x)));
     if(l||r) this._mov=Date.now(); l=lim(l)*(I.izq?-1:1); r=lim(r)*(I.der?-1:1); this.enviar(l||r?`M,${l},${r}`:'S'); },
   panel(){ const I=this.inv(); const c=chatCard(`<div class="ctit">Cuerpo de Mor (ruedas)</div><small>${this.on?'Conectado · sensor: '+(this.dist>=400?'nada delante':'algo a '+this.dist+' cm')+(this.mv?' · batería '+(this.mv/1000).toFixed(1)+' V':''):'Sin conectar. Las piezas y el programa de la placa están en lib/cuerpo del repositorio.'}</small>
@@ -8075,6 +8077,8 @@ const _salirM149=Salir.mostrar.bind(Salir); Salir.mostrar=function(){ _salirM149
 const _send149=send; send=async function(text,opts={}){ const t=String(text||''); if(Cuerpo.on&&t&&!(opts&&opts.event)&&t.length<60){ const n=Vida.norm(t).replace(/[^a-zñ ]/g,'').replace(/^mor /,'').trim();
     const ok=r=>{ logChat('u',t); if(r) Casa.decir(r,'feliz'); };
     if(/^(para|parate|stop|quieto|alto|frena)( ya)?$/.test(n)){ Cuerpo.parar(); return ok(''); }
+    if(/^(quita|quitale|desactiva|apaga) (la )?seguridad$/.test(n)){ Seg176.poner(true); return ok('Vale, sin seguridad: me muevo aunque esté cargando, tumbado o vea algo cerca.'); }
+    if(/^(pon|ponle|activa|enciende) (la )?seguridad$/.test(n)){ Seg176.poner(false); return ok('Seguridad activada otra vez.'); }
     if(/^(sigueme|ven conmigo|acompaname)$/.test(n)){ if(Cuerpo.seguro()) return ok('Ahora no puedo moverme.'); Cuerpo.modo='seguir'; return ok('¡Te sigo!'); }
     if(/^(adelante|avanza|ve para adelante|tira para adelante)$/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(45,45,1200); return ok(''); }
     if(/^(atras|marcha atras|ve para atras|retrocede)$/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(-45,-45,1000); return ok(''); }
