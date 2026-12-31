@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v174</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v175</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v174 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v175 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8993,7 +8993,14 @@ const ControlCx={
         if(k.pide&&!this._dado){ /* Mor Control sin familia: le paso la mía, cifrada */ this._dado=true;
           const suya=await crypto.subtle.importKey('raw',b64d(k.pub2),{name:'ECDH',namedCurve:'P-256'},false,[]);
           const aes=await crypto.subtle.deriveKey({name:'ECDH',public:suya},par.privateKey,{name:'AES-GCM',length:256},false,['encrypt']);
-          const fam=Mas.codigo(), key=localStorage.getItem('mor_synckey'), iv=crypto.getRandomValues(new Uint8Array(12));
+          let fam=Mas.codigo(), key=localStorage.getItem('mor_synckey'); const iv=crypto.getRandomValues(new Uint8Array(12));
+          /* v175: si no tengo familia, o mi llave no es la de mi familia (el servidor me rechaza), me hago una familia nueva con mi llave */
+          let mala=!fam||!key; if(!mala){ try{ const t=await MorNube.llave(); const rr=await fetch(Mas.base()+'/api/mor/'+fam+'/k/robot',{headers:{'X-Mor-Token':t}}); mala=rr.status===403; }catch(x){} }
+          if(mala){ m.textContent='Preparando mi familia…';
+            if(!key){ key=b64e(crypto.getRandomValues(new Uint8Array(32))); localStorage.setItem('mor_synckey',key); }
+            fam='mor-'+[...crypto.getRandomValues(new Uint8Array(12))].map(x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join(''); localStorage.setItem('mor_familia',fam);
+            MorNube.listo=false; if(MorNube.ws){ try{ MorNube.ws.onclose=null; MorNube.ws.close(); }catch(x){} MorNube.ws=null; }
+            await MorNube.probar(); try{ await MorNube.api('/api/mor/'+fam+'/k/robot'); }catch(x){} try{ await Remoto.publicar(true); }catch(x){} Diag.ap('mor control','familia nueva '+fam); }
           const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,new TextEncoder().encode(JSON.stringify(fam&&key?{fam,key}:{error:'Mor no tiene familia todavía: entra en Mor Control con código y contraseña y conecta el robot desde allí.'})));
           await fetch(Mas.base()+'/api/emparejar/'+j.pin+'?n='+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({iv:b64e(iv),ct:b64e(new Uint8Array(ct))})});
           P.style.display='none'; m.textContent=fam&&key?'¡Listo! Mor Control ya está conectado conmigo.':'No tengo familia todavía.'; try{ Robot.decir(fam&&key?'¡Mor Control ya está conectado conmigo!':'Todavía no tengo familia.','feliz'); }catch(x){}
