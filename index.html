@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v180</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v181</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v180 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v181 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -13129,6 +13129,20 @@ $('gate').onclick=async()=>{
       ? `EL USUARIO TE ACABA DE DESPERTAR. Es por la ${momento}. ${gapH<1?'Os habéis visto hace un rato.':gapH<20?'Hace unas '+Math.round(gapH)+' horas que no os veíais.':'Hace '+Math.round(gapH/24)+' días que no te abre.'} Salúdale por su nombre en una sola frase, como un compañero de trabajo. Si hay recordatorios o tareas para hoy, nómbralos. No hagas preguntas personales ni de relleno.`
       : 'TE ACABAN DE DESPERTAR POR PRIMERA VEZ. No conoces a nadie todavía.', image:null}); },1500);
 };
+
+/* v181: la voz en directo a veces dice «¡voy!» sin mandar la orden a las ruedas.
+   Ahora, cuando oigo una orden de movimiento, la hago YO directamente, diga lo que diga la voz. */
+const Mov181=t=>{ if(!Cuerpo.on) return ''; const n=Vida.norm(String(t)).replace(/[^a-zñ ]/g,' ').replace(/\s+/g,' ').trim(); if(!n||n.length>60) return '';
+  if(/\b(para|parate|stop|alto|frena|quieto)\b/.test(n)){ Cuerpo.parar(); return 'para'; }
+  if(/\b(atras|retrocede|retroceder)\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(-50,-50,1200); return 'atras'; }
+  if(/\b(date|da|dar|haz) una vuelta\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(50,-50,2200); return 'vuelta'; }
+  if(/\bizquierda\b/.test(n)&&/\b(gira|girar|giro|ve|vete|mira|tuerce|a la|hacia)\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(-45,45,600); return 'izquierda'; }
+  if(/\bderecha\b/.test(n)&&/\b(gira|girar|giro|ve|vete|mira|tuerce|a la|hacia)\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(45,-45,600); return 'derecha'; }
+  if(/\b(adelante|delante|avanza|avanzar|anda|andar|camina|caminar|muevete|echa a andar|ven|ven aqui|acercate)\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(55,55,1500); return 'adelante'; }
+  return ''; };
+const _td181=Live.turnDone.bind(Live); Live.turnDone=function(){ const u=(this.inT||'').trim();
+  try{ const h=u&&Mov181(u); if(h) Diag.ap('cuerpo (directo)',h+' ← «'+u+'»'+(Cuerpo.seguro()?' · bloqueado: '+Cuerpo.seguro():'')); }catch(e){}
+  return _td181.apply(this,arguments); };
 </script>
 </body>
 </html>
