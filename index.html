@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v179</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v180</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v179 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v180 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8080,11 +8080,11 @@ const _send149=send; send=async function(text,opts={}){ const t=String(text||'')
     if(/^(quita|quitale|desactiva|apaga) (la )?seguridad$/.test(n)){ Seg176.poner(true); return ok('Vale, sin seguridad: me muevo aunque esté tumbado o vea algo cerca. Cargando sigo quieto.'); }
     if(/^(pon|ponle|activa|enciende) (la )?seguridad$/.test(n)){ Seg176.poner(false); return ok('Seguridad activada otra vez.'); }
     if(/^(sigueme|ven conmigo|acompaname)$/.test(n)){ if(Cuerpo.seguro()) return ok('Ahora no puedo moverme.'); Cuerpo.modo='seguir'; return ok('¡Te sigo!'); }
-    if(/^(adelante|avanza|ve para adelante|tira para adelante|anda|andar|camina|caminar|muevete|mueve(te)? un poco|echa a andar|ponte a andar|ven|ven aqui|ven para aca)$/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(50,50,1500); return ok(''); }
-    if(/^(atras|marcha atras|ve para atras|retrocede)$/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(-45,-45,1000); return ok(''); }
-    if(/^gira (a la )?izquierda$/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(-40,40,550); return ok(''); }
-    if(/^gira (a la )?derecha$/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(40,-40,550); return ok(''); }
-    if(/^(date|da) una vuelta$/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(45,-45,2200); return ok('¡Wiiii!'); }
+    if(/\b(adelante|delante|avanza|avanzar|anda|andar|camina|caminar|muevete|moverte|echa a andar|ponte a andar|ven|ven aqui|ven para aca|acercate)\b/.test(n)&&!/\b(atras|izquierda|derecha|vuelta)\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(50,50,1500); return ok(''); }
+    if(/\b(atras|retrocede|retroceder)\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(-45,-45,1000); return ok(''); }
+    if(/\b(gira|girar|giro|vuelve|mira)\b.*\bizquierda\b|^izquierda$/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(-40,40,550); return ok(''); }
+    if(/\b(gira|girar|giro|vuelve|mira)\b.*\bderecha\b|^derecha$/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(40,-40,550); return ok(''); }
+    if(/\b(date|da|dar|haz) una vuelta\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(45,-45,2200); return ok('¡Wiiii!'); }
     if(/^baila$/.test(n)){ Cuerpo.modo='baile'; Cuerpo._baile=Date.now(); return ok('¡Mira cómo bailo!'); } }
   return _send149(text,opts); };
 
@@ -11696,7 +11696,7 @@ const _send200=send; send=async function(text,opts={}){ const t=String(text||'')
    En la conversación de voz en directo, lo que dices va a la IA y no a las
    órdenes de la casa (por eso «enciende la linterna» no hacía nada). Ahora
    la IA tiene una herramienta para pasar la orden a Mor tal cual. */
-LIVE_TOOLS[0].functionDeclarations.push({name:'orden_en_casa',description:'Para TODO lo que Mor hace con su cuerpo o con el móvil: encender o apagar la linterna/luz, escanear (a alguien o la habitación), mirar alrededor, bailar, venir, pararse o quedarse quieto, ir a un sitio, buscar algo o a alguien, hacer o mandar una foto, juegos (escondite, piedra papel o tijera, Simón dice), modo estudio, tablas, dictado, llevar algo a alguien, «mira a ver si…», mandar algo al móvil de alguien, refugio, aparcar. Tú solo NO puedes hacer estas cosas: usa SIEMPRE esta herramienta con la frase EXACTA que te han dicho, y no digas que lo has hecho hasta que te conteste.',parameters:{type:'OBJECT',properties:{frase:{type:'STRING',description:'lo que te han pedido, con sus palabras'}},required:['frase']}});
+LIVE_TOOLS[0].functionDeclarations.push({name:'orden_en_casa',description:'Para TODO lo que Mor hace con su cuerpo o con el móvil: ANDAR, avanzar, ir hacia delante o hacia atrás, girar a la izquierda o a la derecha, dar una vuelta (con frase corta: «anda», «atrás», «gira a la derecha», «date una vuelta»), encender o apagar la linterna/luz, escanear (a alguien o la habitación), mirar alrededor, bailar, venir, pararse o quedarse quieto, ir a un sitio, buscar algo o a alguien, hacer o mandar una foto, juegos (escondite, piedra papel o tijera, Simón dice), modo estudio, tablas, dictado, llevar algo a alguien, «mira a ver si…», mandar algo al móvil de alguien, refugio, aparcar. Tú solo NO puedes hacer estas cosas: usa SIEMPRE esta herramienta con la frase EXACTA que te han dicho, y no digas que lo has hecho hasta que te conteste.',parameters:{type:'OBJECT',properties:{frase:{type:'STRING',description:'lo que te han pedido, con sus palabras'}},required:['frase']}});
 let _soloLocal200=false;
 const _vrs200=Voice.reset.bind(Voice); Voice.reset=function(){ if(_soloLocal200&&busy){ const e=new Error('no es orden de casa'); e.noLocal=true; throw e; } return _vrs200.apply(this,arguments); };
 const _tl200=Live.tools.bind(Live); Live.tools=async function(calls){ const mias=(calls||[]).filter(c=>c&&c.name==='orden_en_casa'), resto=(calls||[]).filter(c=>!mias.includes(c));
