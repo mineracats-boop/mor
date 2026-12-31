@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v175</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v176</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v175 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v176 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -8035,7 +8035,7 @@ const Cuerpo={ dev:null, rx:null, on:false, dist:400, mv:0, l:0, r:0, hasta:0, m
   seguro(){ if(Vida.quieto) return 'quieto'; try{ if(Sentidos.volcado) return 'volcado'; if(Date.now()-(Sentidos.ultimo.cae||0)<3000) return 'cae'; if(Sentidos.estado==='llevado'&&!(this.l||this.r||this.modo)) return 'en brazos'; }catch(e){} return ''; },
   tick(){ if(!this.on) return; const I=this.inv(); let l=this.l, r=this.r;
     if(this.hasta&&Date.now()>this.hasta){ l=r=0; this.l=this.r=0; this.hasta=0; if(this.modo==='paso') this.modo=null; }
-    const motivo=this._probando?'':this.seguro(); if(motivo){ l=r=0; if(this.modo){ this.modo=null; } }
+    const motivo=(this._probando||Date.now()-(this._manual||0)<1500)?'':this.seguro(); if(motivo){ l=r=0; if(this.modo){ this.modo=null; } }
     /* ir hacia la persona o seguirla */
     const A=Robot.accion; if(!motivo&&A&&A.tipo==='ir'&&Date.now()-A.at<15000) this.modo=this.modo||'ir';
     if(!motivo&&A&&A.tipo==='huir'&&Date.now()-A.at<1500){ this.modo='huir'; this._huir=Date.now(); Robot.accion=null; }
@@ -11167,7 +11167,7 @@ const JuegoMano={ on:false, puntos:{yo:0,tu:0},
 const _con195=MorNube.conectar.bind(MorNube); MorNube.conectar=function(){ _con195(); const w=this.ws; if(!w||w._u195) return; w._u195=true;
   w.addEventListener('message',e=>{ if(e.data==='pong'||!Modo.robot()) return; let m; try{ m=JSON.parse(e.data); }catch(x){ return; }
     if(m.t==='mover'){ if(!Cuerpo.on) return; if(Tareas.act) Tareas.cancelar('me mueven desde Mor Control'); try{ Explorar.parar('me mueven a mano'); }catch(x){}
-      const l=Math.max(-70,Math.min(70,+m.l||0)), r=Math.max(-70,Math.min(70,+m.r||0)); Cuerpo.modo=l||r?'paso':null; Cuerpo.mover(l,r,l||r?450:0); return; }
+      const l=Math.max(-70,Math.min(70,+m.l||0)), r=Math.max(-70,Math.min(70,+m.r||0)); Cuerpo.modo=l||r?'paso':null; Cuerpo._manual=l||r?Date.now():0; Cuerpo.mover(l,r,l||r?450:0); return; }
     if(m.t==='decir'&&m.texto){ Horario.despertarRato(3); Robot.decir(String(m.texto).slice(0,300),'feliz'); return; }
     if(m.t==='audio'&&m.b64){ Horario.despertarRato(3); try{ const a=new Audio('data:'+(m.mime||'audio/webm')+';base64,'+m.b64); a.volume=1; a.play().catch(()=>{}); Diag.ap('voz','nota de voz de '+(m.de||'Mor Control')); }catch(x){} } }); };
 if(MorNube.ws){ const w=MorNube.ws; MorNube.ws=null; try{ w.onclose=null; w.close(); }catch(e){} MorNube.conectar(); }
