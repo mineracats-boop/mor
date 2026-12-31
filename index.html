@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v181</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v182</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v181 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v182 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -13133,7 +13133,9 @@ $('gate').onclick=async()=>{
 /* v181: la voz en directo a veces dice «¡voy!» sin mandar la orden a las ruedas.
    Ahora, cuando oigo una orden de movimiento, la hago YO directamente, diga lo que diga la voz. */
 const Mov181=t=>{ if(!Cuerpo.on) return ''; const n=Vida.norm(String(t)).replace(/[^a-zñ ]/g,' ').replace(/\s+/g,' ').trim(); if(!n||n.length>60) return '';
-  if(/\b(para|parate|stop|alto|frena|quieto)\b/.test(n)){ Cuerpo.parar(); return 'para'; }
+  try{ Explorar.parar('me dan una orden'); }catch(e){} Cuerpo._manual=Date.now();
+  if(/\b(quieto|no te muevas)\b/.test(n)){ Cuerpo.parar(); try{ Vida.setQuieto(true); }catch(e){} return 'quieto'; }
+  if(/\b(para|parate|stop|alto|frena)\b/.test(n)){ Cuerpo.parar(); Explorar.descanso=Date.now()+52000; return 'para'; }
   if(/\b(atras|retrocede|retroceder)\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(-50,-50,1200); return 'atras'; }
   if(/\b(date|da|dar|haz) una vuelta\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(50,-50,2200); return 'vuelta'; }
   if(/\bizquierda\b/.test(n)&&/\b(gira|girar|giro|ve|vete|mira|tuerce|a la|hacia)\b/.test(n)){ Cuerpo.modo='paso'; Cuerpo.mover(-45,45,600); return 'izquierda'; }
@@ -13143,6 +13145,18 @@ const Mov181=t=>{ if(!Cuerpo.on) return ''; const n=Vida.norm(String(t)).replace
 const _td181=Live.turnDone.bind(Live); Live.turnDone=function(){ const u=(this.inT||'').trim();
   try{ const h=u&&Mov181(u); if(h) Diag.ap('cuerpo (directo)',h+' ← «'+u+'»'+(Cuerpo.seguro()?' · bloqueado: '+Cuerpo.seguro():'')); }catch(e){}
   return _td181.apply(this,arguments); };
+
+/* v182: Mor se mueve SOLO en cuanto tiene ruedas (lo pidió Guille). Solo se para si está cargando,
+   si ve un borde/está en una mesa, si le dices «quieto» o si está haciendo otra cosa (seguir, ir a un sitio…).
+   Ya no espera a estar solo, ni a que sea de día, ni a tener mucha batería. */
+if(!localStorage.getItem('mor_v182')){ localStorage.setItem('mor_v182','1'); localStorage.setItem('mor_explorar','1'); Explorar.on=true; }
+Explorar.solo=function(){ return true; };
+Explorar.puede=function(){ if(!this.on) return 'apagado'; if(!Modo.robot()) return 'no robot'; if(!Cuerpo.on) return 'sin ruedas';
+  if(Vida.quieto) return Vida.porCarga?'cargando':'quieto';
+  const su=Sentidos.suelo; if(su&&(/mesa/i.test(su.superficie||'')||su.borde)) return 'borde';
+  if(Seguidor.quien||Cuerpo.modo==='seguir'||Cuerpo.modo==='ir'||Cuerpo.modo==='baile') return 'ocupado'; if(Mapa.ensenando||Bloq.saliendo||Cuerpo._probando) return 'ocupado'; return ''; };
+setInterval(()=>{ try{ if(Explorar.activo||!Modo.robot()) return; if(Date.now()-(Explorar.descanso||0)<8000) return; if(Date.now()-(Cuerpo._manual||0)<15000) return;
+  const no=Explorar.puede(); if(!no) Explorar.bucle(); }catch(e){} },3000);
 </script>
 </body>
 </html>
