@@ -1303,7 +1303,7 @@ async function send(text,opts={}){
     if(!raw && / 40[013] /.test(e.message)){ setEmotion('triste'); showSub('Google no aceptar la llave de Mor… ¿pegarla otra vez?'); askKey('La llave guardada en este aparato no funciona ('+GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+', '+GEMINI_KEY.length+' letras). Pégala de nuevo.'); busy=false; $('bSend').disabled=false; return; }
     if(!raw){ toast('Gemini no responde ('+e.message+'). Revisa la conexión.',5000);
       await localSay(rnd(['Mor cabeza llena de niebla… probar otra vez en un ratito.','Ups. Cerebro de Mor muy ocupado. ¿Repetir luego?']),'cansado');
-      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v183</small>'); }
+      $('sub').insertAdjacentHTML('beforeend','<br><small style="color:#ff8fa3">Motivo: '+esc(e.message)+' · '+(navigator.onLine?'con internet':'SIN internet')+' · v184</small>'); }
     else { Voice.end(); await Voice.flush(); }
   }
   busy=false; $('bSend').disabled=false; Life.touch();
@@ -1467,7 +1467,7 @@ if('serviceWorker' in navigator && location.protocol==='https:') navigator.servi
 $('bKey').onclick=()=>{ $('sheetMore').classList.remove('open'); askKey(); };
 $('bDiag').onclick=async()=>{
   const el=$('installNote'); const L=[]; const show=()=>el.innerHTML=L.map(esc).join('<br>');
-  L.push('Versión: v183 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
+  L.push('Versión: v184 · '+(navigator.userAgent.match(/(Android|iPhone|iPad|Windows|Mac OS X|Linux)/)||['?'])[0]+' · '+(standalone?'app instalada':'navegador'));
   L.push('Llave Gemini: '+(GEMINI_KEY?GEMINI_KEY.slice(0,6)+'…'+GEMINI_KEY.slice(-3)+' ('+GEMINI_KEY.length+' letras)':'NO')); show();
   for(const m of MODELOS){ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),15000), t0=performance.now();
     try{ const r=await fetch(API+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
@@ -13157,6 +13157,34 @@ Explorar.puede=function(){ if(!this.on) return 'apagado'; if(!Modo.robot()) retu
   if(Seguidor.quien||Cuerpo.modo==='seguir'||Cuerpo.modo==='ir'||Cuerpo.modo==='baile') return 'ocupado'; if(Mapa.ensenando||Bloq.saliendo||Cuerpo._probando) return 'ocupado'; return ''; };
 setInterval(()=>{ try{ if(Explorar.activo||!Modo.robot()) return; if(Date.now()-(Explorar.descanso||0)<8000) return; if(Date.now()-(Cuerpo._manual||0)<15000) return;
   const no=Explorar.puede(); if(!no) Explorar.bucle(); }catch(e){} },3000);
+
+/* v184: PASEO — Mor anda solo todo el rato en cuanto tiene ruedas, sin depender del mapa ni de estar solo.
+   Avanza seguido; si ve algo a menos de 30 cm, retrocede un poco y gira hacia un lado al azar.
+   Solo se para si: está cargando, le dicen «quieto» (hasta «ya puedes moverte»), le dicen «para» (1 minuto),
+   ve un borde/mesa, le dan una orden o lo mueven desde Mor Control (15 s), o está haciendo otra cosa. */
+Explorar.puede=function(){ return 'ahora anda el paseo'; };
+const Paseo184={ activo:false, fase:'avanza', hasta:0, pausa:0, motivo:'', proxGiro:0,
+  porque(){ const a=Date.now(); if(!Modo.robot()) return 'no estoy en modo robot'; if(!Cuerpo.on) return 'sin ruedas';
+    if(Vida.quieto) return Vida.porCarga?'estoy cargando':'me dijeron quieto'; if(a<this.pausa) return 'me dijeron para';
+    if(a-(Cuerpo._manual||0)<15000) return 'me han dado una orden'; if(Cuerpo._probando) return 'en la prueba';
+    try{ const su=Sentidos.suelo; if(su&&(/mesa/i.test(su.superficie||'')||su.borde)) return 'veo un borde'; }catch(e){}
+    try{ if(Seguidor.quien||['seguir','ir','baile'].includes(Cuerpo.modo)||Mapa.ensenando) return 'estoy ocupado'; }catch(e){}
+    return ''; },
+  paso(){ const a=Date.now(), no=this.porque();
+    if(no){ if(this.activo){ this.activo=false; if(Cuerpo.modo==='nav') Cuerpo.mover(0,0); } if(no!==this.motivo){ this.motivo=no; Diag.ap('paseo','quieto: '+no); } return; }
+    if(!this.activo){ this.activo=true; this.fase='avanza'; this.motivo=''; Diag.ap('paseo','¡me pongo a andar!'); }
+    Cuerpo.modo='nav';
+    if(this.fase==='avanza'){
+      if(Cuerpo.dist<30){ this.fase='atras'; this.hasta=a+650; Cuerpo.mover(-55,-55,800); return; }
+      if(a>this.proxGiro&&this.proxGiro){ this.proxGiro=a+7000+Math.random()*8000; const d=Math.random()<.5?-1:1; this.fase='gira'; this.hasta=a+300+Math.random()*500; Cuerpo.mover(55*d,-55*d,900); return; }
+      if(!this.proxGiro) this.proxGiro=a+7000+Math.random()*8000;
+      Cuerpo.mover(65,65,600); return; }
+    if(a<this.hasta) return;
+    if(this.fase==='atras'){ const d=Math.random()<.5?-1:1; this.fase='gira'; this.hasta=a+450+Math.random()*700; Cuerpo.mover(55*d,-55*d,1300); return; }
+    this.fase='avanza'; } };
+setInterval(()=>{ try{ Paseo184.paso(); }catch(e){} },250);
+/* «para» por voz o el botón parar: 1 minuto sin pasear */
+const _parar184=Cuerpo.parar.bind(Cuerpo); Cuerpo.parar=function(){ Paseo184.pausa=Date.now()+60000; return _parar184(); };
 </script>
 </body>
 </html>
